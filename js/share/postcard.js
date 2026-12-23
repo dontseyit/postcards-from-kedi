@@ -11,7 +11,7 @@ import { drawPixelText } from './pixelfont.js';
 import { ICONS } from '../content/icons.js';
 import { makeCanvas } from '../render/bake.js';
 
-export const SITE = 'https://dontseyit.github.io/cat-in-a-garden/';
+export const SITE = 'https://postcardsfromkedi.com';
 export const POSTCARD_W = 1080, POSTCARD_H = 1350;
 
 const PAPER = '#EFEBE2', INK = '#1C1B19', INK_2 = '#4A4741', MUTED = '#6B675F', EMPTY = '#C9C3B6', RULE = '#ACA8A2';

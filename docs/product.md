@@ -30,7 +30,7 @@ QR code drawn as a tiny garden. No accounts, no links, no server: everything sta
 | Time | Needs persist. While away, time catches up (capped). A soft day and night from the local clock. |
 | Code | ES modules, no build step, no dependencies. `index.html` + `css/` + `js/` + `fonts/`. Served over http (GitHub Pages, any static server). |
 | Storage | Same localStorage keys (`garden-cat:*`) and the same world file format (`garden-cat` v1, everything file v2), so existing players keep their worlds. Old `sets` in storage/files are ignored, never deleted. |
-| Postcard | One face, 1080×1350 PNG, downloaded. Carries a garden QR to the homepage `SITE = "https://dontseyit.github.io/cat-in-a-garden/"`. No note field, no back. |
+| Postcard | One face, 1080×1350 PNG, downloaded. Carries a garden QR to the homepage `SITE = "https://postcardsfromkedi.com"`. No note field, no back. |
 | QR maker | Any text ≤ 250 bytes, three looks (Garden, Bog, Shore), PNG download. Encoder and look ported unchanged (verified logic). |
 | Postcard/cat text | Lines the cat "says" are from a hand-written bank (ported from the old game). Nothing is generated at runtime. New behaviours show a short activity word ("Napping"), not invented prose. |
 | Builder on phones | The builder needs a viewport ≥ 720 px wide. Below that: play, change (presets), postcard, QR, worlds. The build entry says why it is unavailable. |
