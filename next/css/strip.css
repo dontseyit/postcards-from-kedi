@@ -1,0 +1,48 @@
+/* The garden fills the window; one strip of paper holds everything else. Values: section 7 of the design. */
+
+:root {
+  --paper: #fbfbf8; --ink: #1d1d1b; --soft: #5e5e58; --red: #c23a2e;
+  --text: "DM Mono", Menlo, Consolas, monospace; --big: "Doto", "DM Mono", Menlo, Consolas, monospace;
+}
+*, ::before, ::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+[data-world] { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+
+/* phone: at the bottom, torn at the top, with at least 130px of garden above */
+.strip { position: fixed; bottom: 0; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); filter: drop-shadow(0 0 .5px rgba(29, 29, 27, .7)); }
+.paper {
+  --tear: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%;
+  display: flex; flex-direction: column; max-height: calc(100vh - 130px); max-height: calc(100dvh - 130px);
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); background: var(--paper); -webkit-mask: var(--tear); mask: var(--tear);
+}
+.paper header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; }
+.paper h1 { flex: 1; min-width: 0; margin: 0; font: 900 24px/1.1 var(--big); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paper h1:focus { outline: 0; }   /* only code moves the focus here, after a button is gone */
+.paper time { color: var(--soft); font-variant-numeric: tabular-nums; }
+
+.log { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px dashed var(--ink); min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.log li { display: grid; grid-template-columns: 50px minmax(0, 1fr); min-height: 20px; align-items: baseline; overflow-wrap: anywhere; }
+
+.act { margin-top: 10px; }
+.act button {
+  position: relative; display: block; width: 100%; height: 36px; padding: 0 14px; border: 0; border-radius: 0; background: var(--red); color: #fff;
+  font: 500 13px/1 var(--text); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.act button::after { content: ""; position: absolute; inset: -4px 0; }   /* 44px to touch */
+.act button:active { transform: translateY(1px); }
+
+@media (hover: hover) and (pointer: fine) { .act button:hover { background: #a93025; } }
+@media (prefers-reduced-motion: no-preference) {
+  .act button { transition: transform .09s cubic-bezier(.2, .8, .2, 1); }
+  .log li { animation: feed .24s steps(5) both; }
+  @keyframes feed { from { transform: translateY(12px); } }
+}
+
+/* wide: hanging from the top right, torn at the bottom */
+@media (min-width: 900px) {
+  .strip { left: auto; right: 28px; top: 0; bottom: auto; width: 284px; }
+  .paper { --tear: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%; max-height: calc(100vh - 24px); padding: 16px 16px 18px; }
+}

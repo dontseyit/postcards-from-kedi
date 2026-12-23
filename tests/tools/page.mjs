@@ -1,0 +1,95 @@
+// Opens the new page in a real browser and checks a visit from start to end: node tests/tools/page.mjs. Pictures go to shots/.
+
+import fs from 'node:fs';
+import { open, sleep } from './browser.mjs';
+import { pack } from '../../next/js/travel/record.js';
+import { SAMPLES } from '../../next/js/travel/samples.js';
+
+const SIZES = [[390, 844, 3], [360, 640, 3], [1440, 900, 1]];
+const NO_STORAGE = `Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };`;
+const READY = `globalThis.kedi && document.querySelector('[data-name]').textContent`;
+const IDS = 'kedi.sim.state.cats.map((c) => c.cat.id).join()', BUTTON = `document.querySelector('[data-act] button')?.textContent`;
+const LOG = `[...document.querySelectorAll('[data-log] span')].map((s) => s.textContent).join(' / ')`;
+
+const browser = await open(), next = `${browser.url}next/?debug`;
+let bad = 0;
+const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : `: ${more}`}`); };
+fs.mkdirSync('shots', { recursive: true });
+
+/** The whole visit of one cat at one size. */
+async function visit(cat, [width, height, dpr]) {
+  const p = await browser.page({ width, height, dpr }), at = `${cat.name} at ${width}×${height}`;
+  await p.go(`${next}#${pack(cat)}`);
+  const name = await p.until(READY);
+  check(`${at}: the visitor's name is on the strip`, name === cat.name, name);
+  check(`${at}: the address is clean`, await p.until(`location.hash === '' && location.pathname === '/next/'`, 3), await p.evaluate('location.href'));
+  const ids = await p.evaluate(IDS);
+  await sleep(1200);
+  await p.shot(`shots/next-${SAMPLES.indexOf(cat)}-${width}.png`);
+  await p.reload(); await p.until(READY);
+  check(`${at}: the same two after a reload`, ids.split(',').length === 2 && ids === await p.evaluate(IDS), ids);
+  check(`${at}: "Keep this kitten" within 15 s`, await p.until(`${BUTTON} === 'Keep this kitten'`, 15), await p.evaluate(LOG));
+  await sleep(400);
+  await p.shot(`shots/next-${SAMPLES.indexOf(cat)}-${width}-met.png`);
+  if (width < 900) {
+    const free = await p.evaluate(`document.querySelector('[data-strip]').getBoundingClientRect().top`);
+    check(`${at}: at least 130px of garden`, free >= 130, free);
+  }
+  await p.press('Tab'); await p.press('Enter');
+  check(`${at}: kept with the keyboard`, await p.until(`!${BUTTON} && ${LOG}.includes('Kept')`, 3), await p.evaluate(LOG));
+  await sleep(300);
+  await p.shot(`shots/next-${SAMPLES.indexOf(cat)}-${width}-kept.png`);
+  await p.reload(); await p.until(READY);
+  check(`${at}: an owned cat after a reload`, await p.evaluate('kedi.arrival.owner') && ids === await p.evaluate(IDS));
+  check(`${at}: no page error`, !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+async function longName() {
+  for (const [width, height, dpr] of SIZES) {
+    const p = await browser.page({ width, height, dpr });
+    await p.go(`${next}#${pack({ ...SAMPLES[1], name: 'WWWWWWWWWWWW' })}`); await p.until(READY); await p.until(BUTTON, 15);
+    const over = await p.evaluate(`(() => { const s = document.querySelector('.strip').getBoundingClientRect(), t = document.querySelector('[data-clock]').getBoundingClientRect(); return [document.documentElement.scrollWidth - innerWidth, document.querySelector('.paper').scrollWidth - document.querySelector('.paper').clientWidth, Math.max(0, t.right - s.right), Math.max(0, -s.left)]; })()`);
+    check(`a long name at ${width}px does not widen the page`, over.every((v) => v <= 0), over.join());
+    await p.shot(`shots/next-long-${width}.png`);
+    await p.close();
+  }
+}
+
+async function blocked() {
+  const p = await browser.page({ before: NO_STORAGE }), digits = pack(SAMPLES[1]);
+  await p.go(`${next}#${digits}`); await p.until(READY); await sleep(300);
+  check('blocked storage: both cats', (await p.evaluate(IDS)).split(',').length === 2);
+  check('blocked storage: it says so', (await p.evaluate(LOG)).includes("This browser won't keep your cat after you leave."), await p.evaluate(LOG));
+  check('blocked storage: the link stays in the address', (await p.evaluate('location.hash')) === `#${digits}`);
+  await p.until(BUTTON, 15); await p.evaluate(`document.querySelector('[data-act] button').click()`);
+  check('blocked storage: the button stays', (await p.evaluate(BUTTON)) === 'Keep this kitten');
+  check('blocked storage: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+async function still() {
+  const p = await browser.page({ reduced: true });
+  await p.go(`${next}#${pack(SAMPLES[2])}`); await p.until(READY); await p.until(BUTTON, 15);
+  const styles = await p.evaluate(`['[data-log] li', '[data-act] button'].map((q) => getComputedStyle(document.querySelector(q))).map((c) => c.animationName + ' ' + c.transitionDuration).join()`);
+  check('reduced motion: nothing on the strip moves', styles === 'none 0s,none 0s', styles);
+  check('reduced motion: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+async function others() {
+  const p = await browser.page();
+  await p.go(`${next}#${pack(SAMPLES[0]).slice(0, 50)}`); await p.until(READY);
+  check('a cut link: a kitten and a line', (await p.evaluate(LOG)).includes('This code could not be read.') && (await p.evaluate(IDS)).split(',').length === 1, await p.evaluate(LOG));
+  check('a cut link: the kitten can be kept at once', (await p.evaluate(BUTTON)) === 'Keep this kitten');
+  await p.evaluate(`location.hash = '${pack(SAMPLES[4])}'`);
+  check('another link in the same tab opens', await p.until(`${READY} === '${SAMPLES[4].name}'`, 5), await p.evaluate(LOG).catch(String));
+  check('links in one tab: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+try {
+  await Promise.all([visit(SAMPLES[0], SIZES[0]), visit(SAMPLES[1], SIZES[0]), visit(SAMPLES[2], SIZES[1]), visit(SAMPLES[3], SIZES[2]), visit(SAMPLES[4], SIZES[2]), longName(), blocked(), still(), others()]);
+} finally { await browser.close(); }
+console.log(bad ? `${bad} failed` : 'all good');
+process.exitCode = bad ? 1 : 0;

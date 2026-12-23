@@ -1,0 +1,41 @@
+// The new page: which module may import which, what is loaded before the first frame, and how much. Run with node tests/run.mjs.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url)), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const importsOf = (file) => [...read(file).matchAll(/^(?:import|export)\b(?:[^'";]*?\bfrom)?\s*['"]([^'"]+)['"]/gm)].map((m) => path.join(path.dirname(file), m[1]));
+const LEVELS = [['js/'], ['next/js/mind/', 'next/js/travel/'], ['next/js/sim/', 'next/js/render/', 'next/js/keep/'], ['next/js/ui/'], ['next/js/first.js']];
+const levelOf = (file) => LEVELS.findIndex((folders) => folders.some((f) => file.startsWith(f)));
+
+function reach(file, seen = new Set()) {
+  if (!seen.has(file)) { seen.add(file); importsOf(file).forEach((f) => reach(f, seen)); }
+  return seen;
+}
+const linked = (rel) => [...read('next/index.html').matchAll(/<link\b[^>]*>/g)].map(([tag]) => tag).filter((tag) => tag.includes(`rel="${rel}"`)).map((tag) => path.join('next', tag.match(/href="([^"]+)"/)[1]));
+
+export default [
+  ['imports go down only', () => {
+    const files = fs.readdirSync(path.join(ROOT, 'next/js'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `next/js/${f}`);
+    assert.ok(files.length > 12);
+    for (const file of files) for (const target of importsOf(file)) {
+      assert.ok(levelOf(target) >= 0 && fs.existsSync(path.join(ROOT, target)), `${file} imports ${target}`);
+      assert.ok(levelOf(target) < levelOf(file) || path.dirname(target) === path.dirname(file), `${file} imports ${target}, which is not below it`);
+    }
+  }],
+  ['the preload list is right', () => {
+    assert.deepEqual(linked('modulepreload').sort(), [...reach('next/js/first.js')].sort());
+  }],
+  ['the first load is small', () => {
+    const files = ['next/index.html', ...linked('stylesheet'), ...reach('next/js/first.js')];
+    const size = files.reduce((sum, f) => sum + zlib.gzipSync(read(f)).length, 0) / 1024;
+    assert.ok(files.length <= 40, `${files.length} files`);
+    assert.ok(size <= 120, `${size.toFixed(1)} KB`);
+  }],
+  ['the preview stays out of search', () => {
+    assert.match(read('next/index.html'), /<meta name="robots" content="noindex">/);
+  }],
+];
