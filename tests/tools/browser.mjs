@@ -1,17 +1,14 @@
 // A real browser for the checks here: serves the site like GitHub Pages (HTTP/2, gzip) and drives a headless Chrome.
-// Chrome comes from $CHROME, or from Playwright's cache. The certificate is made for each run. No dependencies.
+// A new file is served once git knows it: git add -N.
+// Chrome comes from $CHROME, or from Playwright's cache. No dependencies.
 
-import http2 from 'node:http2';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
-import { spawn, execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { serve } from './serve.mjs';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const KEYS = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8 };
-const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png' };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function findChrome() {
@@ -24,18 +21,7 @@ function findChrome() {
 
 /** Serve the site and start Chrome. @returns {{url, page(options), close()}} */
 export async function open() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kedi-check-')), key = path.join(dir, 'key.pem'), cert = path.join(dir, 'cert.pem');
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=127.0.0.1'], { stdio: 'ignore' });
-  const server = http2.createSecureServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, (req, res) => {
-    let file = path.join(ROOT, path.normalize(decodeURIComponent(req.url.split('?')[0])));
-    if (file.endsWith('/')) file += 'index.html';
-    if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
-    const type = path.extname(file).slice(1), text = /html|js|css|svg/.test(type), body = fs.readFileSync(file);
-    res.writeHead(200, { 'content-type': MIME[type] || 'application/octet-stream', 'cache-control': 'max-age=600', ...(text ? { 'content-encoding': 'gzip' } : {}) });
-    res.end(text ? zlib.gzipSync(body) : body);
-  });
-  await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
-
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kedi-check-')), site = await serve();
   const chrome = spawn(findChrome(), ['--remote-debugging-port=0', `--user-data-dir=${path.join(dir, 'profile')}`, '--ignore-certificate-errors', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const address = await new Promise((done, fail) => {
     let out = '';
@@ -108,10 +94,10 @@ export async function open() {
     };
   }
   return {
-    url: `https://127.0.0.1:${server.address().port}/`, page,
+    url: `https://127.0.0.1:${site.port}/`, page,
     async close() {
       const gone = new Promise((done) => { chrome.on('exit', done); });
-      socket.close(); chrome.kill(); server.close(); await gone;
+      socket.close(); chrome.kill(); site.close(); await gone;
       fs.rmSync(dir, { recursive: true, force: true });
     },
   };
