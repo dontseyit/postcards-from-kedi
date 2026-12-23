@@ -2,6 +2,13 @@
 // Data only. Each map is exactly what the generator grows from the world's recipe and seed.
 // Palettes from Lospec: "Lost Century" by SurrealEmber, "EPHEMERA" by K C, "Japanese Woodblock" by Polyducks.
 
+/** The homes as first drawn, 8×8: a world whose home is still exactly one of these gets that starter's 2×2 hut. */
+export const HOMES_8 = [
+  { world: 0, id: "house", rows: ["...rr...","..rrrr..",".rrrrrr.","rrrrrrrr",".yyyyyy.",".yy..yy.",".yy..yy.",".yy..yy."] },
+  { world: 1, id: "hut", rows: ["...GG...","..GgGG..",".GgGGgG.","GGGGGGGG",".oooooo.",".oyonoo.",".n.nn.n.",".n....n."] },
+  { world: 2, id: "hut", rows: ["...pp...","..pppp..",".pppppp.","GGGGGGGG",".nnnnnn.",".nrrrrn.",".nr.rrn.",".nnnnnn."] },
+];
+
 export default [
   {
     "format": "garden-cat",
@@ -122,14 +129,22 @@ export default [
         "BBBBBBBB"
       ]},
       {"id": "house", "name": "Cat hut", "solid": true, "tags": ["home","nap"], "rows": [
-        "...rr...",
-        "..rrrr..",
-        ".rrrrrr.",
-        "rrrrrrrr",
-        ".yyyyyy.",
-        ".yy..yy.",
-        ".yy..yy.",
-        ".yy..yy."
+        ".......rr.......",
+        "......rrrr......",
+        ".....rorrrr.....",
+        "....rorrrrrr....",
+        "...rorrrrrrrr...",
+        "..rorrrrrrrrrr..",
+        ".rorrrrrrrrrrrr.",
+        "nnnnnnnnnnnnnnnn",
+        ".yyyyyyyyyyyyyy.",
+        ".yynnyyyyyyyyyy.",
+        ".ynnnnyyybbbyyy.",
+        ".ynnnnyyybbbyyy.",
+        ".ynnnnyyynnnyyy.",
+        ".ynnnnyyyyyyyyy.",
+        ".ynnnnyyyyyyyyy.",
+        ".lnnnnlllllllll."
       ]},
       {"id": "bowl", "name": "Food bowl", "tags": ["food"], "rows": [
         "........",
@@ -554,30 +569,30 @@ export default [
     ],
     "actors": [
       {"type":"cat","sprite":"cat","x":10,"y":10},
-      {"type":"creature","sprite":"flyPink","x":1,"y":4},
-      {"type":"creature","sprite":"fly","x":19,"y":17}
+      {"type":"creature","sprite":"flyPink","x":6,"y":1},
+      {"type":"creature","sprite":"fly","x":6,"y":19}
     ],
     "map": [
       ["water", "water", null, "water", "water", "water", "water", "water", "water", "water", "water", "water", "grass", "pine", "pine", "pine", "roundR", "roundR", "roundR", "pine"],
-      ["water", "water", "water", "water", "water", "water", "water", "water", "water", "water", "water", "water", null, "pine", "pine", "roundR", "roundR", "roundR", "roundR", "roundR"],
-      [null, "water", "water", "water", "water", "water", "water", "water", null, null, "water", "water", null, "roundO", "roundO", "roundR", "roundR", "roundR", "pine", "roundR"],
-      [null, null, null, "water", "water", null, null, "dot", null, null, null, "water", null, "roundO", "roundO", "roundO", "roundR", "pine", "roundR", "roundR"],
-      ["flower", "flower", null, null, "dot", null, "roundR", "roundR", "pine", "flower", "flower", null, null, null, "roundO", "roundR", "pine", "pine", "pine", "roundR"],
-      ["flower", "flower", null, null, "grass", "grass", "roundR", "pine", "pine", "pine", "flower", "flower", "flower", null, null, "dot", null, "pine", "pine", "pine"],
-      ["pine", "roundR", "roundR", null, null, "roundR", "roundR", "pine", "pine", "flower", "flower", "flower", null, null, null, "dot", "dot", "dot", null, "dot"],
-      ["roundR", "roundR", "roundO", "pine", "roundO", "roundO", "roundO", null, "dot", null, null, null, null, null, null, "dot", null, null, "dot", null],
-      ["pine", "roundR", "pine", "pine", "pine", "pine", "pine", null, null, null, null, null, null, "dot", "dot", null, null, null, null, "grass"],
-      ["pine", "pine", "pine", "pine", "pine", "pine", null, null, null, null, "house", null, "dot", null, "dot", null, "dot", "rock", "rock", "grass"],
-      ["pine", "pine", "pine", "pine", "roundR", null, null, "dot", "dot", null, null, "bowl", null, "dot", "dot", null, null, "rock", "rock", "grass"],
-      [null, null, "pine", "pine", "pine", null, "dot", "dot", null, null, null, null, null, null, null, "dot", null, null, "rock", "grass"],
-      [null, null, "dot", "pine", "pine", null, null, null, null, null, null, null, null, null, null, null, "dot", null, null, "grass"],
-      ["dot", "dot", null, "pine", "pine", "pine", null, null, null, null, null, null, null, null, "grass", null, "dot", null, null, null],
-      ["grass", "grass", "grass", "pine", "roundR", null, null, "water", "water", null, null, null, "grass", "grass", "grass", "dot", null, null, null, null],
-      ["dot", "grass", "grass", "pine", "roundR", null, "water", "water", "water", "water", "water", "water", null, null, "dot", null, null, "flower", "flower", null],
-      ["grass", "grass", "grass", null, null, null, "water", "water", "water", "water", "water", "water", "water", "dot", "dot", null, null, "flower", "flower", "flower"],
-      [null, null, null, null, null, null, null, "grass", "grass", null, "water", "water", "water", null, null, null, null, null, "flower", "flower"],
-      [null, null, "dot", "dot", null, null, null, null, null, null, "dot", "water", "water", "water", null, "grass", null, null, "flower", null],
-      [null, "dot", "dot", "dot", null, null, "dot", "dot", null, "dot", null, null, null, null, null, null, "grass", "grass", null, null]
+      ["water", "water", "water", "water", "water", "water", "water", "water", "water", "water", "water", "water", "grass", "pine", "pine", "roundR", "roundR", "roundR", "roundR", "roundR"],
+      [null, "water", "water", "water", "water", "water", "water", "water", null, null, "water", "water", "grass", "roundO", "roundO", "roundR", "roundR", "roundR", "pine", "roundR"],
+      [null, null, null, "water", "water", "flower", "dot", null, null, null, null, "water", null, "roundO", "roundO", "roundO", "roundR", "pine", "roundR", "roundR"],
+      [null, null, null, null, "flower", "flower", "roundR", "roundR", "pine", null, null, null, null, null, "roundO", "roundR", "pine", "pine", "pine", "roundR"],
+      [null, null, null, "flower", "flower", "flower", "roundR", "pine", "pine", "pine", null, null, null, "grass", "grass", null, null, "pine", "pine", "pine"],
+      ["pine", "roundR", "roundR", null, "flower", "roundR", "roundR", "pine", "pine", "dot", "dot", null, "grass", "grass", "grass", null, null, null, null, null],
+      ["roundR", "roundR", "roundO", "pine", "roundO", "roundO", "roundO", null, null, "dot", null, null, null, "grass", null, "dot", null, null, null, null],
+      ["pine", "roundR", "pine", "pine", "pine", "pine", "pine", null, null, null, "house", "house", null, "dot", "dot", null, null, null, null, null],
+      ["pine", "pine", "pine", "pine", "pine", "pine", null, null, null, "dot", "house", "house", null, "dot", "dot", null, null, null, null, null],
+      ["pine", "pine", "pine", "pine", "roundR", null, null, null, null, null, "dot", "bowl", "dot", "dot", null, "dot", null, null, "grass", "grass"],
+      [null, null, "pine", "pine", "pine", null, null, "dot", null, "dot", null, "dot", "dot", null, null, "dot", "dot", "dot", null, null],
+      ["dot", "dot", null, "pine", "pine", "grass", null, null, "dot", "dot", null, "dot", "dot", null, "dot", "dot", "dot", null, null, null],
+      [null, null, null, "pine", "pine", "pine", "dot", null, "dot", null, null, null, null, null, null, null, null, null, "dot", null],
+      [null, null, null, "pine", "roundR", null, "dot", "water", "water", null, null, null, null, null, "dot", null, "grass", "grass", "grass", "rock"],
+      [null, null, null, "pine", "roundR", "dot", "water", "water", "water", "water", "water", "water", null, null, null, null, "grass", "grass", null, "rock"],
+      [null, null, null, "grass", "grass", null, "water", "water", "water", "water", "water", "water", "water", null, null, "dot", "grass", "grass", "rock", "rock"],
+      [null, null, "grass", "grass", "grass", null, null, null, "flower", "flower", "water", "water", "water", "dot", null, "flower", "flower", null, null, "rock"],
+      [null, null, null, "grass", null, null, null, null, "flower", "flower", null, "water", "water", "water", "flower", "flower", "flower", "flower", null, null],
+      [null, null, null, null, null, null, "dot", null, null, "flower", null, "dot", null, null, null, null, "flower", "flower", null, null]
     ],
     "palettes": [
       {
@@ -882,14 +897,22 @@ export default [
         "BBBBBBBB"
       ]},
       {"id": "hut", "name": "Stilt hut", "solid": true, "tags": ["home","nap"], "rows": [
-        "...GG...",
-        "..GgGG..",
-        ".GgGGgG.",
-        "GGGGGGGG",
-        ".oooooo.",
-        ".oyonoo.",
-        ".n.nn.n.",
-        ".n....n."
+        ".......GG.......",
+        "......GggG......",
+        ".....GgGGgG.....",
+        "....GgGGGGgG....",
+        "...GgGGgGGGgG...",
+        "..GgGGgGGGgGGg..",
+        ".GgGGGGgGGGGgGG.",
+        "GGGGGGGGGGGGGGGG",
+        ".oooooooooooooo.",
+        ".onnnnooooyyyoo.",
+        ".onnnnooooyyyoo.",
+        ".onnnnooooooooo.",
+        "nnnnnnnnnnnnnnnn",
+        ".ngggg..n.....n.",
+        ".ng..g..n.....n.",
+        ".ngggg..n.....n."
       ]},
       {"id": "dish", "name": "Fish dish", "tags": ["food"], "rows": [
         "........",
@@ -1373,33 +1396,33 @@ export default [
       [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
     ],
     "actors": [
-      {"type":"cat","sprite":"cat","x":10,"y":9},
-      {"type":"creature","sprite":"frog","x":1,"y":3},
-      {"type":"creature","sprite":"dragonfly","x":1,"y":18},
-      {"type":"creature","sprite":"firefly","x":18,"y":17},
-      {"type":"creature","sprite":"skeleton","x":14,"y":18}
+      {"type":"cat","sprite":"cat","x":8,"y":8},
+      {"type":"creature","sprite":"frog","x":2,"y":19},
+      {"type":"creature","sprite":"firefly","x":18,"y":13},
+      {"type":"creature","sprite":"dragonfly","x":10,"y":1},
+      {"type":"creature","sprite":"skeleton","x":10,"y":19}
     ],
     "map": [
-      ["mud", "mud", null, null, null, null, "stump", null, null, null, "murk", "murk", "murk", "murk", "murk", "bog", "bog", "bog", "bog", "bog"],
-      [null, "silt", null, "bog", "stump", null, null, null, null, null, "murk", "murk", "murk", "murk", "bog", "bog", "lilypad", "bog", "bog", "bog"],
-      [null, null, "murk", "lilypad", "lilypad", null, null, null, null, "bog", "murk", "murk", "murk", "murk", "murk", "murk", "murk", "murk", "bog", "bog"],
-      [null, null, null, "lilypad", "lilypad", null, null, null, null, "bog", "lilypad", "lilypad", "lilypad", "lilypad", "murk", null, null, "murk", "murk", "murk"],
-      [null, null, null, "lilypad", "lilypad", "silt", "silt", null, null, null, "lilypad", "lilypad", "lilypad", "lilypad", null, null, null, "reeds", "murk", "bog"],
-      ["murk", "murk", "lilypad", "lilypad", "lilypad", "mud", null, null, null, null, null, "lilypad", "lilypad", "lilypad", null, null, "reeds", "reeds", "murk", "murk"],
-      ["murk", "murk", "lilypad", "murk", null, null, "silt", null, null, null, null, null, "lilypad", "lilypad", "murk", null, "reeds", "reeds", "reeds", "reeds"],
-      ["murk", "murk", "murk", null, null, null, null, "silt", null, null, null, null, "lilypad", "lilypad", "lilypad", null, "reeds", "reeds", "reeds", "reeds"],
-      ["murk", "murk", "murk", "reeds", "lily", null, "lily", null, null, null, "hut", null, "lilypad", "lilypad", "murk", null, null, null, "reeds", "mud"],
-      ["murk", "murk", "reeds", "reeds", "reeds", "cattail", "lily", "mud", null, null, null, "dish", null, null, null, null, null, "toadstool", "mud", "mud"],
-      ["murk", "murk", "reeds", "reeds", "cattail", "mud", null, "willow", "willow", null, null, null, null, null, null, "mud", "toadstool", "lily", "lily", "mud"],
-      ["reeds", "reeds", "reeds", "reeds", "reeds", null, "cypress", "cypress", "willow", "willow", "stump", "silt", null, null, null, null, null, "cattail", "lily", null],
-      [null, "reeds", "reeds", null, null, "mud", "snag", "cypress", "willow", "willow", "willow", "cypress", "willow", null, null, null, null, null, null, null],
-      [null, null, "murk", "murk", "mud", null, "snag", "cypress", "willow", "willow", "willow", "willow", "cypress", "silt", "mud", null, null, null, "mud", "murk"],
-      [null, "silt", "bog", "lilypad", "mud", null, "willow", "cypress", "willow", "willow", "cypress", "cypress", "willow", "mud", "silt", "cypress", "snag", "mud", null, "murk"],
-      [null, "bog", "bog", "bog", null, null, "cypress", "willow", "willow", "willow", "cypress", "cypress", "cypress", null, "willow", "snag", "snag", "snag", "reeds", "murk"],
-      [null, null, "bog", "murk", "silt", null, "cypress", "cypress", "willow", "cypress", "cypress", "cypress", "cypress", null, "willow", "snag", "snag", "snag", "reeds", "lilypad"],
-      [null, null, "bog", "bog", null, null, "cypress", "cypress", "cypress", "snag", "willow", "cypress", "cypress", "silt", null, "willow", "willow", "willow", "reeds", "lilypad"],
-      ["mud", null, null, null, null, null, "willow", "willow", "cypress", "willow", "willow", "willow", "silt", "silt", null, "snag", "willow", "snag", "reeds", "lilypad"],
-      ["mud", null, null, null, null, null, null, "willow", "willow", "willow", "reeds", "mud", "silt", "willow", "willow", "willow", "cypress", "willow", null, null]
+      ["reeds", "reeds", null, null, null, null, "mud", "mud", "mud", null, "murk", "murk", "murk", "murk", "murk", "bog", "bog", "bog", "bog", "bog"],
+      ["reeds", "reeds", null, "bog", null, "cattail", null, "mud", null, null, "murk", "murk", "murk", "murk", "bog", "bog", "lilypad", "bog", "bog", "bog"],
+      [null, null, "murk", "lilypad", "lilypad", "cattail", null, null, null, "bog", "murk", "murk", "murk", "murk", "murk", "murk", "murk", "murk", "bog", "bog"],
+      ["mud", null, "mud", "lilypad", "lilypad", "cattail", "cattail", null, null, "bog", "lilypad", "lilypad", "lilypad", "lilypad", "murk", null, null, "murk", "murk", "murk"],
+      [null, "mud", null, "lilypad", "lilypad", null, "silt", null, "silt", null, "lilypad", "lilypad", "lilypad", "lilypad", null, null, null, null, "murk", "bog"],
+      ["murk", "murk", "lilypad", "lilypad", "lilypad", null, "silt", null, null, null, null, "lilypad", "lilypad", "lilypad", null, null, null, null, "murk", "murk"],
+      ["murk", "murk", "lilypad", "murk", null, null, null, null, "hut", "hut", null, null, "lilypad", "lilypad", "murk", null, null, "stump", "stump", "reeds"],
+      ["murk", "murk", "murk", null, null, null, null, null, "hut", "hut", null, "silt", "lilypad", "lilypad", "lilypad", null, null, null, "reeds", "reeds"],
+      ["murk", "murk", "murk", null, null, null, null, null, "silt", "dish", null, null, "lilypad", "lilypad", "murk", null, null, null, null, null],
+      ["murk", "murk", null, null, "mud", "mud", null, "silt", "silt", null, null, "reeds", "reeds", "reeds", null, null, null, null, null, "mud"],
+      ["murk", "murk", "mud", "mud", "mud", null, "mud", "willow", "willow", null, null, "reeds", "reeds", "reeds", "reeds", null, null, null, "silt", null],
+      [null, null, null, "mud", null, null, "cypress", "cypress", "willow", "willow", null, "reeds", "reeds", "reeds", "reeds", null, null, null, null, "silt"],
+      [null, null, null, null, null, null, "snag", "cypress", "willow", "willow", "willow", "cypress", "willow", "reeds", null, null, null, null, null, "silt"],
+      ["stump", null, "murk", "murk", null, null, "snag", "cypress", "willow", "willow", "willow", "willow", "cypress", null, null, null, null, null, "silt", "murk"],
+      ["stump", null, "bog", "lilypad", null, "mud", "willow", "cypress", "willow", "willow", "cypress", "cypress", "willow", null, null, "cypress", "snag", null, null, "murk"],
+      ["stump", "bog", "bog", "bog", null, null, "cypress", "willow", "willow", "willow", "cypress", "cypress", "cypress", null, "willow", "snag", "snag", "snag", null, "murk"],
+      [null, "stump", "bog", "murk", "reeds", "reeds", "cypress", "cypress", "willow", "cypress", "cypress", "cypress", "cypress", null, "willow", "snag", "snag", "snag", "mud", "lilypad"],
+      ["toadstool", "lily", "bog", "bog", "reeds", "reeds", "cypress", "cypress", "cypress", "snag", "willow", "cypress", "cypress", null, "mud", "willow", "willow", "willow", "silt", "lilypad"],
+      ["cattail", "lily", "reeds", "reeds", "reeds", "reeds", "willow", "willow", "cypress", "willow", "willow", "willow", null, "mud", null, "snag", "willow", "snag", "silt", "lilypad"],
+      ["cattail", "lily", "cattail", "reeds", "reeds", "reeds", null, "willow", "willow", "willow", "mud", "mud", null, "willow", "willow", "willow", "cypress", "willow", null, null]
     ],
     "palettes": [
       {
@@ -1719,14 +1742,22 @@ export default [
         ".GGGGGG."
       ]},
       {"id": "hut", "name": "Fishing hut", "solid": true, "tags": ["home","nap"], "rows": [
-        "...pp...",
-        "..pppp..",
-        ".pppppp.",
-        "GGGGGGGG",
-        ".nnnnnn.",
-        ".nrrrrn.",
-        ".nr.rrn.",
-        ".nnnnnn."
+        ".......GG.......",
+        "......pppp......",
+        ".....pppppp.....",
+        "....pppppppp....",
+        "...pppppppppp...",
+        "..pppppppppppp..",
+        ".pppppppppppppp.",
+        "GGGGGGGGGGGGGGGG",
+        ".nnnnnnnnnnnnnn.",
+        ".nrrrrnnnnnnnnn.",
+        ".nrGGrnnnllllnn.",
+        ".nrGGrnnnlnnlnn.",
+        ".nrGGrnnnllllnn.",
+        ".nrGGrnnnnnnnnn.",
+        ".nrGGrnnnnnnnnn.",
+        "LLrGGrLLLLLLLLLL"
       ]},
       {"id": "fishplate", "name": "Fish plate", "tags": ["food"], "rows": [
         "........",
@@ -2181,32 +2212,32 @@ export default [
     ],
     "actors": [
       {"type":"cat","sprite":"cat","x":10,"y":11},
-      {"type":"creature","sprite":"swallowtail","x":7,"y":0},
-      {"type":"creature","sprite":"crab","x":19,"y":18},
-      {"type":"creature","sprite":"heron","x":6,"y":5},
-      {"type":"creature","sprite":"umibozu","x":17,"y":0}
+      {"type":"creature","sprite":"crab","x":5,"y":3},
+      {"type":"creature","sprite":"heron","x":18,"y":16},
+      {"type":"creature","sprite":"swallowtail","x":12,"y":17},
+      {"type":"creature","sprite":"umibozu","x":11,"y":0}
     ],
     "map": [
-      [null, null, "pebble", null, null, "iris", null, "sea", "sea", "sea", "sea", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea"],
-      [null, null, null, "pebble", "iris", "iris", "sea", "sea", "sea", "sea", "sea", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea"],
-      [null, null, null, null, "iris", "sea", "sea", "sea", "sea", "sea", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
-      [null, null, null, null, null, "iris", null, "wave", "wave", "wave", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", null, null],
-      [null, null, "pebble", null, null, null, null, "wave", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea", "dunegrass", "dunegrass", "dunegrass"],
-      [null, "shell", null, null, null, null, null, "wave", "wave", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "dunegrass", "dunegrass", null],
-      ["maple", null, null, null, null, null, null, "wave", "wave", "wave", null, null, null, null, "sea", "sea", "sea", "dunegrass", "dunegrass", null],
-      ["maple", "maple", null, null, null, null, null, null, null, null, null, null, null, null, "sea", "sea", "wave", "sea", "pebble", null],
-      ["maple", "maple", null, null, null, null, null, "shell", null, "shell", null, "shell", null, "sea", "sea", "wave", "wave", "wave", null, "shell"],
-      ["pine", "pine", "pine", null, null, null, "dunegrass", "dunegrass", null, null, null, "pebble", null, "dunegrass", "sea", "wave", "wave", "wave", null, "shell"],
-      ["pine", "pine", "maple", "ginkgo", "ginkgo", "pine", "dunegrass", "dunegrass", null, null, "hut", null, null, "dunegrass", "sea", "wave", "sea", "wave", "sea", null],
-      ["pine", "pine", "maple", "ginkgo", "ginkgo", "pine", "dunegrass", null, null, null, null, "fishplate", null, "dunegrass", "sea", "sea", "sea", "sea", "wave", null],
-      ["pine", "pine", "maple", "ginkgo", "ginkgo", "pine", null, null, null, null, null, null, null, "dunegrass", "sea", "sea", "sea", "sea", "sea", null],
-      ["pine", "pine", "pine", "pine", "pine", null, null, null, null, null, null, null, null, null, null, "sea", "sea", "sea", "wave", null],
-      ["pine", "maple", "pine", "ginkgo", "rock", null, null, null, null, null, null, null, null, null, null, null, null, "sea", "sea", "wave"],
-      ["pine", "pine", "pine", "rock", "rock", "rock", null, null, null, null, null, "pebble", "pebble", "pebble", null, null, null, null, "shell", "wave"],
-      [null, "pine", "ginkgo", "rock", "rock", null, "pebble", "shell", null, "spiderlily", "spiderlily", "spiderlily", "pebble", "pebble", "pebble", null, null, null, "shell", "sea"],
-      [null, "pine", "maple", "ginkgo", "ginkgo", "ginkgo", "pine", "pine", "pine", "spiderlily", "spiderlily", "spiderlily", null, "dunegrass", "dunegrass", "dunegrass", null, "shell", "pebble", "pebble"],
-      [null, "pine", "ginkgo", "ginkgo", "pine", "pine", "pine", "pine", "ginkgo", "ginkgo", "pine", "pine", "pine", "dunegrass", "dunegrass", "dunegrass", "dunegrass", null, null, null],
-      ["pine", "pine", "pine", "pine", "pine", "pine", "pine", "ginkgo", "ginkgo", "ginkgo", "pine", "pine", "pebble", null, "dunegrass", "dunegrass", null, null, null, null]
+      [null, null, null, null, null, null, null, "sea", "sea", "sea", "sea", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea"],
+      [null, null, null, null, null, "dunegrass", "sea", "sea", "sea", "sea", "sea", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea"],
+      [null, null, null, "dunegrass", "dunegrass", "sea", "sea", "sea", "sea", "sea", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea", "sea"],
+      ["lantern", "lantern", "lantern", "dunegrass", "dunegrass", "dunegrass", null, "wave", "wave", "wave", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "dunegrass", "dunegrass"],
+      ["lantern", "lantern", "lantern", "dunegrass", "dunegrass", "dunegrass", null, "wave", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "sea", "dunegrass", "dunegrass", "dunegrass"],
+      [null, "spiderlily", "spiderlily", null, "dunegrass", null, null, "wave", "wave", "wave", "wave", "wave", "sea", "sea", "sea", "sea", "sea", "dunegrass", "dunegrass", "dunegrass"],
+      ["maple", "iris", "spiderlily", "spiderlily", "spiderlily", null, null, "wave", "wave", "wave", null, null, null, null, "sea", "sea", "sea", null, null, null],
+      ["maple", "maple", "spiderlily", "spiderlily", null, null, null, null, null, null, null, null, null, null, "sea", "sea", "wave", "sea", null, null],
+      ["maple", "maple", null, null, null, null, null, null, null, null, null, null, null, "sea", "sea", "wave", "wave", "wave", null, null],
+      ["pine", "pine", "pine", null, null, null, null, null, null, null, "hut", "hut", null, null, "sea", "wave", "wave", "wave", null, null],
+      ["pine", "pine", "maple", "ginkgo", "ginkgo", "pine", null, null, null, null, "hut", "hut", null, null, "sea", "wave", "sea", "wave", "sea", "pebble"],
+      ["pine", "pine", "maple", "ginkgo", "ginkgo", "pine", "shell", null, null, "pebble", null, "fishplate", null, null, "sea", "sea", "sea", "sea", "wave", "pebble"],
+      ["pine", "pine", "maple", "ginkgo", "ginkgo", "pine", null, null, null, null, null, null, null, "shell", "sea", "sea", "sea", "sea", "sea", null],
+      ["pine", "pine", "pine", "pine", "pine", "shell", "shell", null, null, null, null, null, "shell", "shell", null, "sea", "sea", "sea", "wave", "pebble"],
+      ["pine", "maple", "pine", "ginkgo", null, "pebble", null, null, null, null, "pebble", null, null, "pebble", "pebble", null, null, "sea", "sea", "wave"],
+      ["pine", "pine", "pine", null, "dunegrass", "dunegrass", "pebble", null, null, null, "shell", null, null, null, "pebble", null, null, null, null, "wave"],
+      [null, "pine", "ginkgo", null, null, null, "pebble", null, null, null, "pebble", null, null, null, null, null, null, "pebble", null, "sea"],
+      [null, "pine", "maple", "ginkgo", "ginkgo", "ginkgo", "pine", "pine", "pine", null, null, null, null, "iris", null, "pebble", null, null, "pebble", null],
+      [null, "pine", "ginkgo", "ginkgo", "pine", "pine", "pine", "pine", "ginkgo", "ginkgo", "pine", "pine", "pine", "iris", "dunegrass", "dunegrass", null, null, null, "pebble"],
+      ["pine", "pine", "pine", "pine", "pine", "pine", "pine", "ginkgo", "ginkgo", "ginkgo", "pine", "pine", null, "dunegrass", "dunegrass", "dunegrass", null, null, "pebble", "pebble"]
     ],
     "palettes": [
       {

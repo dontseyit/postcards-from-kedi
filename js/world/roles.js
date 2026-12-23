@@ -53,11 +53,12 @@ export function roleOf(world, s) {
  * Give a sprite a role: rewrites solid, the role's tags and the actor flag, keeping unrelated free tags.
  * Becoming a creature removes it from the terrain; leaving creature removes its actors.
  * @param {{move?:'fly'|'hop'|'walk', habitat?:'pond'|'flowers'|'woods'|null, scary?:boolean}} [opts] for creatures
- * @returns {boolean} false for hidden sprites, cat sprites and cat poses, or an unknown/unselectable role
+ * @returns {boolean} false for hidden sprites, cat sprites and cat poses, 16×16 sprites (the 2×2 home stays a home:
+ *   only a home can be big), or an unknown/unselectable role
  */
 export function applyRole(world, s, role, opts = {}) {
   const r = byRole[role];
-  if (!s || s.hidden || !r || !r.selectable || s.actor === 'cat' || catUses(world, s.id)) return false;
+  if (!s || s.hidden || !r || !r.selectable || s.actor === 'cat' || catUses(world, s.id) || s.px?.length === 256) return false;
   const wasCreature = s.actor === 'creature';
   const keepMove = MOVE_TAGS.find((t) => hasTag(s, t)), keepHab = habitatOf(s), keepScary = hasTag(s, 'scary');
   s.tags = (s.tags || []).filter((t) => !ROLE_TAGS.includes(t)).concat(r.tags);

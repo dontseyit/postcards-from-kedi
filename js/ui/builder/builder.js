@@ -4,6 +4,7 @@
 // Contract: mountBuilder(app) is called when the app enters build mode and returns {unmount(), draw()}.
 
 import { el, button, segmented } from '../sheet.js';
+import { isBig } from '../../world/query.js';
 import { regrow, resize, newSprite, duplicateSprite, deleteSprite, isLocked, catUses, roomFor } from '../../world/edit.js';
 import { createTools } from './tools.js';
 import { createLibrary } from './library.js';
@@ -44,7 +45,8 @@ export function mountBuilder(app) {
     app, state,
     toast: (text) => app.toast(text),
     set(patch) { Object.assign(state, patch); refresh(); },
-    hover(c) { state.hover = c; },
+    /** The cell under the pointer; painting a big home `id` marks its 2×2 block (the cell is its top-left). */
+    hover(c, id = null) { state.hover = c && isBig(world().byId.get(id)) ? { ...c, size: 2 } : c; },
     select(id) {
       state.brush = id; state.frame = id; state.layer = false;
       if (state.tool === 'erase') state.tool = 'paint';

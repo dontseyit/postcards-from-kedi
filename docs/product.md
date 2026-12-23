@@ -96,9 +96,18 @@ Engine numbers live in `docs/facts.md`; this list says what exists.
 - Cat spots: a second layer of named areas with tags (nap, hide, toy …); create, rename, recolour,
   paint, erase, fill, clear, delete.
 - Library: every visible sprite grouped (Creatures, Home, Water, Trees and rocks, Plants).
-- Sprite sizes: a sprite is 8×8, or 16×16 (a file says so by giving 16 rows). Both fill one tile, so a
-  16×16 sprite has pixels half the world's size: the same size, twice the detail. Kedi's poses are
-  16×16 (the sleep bubble 8×8); everything else ships 8×8. The tile scale stays a multiple of 8, so
+- Sprite sizes: a sprite is 8×8, or 16×16 (a file says so by giving 16 rows). An 8×8 sprite fills one
+  tile. A 16×16 home (tag home, not an actor) is the one big element: it covers a 2×2 block of tiles at
+  the world's own pixel size (its id in all four cells; query.bigBlocks reads the blocks row by row,
+  format.repairBlocks clears any cell left out of one). Painting places a whole block with the hovered
+  cell as its top-left (the builder outlines the 2×2), refused off the map or over the cat or a
+  creature; erasing, filling or painting over any cell of a block clears all of it; resize keeps whole
+  blocks. The generator puts the home's bottom-left cell where a 1-tile home went, so Kedi sits below
+  its left half, by the door. Its role is fixed (only a home can be big). Every other 16×16 sprite
+  (Kedi's poses) fills one tile at half the pixel size: the same size, twice the detail. The three
+  starters ship 2×2 huts; a world whose home is still exactly a first 8×8 hut gets that starter's 2×2
+  hut where each place it stands has room up and right, else it stays 8×8. The QR looks read a 2×2 hut
+  as 8×8 (each 2×2 block its most common colour). The tile scale stays a multiple of 8, so
   on some screens Kedi's fine pixels are a little uneven; a smaller world would cost more.
   Kedi's look: a 1-px outline in the "Cat outline and eyes" slot (e), the coat (w), markings (m: inner
   ears, forehead, the far legs) and light (h: muzzle, chest, paws, tail tip), a big face and a tail that

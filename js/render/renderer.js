@@ -4,10 +4,11 @@
 //
 // Coordinates: every position in `state` is in tiles and names the CENTRE of the thing (the middle of cell 3 is
 // 3.5), the same as the sim's body. cellAt() returns float tile coordinates (cell 3 spans 3.0 to 4.0).
+// Sizes: everything is drawn in its own tile, but for a big home, drawn once over its 2×2 block from the top-left cell.
 
 import { createBaker, bakeIcon } from './bake.js';
 import { activePalette } from '../world/format.js';
-import { frameOf } from '../world/query.js';
+import { frameOf, isBig, bigBlocks } from '../world/query.js';
 import { ICONS, GIFT_ICONS, WISH_ICONS } from '../content/icons.js';
 
 const T = 8;
@@ -46,9 +47,10 @@ export function paintWorld(ctx, world, state, P, opts, baker) {
 
   ctx.fillStyle = hex[world.background] || '#000000';
   ctx.fillRect(0, 0, W * P, H * P);
+  const tops = new Set(bigBlocks(world));
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const s = world.byId.get(world.map[y * W + x]);
-    if (s) blit(ctx, img(frameOf(world, s, tick)), x, y, P);
+    const i = y * W + x, s = world.byId.get(world.map[i]), big = isBig(s);
+    if (s && (!big || tops.has(i))) blit(ctx, img(frameOf(world, s, tick)), x, y, P, false, big ? 2 : 1);
   }
 
   if (editing && spots !== 'off' && world.zones.length) {
@@ -70,9 +72,9 @@ export function paintWorld(ctx, world, state, P, opts, baker) {
   }
   const mark = marker || hover;
   if (editing && mark) {
-    const lw = Math.max(2, Math.round(P / 12));
+    const lw = Math.max(2, Math.round(P / 12)), n = mark.size || 1;
     ctx.strokeStyle = '#f2c230'; ctx.lineWidth = lw;
-    ctx.strokeRect(Math.floor(mark.x) * P + lw / 2, Math.floor(mark.y) * P + lw / 2, P - lw, P - lw);
+    ctx.strokeRect(Math.floor(mark.x) * P + lw / 2, Math.floor(mark.y) * P + lw / 2, n * P - lw, n * P - lw);
   }
   const light = opts.light === undefined ? (live ? state.light : null) : opts.light;
   if (light && light.alpha > 0) {

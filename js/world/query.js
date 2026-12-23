@@ -24,6 +24,31 @@ export const isOpen = (world, x, y) => !isSolid(world, x, y);
 export const isOpenIdx = (world, i) => !sprite(world, world.map[i])?.solid;
 
 /**
+ * A big element: a home drawn 16×16. It covers a 2×2 block of cells (its id in all four) at the world's own pixel
+ * size. Only a home can be big; any other 16×16 sprite (Kedi's poses) is drawn into one tile at half the pixel size.
+ */
+export const isBig = (s) => !!s && !s.actor && s.px?.length === 256 && hasTag(s, 'home');
+
+/**
+ * The 2×2 blocks big elements cover, as the index of each block's top-left cell. Read row by row: a cell of a big
+ * element not in a block yet starts one with its right, lower and lower-right neighbours if all four hold the same
+ * id. Cells of a big element left out of every block are orphans (format.repairBlocks clears them).
+ * @returns {number[]}
+ */
+export function bigBlocks(world) {
+  const { width: W, map } = world, N = map.length, claimed = new Uint8Array(N), out = [];
+  for (let i = 0; i < N; i++) {
+    const id = map[i];
+    if (claimed[i] || !isBig(sprite(world, id)) || i % W + 1 >= W || i + W >= N) continue;
+    const cells = [i, i + 1, i + W, i + W + 1];
+    if (cells.some((j) => claimed[j] || map[j] !== id)) continue;
+    cells.forEach((j) => { claimed[j] = 1; });
+    out.push(i);
+  }
+  return out;
+}
+
+/**
  * Cells that serve a tag (food, water, nap, hide, toy, home):
  * (a) open cells inside a cat spot carrying the tag,
  * (b) open tiles carrying the tag,

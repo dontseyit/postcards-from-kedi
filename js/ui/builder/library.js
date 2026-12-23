@@ -30,7 +30,7 @@ export function createLibrary(b, tools) {
   }
   function moveGhost(d, e) {
     d.ghost.style.transform = `translate(${e.clientX - 20}px, ${e.clientY - 20}px)`;
-    b.hover(tools.cellAt(e.clientX, e.clientY));
+    b.hover(tools.cellAt(e.clientX, e.clientY), d.id);
   }
   /** A press on a tile: becomes a drag after DRAG_PX (mouse) or HOLD_MS (touch); followed on the document. */
   function press(e, id, t) {

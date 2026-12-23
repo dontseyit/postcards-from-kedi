@@ -1,12 +1,14 @@
 // Every edit a player can make to a world: painting, cat spots, size, regrow, sprites, frames, poses, pixels.
 // Each function mutates the world in place (push a history snapshot first) and keeps world.byId in step.
+// A big element (a 16×16 home) covers a 2×2 block of cells: painting places a whole block, and anything that covers
+// part of a block clears all of it, so the map only ever holds whole blocks (format.repairBlocks is the safety net).
 // Pure: no DOM.
 
 import STARTERS from '../content/starters.js';
-import { T, sideOf, ZONE_COLORS, MAX_SPRITES, MAX_FRAMES, MAX_WALK, MAX_ZONES, cleanTags, slug, rebuildIndex, fromJSON } from './format.js';
+import { T, sideOf, ZONE_COLORS, MAX_SPRITES, MAX_FRAMES, MAX_WALK, MAX_ZONES, cleanTags, slug, rebuildIndex, fromJSON, repairBlocks } from './format.js';
 import { floodSame } from '../core/grid.js';
 import { generate, settleSpots, MAX_PICKS } from './generator.js';
-import { hasTag } from './query.js';
+import { hasTag, isBig, bigBlocks } from './query.js';
 
 export const SIZES = [20, 40];
 
@@ -68,29 +70,72 @@ export function placeActor(world, x, y, id, stroke = {}) {
   return true;
 }
 
-/** Paint one cell with a sprite (actor sprites place an actor instead). */
+/** The four cells of the block with its top-left at cell i. */
+const blockAt = (world, i) => [i, i + 1, i + world.width, i + world.width + 1];
+/** Clear every whole block that has a cell in `cells`, so no part of a block is left behind. */
+function clearBlocks(world, cells) {
+  const hit = new Set(cells);
+  bigBlocks(world).forEach((t) => { const b = blockAt(world, t); if (b.some((j) => hit.has(j))) b.forEach((j) => { world.map[j] = null; }); });
+}
+
+/**
+ * Why a big element can't go with its top-left at (x, y): a sentence to show, '' when it would overlap a block
+ * this stroke already placed (skip quietly), or null when it can (and for every other element).
+ * @param {{blocks?:Set<number>}} [stroke] shared across one press-drag
+ */
+export function blockProblem(world, x, y, id, stroke = {}) {
+  const s = sp(world, id);
+  if (!isBig(s)) return null;
+  if (x < 0 || y < 0 || x + 1 >= world.width || y + 1 >= world.height) return `${s.name} covers 2 × 2 tiles and runs off the map here. Paint it one tile further in.`;
+  const cells = blockAt(world, y * world.width + x);
+  if (stroke.blocks && cells.some((i) => stroke.blocks.has(i))) return '';
+  const a = world.actors.find((k) => cells.includes(k.y * world.width + k.x));
+  if (!a) return null;
+  const who = a.type === 'cat' ? world.meta.catName : `the ${(sp(world, a.sprite)?.name || 'creature').toLowerCase()}`;
+  return `${s.name} would cover ${who}. Paint it on clear ground.`;
+}
+
+/**
+ * Paint one cell with a sprite (actor sprites place an actor instead). A big element places its 2×2 block with
+ * (x, y) as the top-left, or nothing (blockProblem says why).
+ */
 export function paintCell(world, x, y, id, stroke = {}) {
   if (sp(world, id)?.actor) return placeActor(world, x, y, id, stroke);
   const i = y * world.width + x;
-  if (world.map[i] === id) return false;
-  world.map[i] = id;
+  if (isBig(sp(world, id))) {
+    if (blockProblem(world, x, y, id, stroke) !== null) return false;
+    if (bigBlocks(world).includes(i) && world.map[i] === id) return false;
+    const cells = blockAt(world, i);
+    clearBlocks(world, cells);
+    cells.forEach((j) => { world.map[j] = id; (stroke.blocks ||= new Set()).add(j); });
+  } else {
+    if (world.map[i] === id) return false;
+    clearBlocks(world, [i]);
+    world.map[i] = id;
+  }
+  repairBlocks(world);
   return true;
 }
-/** Erase one cell: an actor standing there first, else the terrain. */
+/** Erase one cell: an actor standing there first, else the terrain (all of a big element's block). */
 export function eraseCell(world, x, y) {
   const a = actorAt(world, x, y);
   if (a >= 0) { world.actors.splice(a, 1); return true; }
   const i = y * world.width + x;
   if (world.map[i] == null) return false;
+  clearBlocks(world, [i]);
   world.map[i] = null;
+  repairBlocks(world);
   return true;
 }
-/** 4-connected flood fill of same terrain with a sprite (an actor sprite just places one actor). */
+/** 4-connected flood fill of same terrain with a sprite (an actor sprite just places one actor, a big one one block). */
 export function fillAt(world, x, y, id, stroke = {}) {
-  if (sp(world, id)?.actor) return placeActor(world, x, y, id, stroke);
+  if (sp(world, id)?.actor || isBig(sp(world, id))) return paintCell(world, x, y, id, stroke);
   const { width: W, height: H } = world, start = y * W + x;
   if (world.map[start] === id) return false;
-  floodSame(W, H, world.map, start).forEach((i) => { world.map[i] = id; });
+  const cells = floodSame(W, H, world.map, start);
+  clearBlocks(world, cells);
+  cells.forEach((i) => { world.map[i] = id; });
+  repairBlocks(world);
   return true;
 }
 /** Empty the terrain and actors; cat spots and sprites stay. */
@@ -107,6 +152,7 @@ export function regrow(world, { seed, fresh = false, random = Math.random } = {}
   seed = seed ?? Math.floor(random() * 1e9);
   const g = generate(world, seed);
   world.map = g.map; world.actors = g.actors; world.meta.seed = seed;
+  repairBlocks(world);
   if (fresh) world.zoneMap = new Array(world.width * world.height).fill(null);
   return { seed, moved: settleSpots(world, random) };
 }
@@ -132,7 +178,8 @@ function nearestCell(n, tx, ty, ok) {
 }
 /**
  * Make the world n × n. Growing centres the old map in open ground; shrinking keeps the middle and brings back
- * what the cat needs (a cat spot, food, water, home, bed) and anyone left outside, on the nearest free tile.
+ * what the cat needs (a cat spot, food, water, home, bed) and anyone left outside, on the nearest free tile
+ * (a big home on the nearest free 2×2; a block the edge cuts goes whole).
  * @returns {{moved:string[], shrink:boolean}|null} null when the size is already n × n
  */
 export function resize(world, n) {
@@ -141,10 +188,14 @@ export function resize(world, n) {
   const walkable = (id) => !id || !sp(world, id)?.solid;
   const ox = Math.floor((n - W) / 2), oy = Math.floor((n - H) / 2);
   const inside = (x, y) => x >= 0 && y >= 0 && x < n && y < n, clampN = (v) => Math.max(0, Math.min(n - 1, v));
-  const m = new Array(n * n).fill(null), z = new Array(n * n).fill(null);
+  const m = new Array(n * n).fill(null), z = new Array(n * n).fill(null), cut = new Set();
+  bigBlocks(world).forEach((t) => {                  /* a block the new edge cuts goes whole */
+    const x = t % W + ox, y = ((t / W) | 0) + oy;
+    if (!inside(x, y) || !inside(x + 1, y + 1)) blockAt(world, t).forEach((j) => cut.add(j));
+  });
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const nx = x + ox, ny = y + oy;
-    if (inside(nx, ny)) { m[ny * n + nx] = map[y * W + x]; z[ny * n + nx] = zoneMap[y * W + x]; }
+    const nx = x + ox, ny = y + oy, i = y * W + x;
+    if (inside(nx, ny)) { m[ny * n + nx] = cut.has(i) ? null : map[i]; z[ny * n + nx] = zoneMap[i]; }
   }
   const middleOf = (has) => {
     let sx = 0, sy = 0, c = 0;
@@ -166,11 +217,13 @@ export function resize(world, n) {
     if (!map.some(has) || m.some(has)) return;
     let pick = -1, pd = Infinity;
     for (let i = 0; i < W * H; i++) if (has(map[i])) { const d = (i % W - W / 2) ** 2 + (((i / W) | 0) - H / 2) ** 2; if (d < pd) { pd = d; pick = i; } }
-    const i = nearestCell(n, clampN(pick % W + ox), clampN(((pick / W) | 0) + oy), (j) => !m[j] && !z[j]);
-    if (i >= 0) { m[i] = map[pick]; moved.push(sp(world, map[pick])?.name || tag); }
+    const id = map[pick], cellsOf = (j) => (!isBig(sp(world, id)) ? [j] : j % n + 1 < n && j + n < n * n ? [j, j + 1, j + n, j + n + 1] : null);
+    const i = nearestCell(n, clampN(pick % W + ox), clampN(((pick / W) | 0) + oy), (j) => cellsOf(j)?.every((c) => !m[c] && !z[c]));
+    if (i >= 0) { cellsOf(i).forEach((c) => { m[c] = id; }); moved.push(sp(world, id)?.name || tag); }
   });
   const shrink = n < W || n < H;
   world.width = n; world.height = n; world.map = m; world.zoneMap = z;
+  repairBlocks(world);
   const kept = [];
   world.actors.forEach((a) => {
     let x = a.x + ox, y = a.y + oy;

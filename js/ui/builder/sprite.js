@@ -187,6 +187,10 @@ export function createSprite(b) {
     if (s.actor === 'cat' || catUses(w, s.id)) {
       return section('Role', el('p', { class: 'b-role__name', text: 'The cat' }), note(`There is one ${cat}. Paint it on the map to move ${cat}.`));
     }
+    if (s.px.length === 256) {                    /* 16×16: the 2×2 home keeps its role, only a home can be that big */
+      return section('Role', el('p', { class: 'b-role__name', text: ROLES.find((r) => r.id === role)?.label || 'Home' }),
+        note(role === 'home' ? `A home of 2 × 2 tiles. Only a home can be this big, so it stays one.` : `A drawing at ${cat}'s size. Its role stays as it is.`));
+    }
     const id = `role-${s.id}`;
     const pick = el('select', { class: 'field b-select', id, 'data-k': 'role' }, ROLES.filter((r) => r.selectable).map((r) =>
       el('option', { value: r.id, selected: r.id === role, text: r.label })));

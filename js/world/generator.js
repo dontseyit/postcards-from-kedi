@@ -5,7 +5,7 @@
 import STARTERS from '../content/starters.js';
 import { mulberry32 } from '../core/rng.js';
 import { N4, N8, bfs } from '../core/grid.js';
-import { hasTag, habitatOf, moveOf } from './query.js';
+import { hasTag, habitatOf, moveOf, isBig } from './query.js';
 
 /**
  * Recipe roles. area: what the abundance is a share of; ab: default abundance %; cl: default clustering
@@ -179,6 +179,7 @@ function tidyShape(W, H, mask, score, target, minPart, maxHole, allowed) {
  * Grow a landscape from the world's recipe and sprites. One height map: water fills the lows, forest the highs,
  * meadow between (with a meadow strip on every shore). The cat's home goes in a sunny clearing near the middle,
  * the cat below it, the bowl beside the cat; the cat can always reach water. Creatures start in their habitat.
+ * A big (2×2) home covers the block with the home cell at its bottom left, so the cat sits by its door.
  * @param {Object} world in-memory world (width, height, sprites, byId, recipe)
  * @param {number} seed
  * @returns {{map:(string|null)[], actors:{type:string, sprite:string, x:number, y:number}[]}}
@@ -261,12 +262,13 @@ export function generate(world, seed) {
   const catId = world.sprites.find((s) => s.actor === 'cat')?.id, acts = [];
   const nearW = (i) => { const x = i % W, y = (i / W) | 0; return N4.some(([dx, dy]) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < W && ny < H && water[ny * W + nx]; }); };
   const forestD = distField(W, H, forestCells), meadowN = all.filter(free).length;
+  const wide = R.home.some((id) => isBig(get(id))) ? 1 : 0;   /* room for a 2×2 home: one more row above, one more column right */
   let home = null, best = Infinity;
   for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
     const hi = y * W + x, ci = hi + W;
     if (!free(hi) || !free(ci) || !(open4(ci + 1) || open4(ci - 1))) continue;
     let crowd = 0;
-    for (let yy = y - 1; yy <= y + 2; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (!free(yy * W + xx)) crowd++;
+    for (let yy = y - 1 - wide; yy <= y + 2; yy++) for (let xx = x - 1; xx <= x + 1 + wide; xx++) if (!free(yy * W + xx)) crowd++;
     if (crowd) continue;
     const d = bfs(W, H, ci, free).dist; let toWater = Infinity, reached = 0;
     for (let i = 0; i < N; i++) if (d[i] >= 0) { reached++; if (nearW(i) && d[i] < toWater) toWater = d[i]; }
@@ -279,12 +281,12 @@ export function generate(world, seed) {
   }
   if (!home) {                                  /* a crowded map: clear a spot near the middle */
     home = [W >> 1, Math.max(1, (H >> 1) - 1)];
-    for (let yy = home[1] - 1; yy <= home[1] + 2; yy++) for (let xx = home[0] - 1; xx <= home[0] + 1; xx++) {
+    for (let yy = home[1] - 1 - wide; yy <= home[1] + 2; yy++) for (let xx = home[0] - 1; xx <= home[0] + 1 + wide; xx++) {
       const i = yy * W + xx; if (xx >= 0 && yy >= 0 && xx < W && yy < H) { water[i] = forest[i] = 0; m[i] = null; }
     }
   }
-  const [hx, hy] = home, catCell = (hy + 1) * W + hx;
-  m[hy * W + hx] = pick(R.home) || null;
+  const [hx, hy] = home, catCell = (hy + 1) * W + hx, homeId = pick(R.home) || null;
+  (isBig(get(homeId)) ? [hy * W + hx, hy * W + hx + 1, (hy - 1) * W + hx, (hy - 1) * W + hx + 1] : [hy * W + hx]).forEach((i) => { m[i] = homeId; });
   if (catId) acts.push({ type: 'cat', sprite: catId, x: hx, y: hy + 1 });
   const bowlX = [hx + 1, hx - 1].find((bx) => bx >= 0 && bx < W && free((hy + 1) * W + bx));
   if (R.food.length && bowlX !== undefined) m[(hy + 1) * W + bowlX] = pick(R.food);

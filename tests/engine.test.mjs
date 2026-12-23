@@ -4,21 +4,22 @@ import assert from 'node:assert/strict';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON, toJSON, everythingText, normLife, NEEDS_DEFAULT, MAX_SPRITES } from '../js/world/format.js';
 import { generate } from '../js/world/generator.js';
-import { cellsFor, isOpen, poseSprite } from '../js/world/query.js';
+import { cellsFor, isOpen, poseSprite, isBig, bigBlocks } from '../js/world/query.js';
 import { createHistory } from '../js/world/history.js';
 import { applyCoat, coatOf, redrawKedi, KEDI, COATS } from '../js/world/cats.js';
 import { roleOf, applyRole, checkWorld } from '../js/world/roles.js';
-import { resize, paintCell, fillAt, deleteSprite, regrow, addFrame, deleteFrame, flipH, shiftPixels, newSprite, addWalkStep } from '../js/world/edit.js';
+import { resize, paintCell, eraseCell, fillAt, deleteSprite, regrow, addFrame, deleteFrame, flipH, shiftPixels, newSprite, addWalkStep, blockProblem } from '../js/world/edit.js';
 import { addSlot, removeSlot, duplicatePalette, deletePalette } from '../js/world/palette.js';
 import { createStore, KEYS, NO_ROOM } from '../js/world/store.js';
 import { qrMatrix, qrBytes } from '../js/share/qr.js';
 import { QR_LOOKS, qrPixels, closestLook } from '../js/share/qrlook.js';
 import { line } from '../js/content/lines.js';
 import { KEDI_8 } from '../js/content/catlib.js';
+import { HOMES_8 } from '../js/content/starters.js';
 import { QR_EXPECTED, LOOK_EXPECTED } from './qr-expected.mjs';
 
 /** Hashes of the three looks as they ship (Kedi in every look), from the code at the time Kedi became the one cat. */
-const KEDI_LOOK_HASH = ["68be7674","691e36ce","ab3efe3c"];
+const KEDI_LOOK_HASH = ["8ee441d4","89c7c886","54d74f30"];
 const fnv = (data) => { let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 
 /** A small world file for rule tests: W×H of ground, with the given sprites, map rows and zones. */
@@ -180,6 +181,48 @@ export default {
     flipH(sit); assert.notDeepEqual(sit.px, before); flipH(sit); assert.deepEqual(sit.px, before);
     shiftPixels(sit, 1, 0);
     assert.equal(sit.px[1], before[0]); assert.equal(sit.px[16], before[31], 'wraps at 16');
+  },
+
+  'homes: only a home is 2×2; it stays in whole blocks; the first 8×8 hut grows where there is room'() {
+    STARTERS.forEach((d) => {
+      const w = fromJSON(d), home = w.sprites.find((x) => isBig(x)), tops = bigBlocks(w), cat = w.actors.find((a) => a.type === 'cat');
+      assert.ok(home && tops.length === 1, d.meta.name);
+      assert.deepEqual([cat.x, cat.y], [tops[0] % w.width, ((tops[0] / w.width) | 0) + 2], 'Kedi sits below the hut\'s left half');
+      assert.ok(w.sprites.filter((x) => x.px.length === 256 && !isBig(x)).every((x) => x.hidden || x.actor), 'every other 16×16 sprite is Kedi');
+    });
+    const w = fromJSON(STARTERS[0]), W = w.width, id = 'house';
+    assert.equal(applyRole(w, w.byId.get(id), 'tree'), false, 'the 2×2 home keeps its role');
+    w.map.fill(null); w.actors = [{ type: 'cat', sprite: 'cat', x: 1, y: 1 }];
+    assert.match(blockProblem(w, W - 1, 3, id), /runs off the map/);
+    assert.match(blockProblem(w, 0, 0, id), /would cover Kedi/);
+    assert.ok(paintCell(w, 4, 4, id));
+    assert.deepEqual(bigBlocks(w), [4 * W + 4]);
+    assert.ok(paintCell(w, 5, 5, 'rock'), 'a small tile over part of a block clears the block');
+    assert.deepEqual(w.map.filter((v) => v === id).length, 0);
+    assert.ok(fillAt(w, 8, 8, id));
+    assert.equal(w.map.filter((v) => v === id).length, 4, 'fill with the home places one block');
+    assert.ok(eraseCell(w, 9, 9));
+    assert.equal(w.map.filter((v) => v === id).length, 0, 'erasing one cell takes the whole block');
+    paintCell(w, 18, 18, id); resize(w, 20);
+    const v = fromJSON(STARTERS[0]); paintCell(v, 18, 0, id); resize(v, 40); resize(v, 20);
+    assert.equal(v.map.filter((x) => x === id).length % 4, 0, 'resizing keeps whole blocks');
+    /* a file with the home on a single cell: the orphan goes */
+    const lone = JSON.parse(JSON.stringify(STARTERS[0]));
+    lone.map = lone.map.map((r) => r.map((x) => (x === id ? null : x))); lone.map[3][3] = id;
+    assert.equal(fromJSON(lone).map.filter((x) => x === id).length, 0);
+    /* a world from before: the first 8×8 hut grows into the starter's 2×2 hut where there is room, else stays */
+    const old = JSON.parse(JSON.stringify(STARTERS[0]));
+    old.sprites.find((x) => x.id === id).rows = HOMES_8[0].rows;
+    old.map = old.map.map((r) => r.map((x) => (x === id ? null : x)));
+    old.map[6][6] = id; [[6, 5], [7, 5], [7, 6]].forEach(([x, y]) => { old.map[y][x] = null; });
+    old.actors = old.actors.filter((a) => !(a.y === 5 && (a.x === 6 || a.x === 7)) && !(a.x === 7 && a.y === 6));
+    const up = fromJSON(old);
+    assert.equal(up.byId.get(id).px.length, 256);
+    assert.deepEqual(bigBlocks(up), [5 * W + 6], 'the block grows up and right of where the hut stood');
+    old.actors.push({ type: 'creature', sprite: old.sprites.find((x) => x.actor === 'creature').id, x: 7, y: 5 });
+    const kept = fromJSON(old);
+    assert.equal(kept.byId.get(id).px.length, 64, 'no room: the hut stays 8×8');
+    assert.equal(kept.map[6 * W + 6], id);
   },
 
   'roles: read from old flags and tags, rewritten by applyRole'() {
@@ -388,19 +431,15 @@ export default {
     assert.throws(() => qrBytes('x'.repeat(251)), /250/);
   },
 
-  'qr: each garden look draws the same pixels as the old engine'() {
+  'qr: each garden look keeps the old engine\'s size and cat square, and draws today\'s art'() {
     const bytes = qrBytes('https://dontseyit.github.io/cat-in-a-garden/');
-    /* the old starters had Kedi at 8×8 and, in Bog and Shore, other cats (Milo, Tama); drawn with those, every pixel matches the old engine */
-    const pixels = (rows, coat) => rows.join('').split('').map((c) => (c === '.' ? null : [1, 3, 5].map((o) => parseInt(coat[c].slice(o, o + 2), 16))));
-    const OLD_CATS = [pixels(KEDI_8.sit, COATS[0].coat),
-      pixels(['........', '.....w.w', '.....wew', '.....whw', 'm...mww.', 'w..mwwh.', '.wmwmwh.', '..h.h.h.'], { w: '#e8954a', m: '#b45a2c', e: '#3f2a22', h: '#f6ead4' }),
-      pixels(['........', '........', '........', '.e.e....', '.mmm.e..', '.mem..e.', '.whwm.e.', '.wmwme..'], { w: '#dbc9b4', m: '#c3a79c', e: '#9d807e', h: '#fcecd1' })];
+    /* the pixels differ from the old engine since the art changed (16×16 Kedi, 2×2 huts read as 8×8); the code's
+       layout does not: the same width and the same cat square, checked with Apple Vision at 424, 212 and 130 px */
     QR_LOOKS.forEach((look, i) => {
-      const q = qrPixels(bytes, look, { cat: OLD_CATS[i] });
-      assert.deepEqual({ name: look.name, w: q.w, cat: q.cat, hash: fnv(q.data) }, LOOK_EXPECTED[i]);
+      const q = qrPixels(bytes, look), { name, w, cat } = LOOK_EXPECTED[i];
+      assert.deepEqual({ name: look.name, w: q.w, cat: q.cat }, { name, w, cat });
+      assert.equal(fnv(q.data), KEDI_LOOK_HASH[i], look.name);
     });
-    /* as they ship now: Kedi in every look */
-    QR_LOOKS.forEach((look, i) => assert.equal(fnv(qrPixels(bytes, look).data), KEDI_LOOK_HASH[i], look.name));
     assert.equal(closestLook(fromJSON(STARTERS[2])).name, 'Shore');
     assert.equal(closestLook(fromJSON(STARTERS[1])).name, 'Bog');
   },

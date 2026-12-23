@@ -4,6 +4,8 @@
 
 import { KEDI, KEDI_8, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
 import { normRecipe, starterRecipe } from './generator.js';
+import { bigBlocks, isBig, hasTag } from './query.js';
+import STARTERS, { HOMES_8 } from '../content/starters.js';
 
 /** Pixels across a tile. A sprite is T across, or FINE across: drawn into the same tile at half the pixel size. */
 export const T = 8, FINE = 16;
@@ -104,6 +106,44 @@ function upgradeKedi(world) {
   if (actor) pairs.push([actor, KEDI_8.sit]);
   const mine = pairs.filter(([s]) => s);
   if (mine.length && mine.every(([s, was]) => was && pxToRows(s.px).join() === was.join())) drawKedi(world);
+}
+
+/**
+ * Keep every big element on the map in whole 2×2 blocks: a cell of a big element that isn't part of a block
+ * (query.bigBlocks) is cleared. Run after loading and after every map edit.
+ */
+export function repairBlocks(world) {
+  const W = world.width, keep = new Set(bigBlocks(world).flatMap((i) => [i, i + 1, i + W, i + W + 1]));
+  world.map.forEach((id, i) => { if (!keep.has(i) && isBig(world.byId.get(id))) world.map[i] = null; });
+  return world;
+}
+
+/* A home that is still exactly one of the first 8×8 huts (HOMES_8) gets that starter's 2×2 hut. Each place it stands
+   grows into a block over the cells right, above and above-right, but only if every place has that room (empty or
+   plain ground, no one standing there, no other block); else the hut stays 8×8 where it is. Nothing is deleted. */
+function upgradeHomes(world, keys) {
+  const { width: W, map } = world, stood = new Set(world.actors.map((a) => a.y * W + a.x)), taken = new Set();
+  const roomy = (j) => {
+    const o = world.byId.get(map[j]);
+    return !taken.has(j) && !stood.has(j) && (!o || (!o.solid && !['food', 'water', 'nap', 'home'].some((t) => hasTag(o, t))));
+  };
+  world.sprites.forEach((s) => {
+    if (s.actor || s.px.length !== T * T || !hasTag(s, 'home')) return;
+    const old = HOMES_8.find((h) => h.rows.join() === pxToRows(s.px).join());
+    const now = old && STARTERS[old.world]?.sprites.find((x) => x.id === old.id)?.rows;
+    if (!now || now.length <= T) return;
+    const mine = new Set();
+    const fits = map.every((id, i) => {
+      if (id !== s.id) return true;
+      const cells = i % W + 1 < W && i >= W ? [i + 1, i - W, i - W + 1] : null;
+      if (!cells || !cells.every((j) => roomy(j) && !mine.has(j))) return false;
+      cells.forEach((j) => mine.add(j));
+      return true;
+    });
+    if (!fits) return;
+    mine.forEach((j) => { map[j] = s.id; taken.add(j); });
+    s.px = rowsToPx(now, keys);
+  });
 }
 
 /** Rebuild the derived id → sprite Map. Call after adding, removing or renaming sprite ids. */
@@ -240,6 +280,8 @@ export function fromJSON(d) {
     else world.map[y * W + x] = sp.id;
   }
   upgradeKedi(world);
+  upgradeHomes(world, keys);
+  repairBlocks(world);
   world.zones = (Array.isArray(d.zones) ? d.zones : []).filter((z) => z && z.id).slice(0, MAX_ZONES).map((z, i) => ({
     id: String(z.id), name: String(z.name || z.id).slice(0, 32),
     color: /^#[0-9a-f]{6}$/i.test(z.color) && z.color.toLowerCase() !== '#b08cf0' ? z.color : ZONE_COLORS[i % ZONE_COLORS.length], tags: cleanTags(z.tags),

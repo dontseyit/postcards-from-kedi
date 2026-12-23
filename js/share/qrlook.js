@@ -7,6 +7,12 @@ import { qrMatrix } from "./qr.js";
 import { activePalette } from "../world/format.js";
 
 const T = 8;
+/** A sprite's cells as 64: a 16×16 one (the 2×2 homes) reads each 2×2 block as its most common colour, or as ground
+    when fewer than two of its four pixels are drawn. */
+const small = (cs) => (cs.length !== 4 * T * T ? cs : Array.from({ length: T * T }, (_, i) => {
+  const j = (i >> 3) * 32 + (i & 7) * 2, four = [cs[j], cs[j + 1], cs[j + 16], cs[j + 17]].filter((c) => c !== ".");
+  return four.length < 2 ? "." : four.reduce((a, c) => (four.filter((d) => d === c).length > four.filter((d) => d === a).length ? c : a));
+}));
 
 /* What makes a picture scannable is brightness alone. So the dark modules are ponds, the real water sprites with their hue kept but
    deepened (YD), and the light modules are meadow, the world's own ground with its trees, houses and flowers, in natural hue but kept
@@ -55,7 +61,7 @@ export function qrPixels(bytes, look, opt = {}) {
       if (b === 0 || Math.abs(luma(out) - y) < 4) return out;  // a colour too strong for its brightness runs out of range and comes out darker
     }
   };
-  const cells = id => [...d.sprites.find(s => s.id === id).rows.join("")];
+  const cells = id => small([...d.sprites.find(s => s.id === id).rows.join("")]);
   const own = rgb(look.ground), ground = tint(own, Math.max(luma(own), LIGHTEST)), frame = look.frame === look.ground ? ground : rgb(look.frame), yG = luma(ground);
   const pond = id => {  // the sprite's own hues, its brightness squeezed into YD to YD + RIPPLE
     const cs = cells(id), ys = cs.filter(c => c !== ".").map(c => luma(rgb(c))), lo = Math.min(...ys), hi = Math.max(...ys);
@@ -67,7 +73,7 @@ export function qrPixels(bytes, look, opt = {}) {
     return tint(col, yG - DROP * Math.min(1, Math.max(0, (yG - luma(col)) / (yG / 2))), CHROMA);
   });
   const wild = id => (id ? cells(id).map(c => (c === "." ? frame : rgb(c))) : Array(64).fill(frame));
-  const cat = catOf8(opt.cat || cells("cat").map(c => (c === "." ? null : rgb(c))));  // the look world's Kedi, in its own coat
+  const cat = catOf8(opt.cat || [...d.sprites.find(s => s.id === "cat").rows.join("")].map(c => (c === "." ? null : rgb(c))));  // the look world's Kedi, in its own coat
   const m = qrMatrix(bytes), n = m.length, Q = 8, S = n + 2 * Q, w = S * T, tiles = {};
   const spoils = p => {  // the most bytes any one block loses if a p by p square in the middle is wrong, all of it
     const hit = new Set(), lost = {}, a = (n - p) / 2;

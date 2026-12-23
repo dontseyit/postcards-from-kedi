@@ -1,11 +1,12 @@
 // The builder's left rail (Paint B, Erase E, Fill F, the cat spots layer, Grid G) and everything the pointer does on
 // the map: painting strokes (cells joined along a line between samples, one undo step per stroke), placing the cat
-// and creatures, the hover readout, and dropping an element dragged from the library.
+// and creatures, a big home as a 2×2 block (the hovered cell is its top-left), the hover readout, and dropping an
+// element dragged from the library.
 
 import { el } from '../sheet.js';
 import { glyphSvg } from '../glyph.js';
 import { lineCells } from '../../core/grid.js';
-import { paintCell, eraseCell, fillAt, paintZone, fillZone, placeActor, zoneById } from '../../world/edit.js';
+import { paintCell, eraseCell, fillAt, paintZone, fillZone, placeActor, zoneById, blockProblem } from '../../world/edit.js';
 
 const TOOLS = [
   { id: 'paint', label: 'Paint', key: 'B' },
@@ -65,9 +66,17 @@ export function createTools(b) {
   /* ---------- strokes ---------- */
 
   let stroke = null;
+  /** The element the pointer paints with (null for erasing and the cat spots layer), for the 2×2 hover of a big home. */
+  const painting = () => (!b.state.layer && b.state.tool !== 'erase' ? b.state.brush : null);
+  /** Can a big home go here? Says why not, once a stroke. */
+  function fits(w, id, x, y, engine, said) {
+    const why = blockProblem(w, x, y, id, engine);
+    if (why && !said.told) { said.told = true; b.toast(why); }
+    return why === null;
+  }
   function apply(x, y) {
     const w = app.world, s = b.state;
-    if (!wouldChange(w, s, x, y)) return;
+    if (!wouldChange(w, s, x, y) || (painting() && !fits(w, s.brush, x, y, stroke.engine, stroke))) return;
     if (!stroke.pushed) { app.history.push(w); stroke.pushed = true; }
     if (s.layer) {
       if (s.tool === 'fill') fillZone(w, x, y, s.spot);
@@ -94,11 +103,11 @@ export function createTools(b) {
       stroke = { id: e.pointerId, last: c, pushed: false, engine: {} };
       apply(c.x, c.y);
       if (b.state.tool === 'fill') stroke.last = null;          /* a fill is one click, never a drag */
-      b.hover(c);
+      b.hover(c, painting());
     }),
     on('pointermove', (e) => {
       const c = cellAt(e.clientX, e.clientY);
-      b.hover(c); readout(c);
+      b.hover(c, painting()); readout(c);
       if (!stroke || stroke.id !== e.pointerId || !stroke.last || !c) return;
       lineCells(stroke.last.x, stroke.last.y, c.x, c.y).slice(1).forEach(([x, y]) => apply(x, y));
       stroke.last = c;
@@ -117,6 +126,7 @@ export function createTools(b) {
   function drop(cx, cy, id) {
     const c = cellAt(cx, cy), w = app.world, s = w.byId.get(id);
     if (!c || !s) return;
+    if (!fits(w, id, c.x, c.y, {}, {})) { readout(c); return; }
     const changed = s.actor ? true : w.map[c.y * w.width + c.x] !== id;
     if (changed) app.edit((world) => (s.actor ? placeActor(world, c.x, c.y, id) : paintCell(world, c.x, c.y, id)));
     readout(c);
