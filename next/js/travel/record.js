@@ -98,7 +98,8 @@ export const linkFor = (cat, site = SITE) => `${site}#${pack(cat, LINK)}`;
 export const codeFor = (cat, { kind = QR, life = null, site = SITE } = {}) => [['alpha', site.toUpperCase()], ['byte', '#'], ['digits', pack(cat, kind, life)]];
 
 /**
- * A name as it is stored: trimmed, 1 to 12 characters and at most 24 bytes, with no control or direction characters.
+ * A name as it is stored: trimmed, 1 to 12 characters and at most 24 bytes, at least one of them visible, with no control
+ * or direction characters. The two joiners are allowed: emoji such as a black cat and ordinary Persian spelling need them.
  * Not \p{C}: that also refuses emoji newer than this browser, and a friend with a newer phone may use one.
  * @returns {string|null} null when it can't be a name
  */
@@ -106,7 +107,8 @@ export function cleanName(text) {
   if (typeof text !== 'string') return null;
   const name = text.normalize('NFC').trim();
   if (!name || [...name].length > NAME_LETTERS || new TextEncoder().encode(name).length > NAME_BYTES) return null;
-  return /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/u.test(name) ? null : name;
+  if (/(?![\u200c\u200d])[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/u.test(name)) return null;
+  return name.replace(/[\p{Default_Ignorable_Code_Point}\s]/gu, '') ? name : null;
 }
 
 /** How a cat is called on the strip: a visitor with my own cat's name is "the other Kedi". */

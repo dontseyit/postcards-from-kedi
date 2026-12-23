@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { pack, unpack, linkFor, codeFor, cleanName, shownName, dayOf, QR, PASSPORT, LINK } from '../next/js/travel/record.js';
+import { PATTERNS, ACCESSORIES } from '../next/js/travel/tables.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { mulberry32 } from '../js/core/rng.js';
 
@@ -37,8 +38,8 @@ function randomCat(rnd) {
   const n = (max) => Math.floor(rnd() * max), some = (make) => (rnd() < 0.5 ? make() : null);
   return {
     id: n(2 ** 32), born: n(2 ** 13), rev: n(256), name: ['Kedi', 'Çiğdem', '猫', 'Mr. Fluff'][n(4)],
-    coat: n(64), markings: n(64), light: n(64), outline: n(64), pattern: n(8), parts: Array.from({ length: 10 }, () => n(4)),
-    accessory: n(3), accessoryColour: n(64), traits: { curious: n(8), lively: n(8), bold: n(8), friendly: n(8), bossy: n(8) },
+    coat: n(64), markings: n(64), light: n(64), outline: n(64), pattern: n(PATTERNS.length), parts: Array.from({ length: 10 }, () => n(4)),
+    accessory: n(ACCESSORIES.length), accessoryColour: n(64), traits: { curious: n(8), lively: n(8), bold: n(8), friendly: n(8), bossy: n(8) },
     habit: n(8), style: n(3), mark: some(() => ({ pixels: Array.from({ length: 36 }, () => n(2)).join(''), colour: n(4), place: n(4) })),
     parents: some(() => [n(2 ** 24), n(2 ** 24)]),
   };
@@ -95,7 +96,7 @@ export default [
   }],
   ['unknown choices fall back to the first', () => {
     const read = unpack(rawRecord(SAMPLES[1], 0, null, { pattern: 15, accessory: 15, habit: 15, style: 3 }));
-    assert.deepEqual(read.cat, { ...SAMPLES[1], pattern: 0, accessory: 0, habit: 0, style: 0 });
+    assert.deepEqual(read.cat, { ...SAMPLES[1], pattern: 15, accessory: 15, habit: 0, style: 0 });   // the first two lists are full
     assert.equal(unpack(rawRecord(SAMPLES[1], 1, { bond: 127, gifts: [1, 2, 3, 4, 5, 6] })).life.bond, 100);
   }],
   ['a cat that does not fit is refused, not cut', () => {
@@ -109,6 +110,13 @@ export default [
     assert.equal(cleanName('😺'), '😺');
     assert.equal(cleanName('Ay\u0327se'), 'Ay\u0327se'.normalize('NFC'));
     for (const bad of ['', '   ', 'a'.repeat(13), '猫'.repeat(9), 'a\u202eb', 'a\u0000', 'a\u2028b', null]) assert.equal(cleanName(bad), null, JSON.stringify(bad));
+  }],
+  ['names held together by joiners', () => {
+    for (const good of ['🐈\u200d⬛', 'می\u200cشی']) {
+      assert.equal(cleanName(good), good);
+      assert.equal(unpack(pack({ ...SAMPLES[0], name: good })).cat.name, good);
+    }
+    for (const bad of ['a\u202eb', 'a\u200fb', '\u200d', '\u200c\u200d', '\ufe0f']) assert.equal(cleanName(bad), null, JSON.stringify(bad));
   }],
   ['two cats with one name', () => {
     const [kedi, boncuk] = SAMPLES, other = { ...boncuk, name: 'Kedi' };

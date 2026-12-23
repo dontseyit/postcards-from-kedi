@@ -11,10 +11,12 @@ export const COLOURS = `1d1a1a 3d3333 5c5350 7d736f a09791 c2bab3 e0dad3 ffffff
 1f3329 2f4f3b 4d7a5d 7ba77f b1cfa0 8aa04a 5d6e2e dfe5d6
 16283a 243d5c 3f6488 5c8fb8 9cc3d9 d3e6ee 2f6f73 70b0ab`.split(/\s+/).map((h) => '#' + h);
 
-export const PATTERNS = ['plain', 'solid', 'tuxedo', 'tabby', 'patches', 'points', 'saddle', 'spots'];
+export const PATTERNS = ['plain', 'solid', 'tuxedo', 'tabby', 'patches', 'points', 'saddle', 'spots',
+  'socks', 'two-tone', 'van', 'mask', 'half', 'tortie', 'marble', 'snow'];
 /** Body parts, in the order of cat.parts. Each is 0 (follows the pattern), 1 coat, 2 markings or 3 light. */
 export const PARTS = ['leftEar', 'rightEar', 'face', 'muzzle', 'chest', 'back', 'flank', 'legs', 'paws', 'tail'];
-export const ACCESSORIES = ['none', 'collar', 'scarf'];
+export const ACCESSORIES = ['none', 'collar', 'scarf', 'bandana', 'cape', 'jumper', 'boots', 'backpack',
+  'glasses', 'flower', 'beanie', 'crown', 'party hat', 'top hat', 'bow', 'sprout'];
 export const TRAITS = ['curious', 'lively', 'bold', 'friendly', 'bossy'];
 export const HABITS = ['Pushes things off', 'Takes the highest seat', 'Brings gifts', 'Follows people', 'Sleeps in odd places', 'Goes fishing', 'Dashes in the evening', 'Stares at one spot'];
 /** Garden styles: a starter world each, and the look of the code. */

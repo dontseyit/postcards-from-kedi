@@ -2,10 +2,12 @@
 // Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { FRAMES, poseFrame, catKeys, catHex, catSmall, isKitten } from '../next/js/travel/look.js';
+import { FRAMES, poseFrame, catKeys, catHex, catSmall, isKitten, partAt } from '../next/js/travel/look.js';
 import { MAPS } from '../next/js/travel/parts.js';
+import { PATTERNS, ACCESSORIES, COATS, PARTS } from '../next/js/travel/tables.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { KEDI } from '../js/content/catlib.js';
+import { fnv } from './tools/png.mjs';
 
 const [KEDI_CAT, BONCUK, , ZEYTIN] = SAMPLES;
 const NAMES = 'sit sit1 sit2 walk0 walk1 walk2 sleep sleep1 groom groom1 stretch loaf loaf1 crouch crouch1 pounce roll roll1'.split(' ');
@@ -20,6 +22,8 @@ const artOf = (name) => {
   const [, pose, n] = name.match(/^([a-z]+)(\d?)$/);
   return pose === 'walk' ? KEDI.poses.walk[Number(n)] : n ? KEDI.idle[pose].draw[Number(n) - 1] : KEDI.poses[pose];
 };
+const GINGER = { ...SAMPLES[0], ...COATS.find((c) => c.name === 'Ginger'), pattern: 0, accessoryColour: 42 };
+const differ = (a, b) => a.filter((k, i) => k !== b[i]).length;
 const count = (list, key) => list.filter((k) => k === key).length;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const each = (fn) => NAMES.forEach((name) => fn(name, artOf(name), MAPS[name]));
@@ -65,7 +69,7 @@ export default [
     before.forEach((k, i) => assert.equal(after[i], tail.has(i) ? 'm' : k, `pixel ${i}`));
   }],
   ['the nose never disappears', () => {
-    for (let pattern = 0; pattern < 8; pattern++) for (let muzzle = 0; muzzle < 4; muzzle++) {
+    for (let pattern = 0; pattern < PATTERNS.length; pattern++) for (let muzzle = 0; muzzle < 4; muzzle++) {
       const px = catKeys({ ...KEDI_CAT, pattern, parts: [0, 0, 0, muzzle, 0, 0, 0, 0, 0, 0] }, 'sit');
       assert.notEqual(px[6 * 16 + 10], px[6 * 16 + 9], `pattern ${pattern}, muzzle ${muzzle}`);
     }
@@ -97,6 +101,35 @@ export default [
     const collar = count(catKeys(BONCUK, name), 'a');
     assert.ok(collar <= 4, `${name}: ${collar} pixels`);
   })],
+  ['the lists are full', () => {
+    assert.deepEqual([PATTERNS.length, new Set(PATTERNS).size, ACCESSORIES.length, new Set(ACCESSORIES).size], [16, 16, 16, 16]);
+    assert.deepEqual(PATTERNS.slice(0, 8), ['plain', 'solid', 'tuxedo', 'tabby', 'patches', 'points', 'saddle', 'spots']);
+    assert.deepEqual(ACCESSORIES.slice(0, 3), ['none', 'collar', 'scarf']);
+  }],
+  ['the test cats look as they did in step 1', () => {
+    const prints = SAMPLES.map((c) => fnv(catKeys(c, 'sit').map((k) => (k ? k.charCodeAt(0) : 46))));
+    assert.deepEqual(prints, ['22740f47', 'f6f74fce', 'c2fcb749', 'e23b497d', 'acf3ea7a']);
+  }],
+  ['no two patterns are the same', () => {
+    const drawn = PATTERNS.map((_, pattern) => catKeys({ ...GINGER, pattern }, 'sit'));
+    drawn.forEach((a, i) => drawn.slice(i + 1).forEach((b, j) => assert.ok(differ(a, b) >= 4, `${PATTERNS[i]} and ${PATTERNS[i + 1 + j]}: ${differ(a, b)} pixels`)));
+  }],
+  ['everything worn on the body or the head can be seen', () => each((name) => [false, true].forEach((kitten) => {
+    const bare = catKeys(GINGER, name, kitten);
+    for (let accessory = ACCESSORIES.indexOf('bandana') + 1; accessory < ACCESSORIES.length; accessory++) {
+      const n = differ(catKeys({ ...GINGER, accessory }, name, kitten), bare);
+      assert.ok(n >= 2, `${ACCESSORIES[accessory]}, ${name}${kitten ? ', kitten' : ''}: ${n} pixels`);
+    }
+  }))],
+  ['nothing worn hides an eye', () => each((name) => [false, true].forEach((kitten) => {
+    const eyes = count(catKeys(GINGER, name, kitten), 'i');
+    ACCESSORIES.forEach((what, accessory) => assert.equal(count(catKeys({ ...GINGER, accessory }, name, kitten), 'i'), eyes, `${what}, ${name}${kitten ? ', kitten' : ''}`));
+  }))],
+  ['a touch finds its part', () => {
+    const at = (x, y) => PARTS[partAt(x, y)] ?? null;
+    assert.deepEqual([at(2, 9), at(9, 3), at(11, 11), at(9, 5), at(0, 0)], ['tail', 'face', 'chest', 'face', null]);
+    assert.deepEqual([partAt(0, 0), partAt(-1, 5), partAt(16, 5), partAt(5, 16)], [-1, -1, -1, -1]);
+  }],
   ['a wrong clock does not make a kitten for years', () => {
     const born = (day) => isKitten({ born: 355 }, day);
     assert.deepEqual([353, 354, 355, 357, 358].map(born), [false, true, true, true, false]);
