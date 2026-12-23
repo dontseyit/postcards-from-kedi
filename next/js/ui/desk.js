@@ -1,13 +1,20 @@
 // What happens on a word, typed or tapped. Loaded after the first frame, with everything the pages need.
 
+import { pack } from '../travel/record.js';
+import { newOwn } from '../keep/store.js';
+import { change } from '../keep/mine.js';
+import { catPage } from './catpage.js';
+import { sendPage } from './sendpage.js';
 import { helpPage } from './lists.js';
 
 /**
  * Every word and the page it opens. A page is made anew each time: (app, desk) → its nodes, or null to show the log.
- * @type {Record<string, (app: object, desk: {run(text:string): void}) => Node[]|null>}
+ * @type {Record<string, (app: object, desk: ReturnType<typeof createDesk>) => Node[]|null>}
  */
 export const WORDS = {
   today: () => null,
+  cat: catPage,
+  send: sendPage,
   help: (app, desk) => helpPage(WORDS)(app, desk),
 };
 
@@ -23,13 +30,29 @@ export function noWord(text) {
   return `No word “${letters.slice(0, 12).join('')}${letters.length > 12 ? '…' : ''}”. Try help`;
 }
 
-/** @param {{keep, storage, strip, mine: import('../travel/record.js').Cat, day: number, changed: () => void}} app changed: after mine has new values */
+/** @param {{keep, storage, strip, mine: import('../travel/record.js').Cat, day: number, changed: () => void}} app changed: call it when mine has new values */
 export function createDesk(app) {
+  const { keep, strip, mine } = app;
+  const take = (cat) => { if (pack(cat) !== pack(mine)) { Object.assign(mine, cat); app.changed(); } };
   const desk = {
+    /** Where codes and links lead: the copy of the game this page came from. */
+    site: `${location.origin}/`,
     run(text) {
       const { word } = parse(text);
-      if (word) app.strip.show(WORDS[word](app, desk), word);
-      else if (text.trim()) app.strip.answer(noWord(text));
+      if (word) strip.show(WORDS[word](app, desk), word);
+      else if (text.trim()) strip.answer(noWord(text));
+    },
+    /** My cat as it is stored now: another tab may have changed it. @returns {import('../keep/store.js').Own} */
+    own() {
+      const own = keep.me().cats.find((o) => o.cat.id === mine.id);
+      if (own) take(own.cat);
+      return own ?? newOwn(mine);
+    },
+    /** Change my cat, in storage, on the strip and in the garden. @returns {boolean} false when it was not saved; the answer says so */
+    edit(patch) {
+      const own = change(keep, mine.id, patch);
+      if (own) take(own.cat); else strip.answer('This change was not saved');
+      return !!own;
     },
   };
   return desk;

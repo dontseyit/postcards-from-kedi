@@ -4,25 +4,17 @@ import fs from 'node:fs';
 import { open, sleep } from './browser.mjs';
 import { pack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
+import { READY, BUTTON, LOG, PAGE, STATUS, WORDS, FOCUS, NOT_KEPT, NO_STORAGE, owning, checks } from './strip.mjs';
 
 const SIZES = [[390, 844, 3], [360, 640, 3], [1440, 900, 1], [852, 340, 3]];   // the last: a phone held sideways, under a browser's bars
-const NO_STORAGE = `Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };`;
 const FULL_LATER = `try { if (localStorage.getItem('full')) { ${NO_STORAGE} } } catch {}`;
 const FAULT = `{ const draw = CanvasRenderingContext2D.prototype.drawImage; let n = 0;
   CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (this.canvas.isConnected && ++n === FAULT_AT) throw new Error('one bad frame'); return draw.apply(this, a); }; }`;
-const NOT_KEPT = "This browser won't keep your cat after you leave.";
-const READY = `globalThis.kedi && document.querySelector('[data-name]').textContent`;
-const IDS = 'kedi.sim.state.cats.map((c) => c.cat.id).join()', BUTTON = `document.querySelector('[data-act] button')?.textContent`;
-const LOG = `[...document.querySelectorAll('[data-log] span')].map((s) => s.textContent).join(' / ')`;
+const IDS = 'kedi.sim.state.cats.map((c) => c.cat.id).join()';
 
-const PAGE = `document.querySelector('[data-page]')`, STATUS = `document.querySelector('[data-status]').textContent`, WORDS = `!document.querySelector('[data-words]').hidden`;
-const FOCUS = `(document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || document.activeElement.tagName).trim()`;
-/** A browser that already owns this cat. */
-const owning = (cat) => `try { if (!localStorage.getItem('next:kedi:me')) localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: cat.id, cats: [{ code: pack(cat) }] })}'); } catch {}`;
 
 const browser = await open(), next = `${browser.url}next/?debug`;
-let bad = 0;
-const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : `: ${more}`}`); };
+const { check, end } = checks();
 fs.mkdirSync('shots', { recursive: true });
 
 /** The whole visit of one cat at one size. */
@@ -222,5 +214,4 @@ async function codes() {
 try {
   await Promise.all([visit(SAMPLES[0], SIZES[0]), visit(SAMPLES[1], SIZES[0]), visit(SAMPLES[2], SIZES[1]), visit(SAMPLES[3], SIZES[2]), visit(SAMPLES[4], SIZES[2]), visit(SAMPLES[1], SIZES[3]), longName(), blocked(), fullLater(), words(), ownerVisited(), passports(), keyboard(), badFrame(1), badFrame(200), still(), others(), root(), codes()]);
 } finally { await browser.close(); }
-console.log(bad ? `${bad} failed` : 'all good');
-process.exitCode = bad ? 1 : 0;
+end();
