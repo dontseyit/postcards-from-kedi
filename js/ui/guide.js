@@ -46,7 +46,7 @@ export function createGuide(app, sheet) {
       done: () => { if (app.sim.cat.bowl >= 99.5) next.hidden = false; offs.push(app.events.on('bowl', (r) => { if (r === 'filled') advance(); })); } },
     { show: () => 'Make a postcard of this moment.', target: elTarget('.dock__postcard'),
       done: () => {} },        /* done when the postcard sheet opens (below) */
-    { show: () => 'Swap the cat, grow a new world or build your own from here.',
+    { show: () => `Change ${name()}'s coat, grow a new world or build your own from here.`,
       target: () => (isPhone() ? elTarget('[data-open="menu"]')() : elTarget('.top [data-open="change"]')()),
       done: () => { next.hidden = false; next.textContent = 'Finish the guide'; } },
   ];
@@ -130,7 +130,7 @@ export function createGuide(app, sheet) {
   skip.addEventListener('click', finish);
   next.addEventListener('click', () => { if (hinting) hideHint(); else if (step === STEPS.length - 1) finish(); else advance(); });
   app.events.on('guide', () => show(0));
-  app.events.on('mode', (m) => { if (m === 'build') { finish(); hint('build', `Every element has a role that tells ${name()} what it is.`); } });
+  app.events.on('mode', (m) => { if (m === 'build') { finish(); hint('build', `Every element has a role that tells ${name()} what it is.`); } else hideHint(); });
   app.onSim('wish', (w) => { if (w?.kind) hint('wish', `${name()} wants something. The yellow dot shows what.`); });
   app.onSim('gift', () => hint('gift', `${name()} brought a gift. Click it to keep it.`));
   app.onSim('fright', () => hint('fright', `Something scared ${name()}. Click a creature to shoo it.`));
