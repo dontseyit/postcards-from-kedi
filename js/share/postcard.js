@@ -1,6 +1,6 @@
 // The postcard (product.md 9): one 1080×1350 face on paper with a ruled ink frame, the world live from the sim,
-// a specimen block about the cat beside a garden QR code to the homepage (drawn at 1×, never scaled), and the
-// pixel signature.
+// a specimen block about the cat beside a garden QR code to the homepage (half size, each 2×2 block averaged), and
+// the pixel signature.
 // Draws into a canvas it returns; waits for the fonts so the type is right.
 
 import { drawFocus } from '../render/closeup.js';
@@ -17,7 +17,8 @@ export const POSTCARD_W = 1080, POSTCARD_H = 1350;
 const PAPER = '#EFEBE2', INK = '#1C1B19', INK_2 = '#4A4741', MUTED = '#6B675F', EMPTY = '#C9C3B6', RULE = '#ACA8A2';
 const INSET = 40, P = 44, VIEW = 20, VIEW_H = 15;  /* frame inset; px per tile; tiles across and down the window */
 const WIN_X = (POSTCARD_W - VIEW * P) / 2, WIN_Y = 104, WIN_R = WIN_X + VIEW * P, WIN_B = WIN_Y + VIEW_H * P;
-const LOW_Y = WIN_B + 8 + 40;                      /* top of the specimen block and the QR code */
+const LOW_Y = WIN_B + 8 + 40;                      /* top of the specimen block */
+const LOW_B = LOW_Y + 424;                         /* its bottom: the QR code and the table of readings end here */
 const BASE_Y = POSTCARD_H - INSET - 32;            /* the bottom line: signature left, QR caption right */
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const UI = '"Urbanist", system-ui, sans-serif', MONO = '"DM Mono", ui-monospace, Menlo, monospace';
@@ -110,11 +111,21 @@ function specimen(ctx, w, sim, date, right, bottom) {
   });
 }
 
-/** The garden QR code at 1× (one picture px a sprite px, 8 px a module): scanners read it down to a small print. */
+/** Halve a picture by averaging each 2×2 block: exact in every browser, and every module keeps its brightness. */
+function halve(data, size) {
+  const h = size >> 1, row = size * 4, out = new Uint8ClampedArray(h * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) for (let c = 0; c < 4; c++) {
+    const i = y * 2 * row + x * 8 + c;
+    out[(y * h + x) * 4 + c] = (data[i] + data[i + 4] + data[i + row] + data[i + row + 4] + 2) >> 2;
+  }
+  return out;
+}
+
+/** The garden QR code at half size (4 px a module), in the bottom right corner of the specimen block. */
 function qr(ctx, w) {
-  const look = closestLook(w), { w: size, data } = qrPixels(qrBytes(SITE), look, { cat: worldCat(w) });
-  const x = WIN_R - size, y = LOW_Y;
-  ctx.putImageData(new ImageData(data, size, size), x, y);
+  const look = closestLook(w), { w: full, data } = qrPixels(qrBytes(SITE), look, { cat: worldCat(w) });
+  const size = full >> 1, x = WIN_R - size, y = LOW_B - size;
+  ctx.putImageData(new ImageData(halve(data, full), size, size), x, y);
   mono(ctx, 'Scan the garden to play', WIN_R, BASE_Y, { align: 'right', color: INK, weight: 500 });
   return { x, bottom: y + size };
 }
