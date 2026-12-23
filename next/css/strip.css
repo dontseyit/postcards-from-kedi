@@ -12,11 +12,13 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
 .garden canvas { display: block; image-rendering: pixelated; transform-origin: 0 0; }   /* its size is set in scene.js */
 :focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 
-/* phone: at the bottom, torn at the top, with at least 130px of garden above */
-.strip { position: fixed; bottom: 0; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); filter: drop-shadow(0 0 .5px rgba(29, 29, 27, .7)); }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }   /* for screen readers */
+
+/* phone: at the bottom, torn at the top, with at least 130px of garden above, or less while a keyboard is open. --keyboard is set in strip.js */
+.strip { --sky: max(24px, 130px - var(--keyboard, 0px)); position: fixed; bottom: var(--keyboard, 0px); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); filter: drop-shadow(0 0 .5px rgba(29, 29, 27, .7)); }
 .paper {
   --tear: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%;
-  display: flex; flex-direction: column; max-height: calc(100vh - 130px); max-height: calc(100dvh - 130px);
+  display: flex; flex-direction: column; max-height: calc(100vh - var(--sky) - var(--keyboard, 0px)); max-height: calc(100dvh - var(--sky) - var(--keyboard, 0px));
   padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); background: var(--paper); -webkit-mask: var(--tear); mask: var(--tear);
 }
 .paper header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 8px; }
@@ -27,17 +29,41 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
 .log { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px dashed var(--ink); min-height: 0; overflow: hidden auto; scrollbar-width: none; }
 .log li { display: grid; grid-template-columns: 50px minmax(0, 1fr); min-height: 20px; align-items: baseline; overflow-wrap: anywhere; }
 
-.act { margin-top: 10px; }
+.act { flex: none; margin-top: 10px; }
 .act button {
   position: relative; display: block; width: 100%; height: 36px; padding: 0 14px; border: 0; border-radius: 0; background: var(--red); color: #fff;
   font: 500 13px/1 var(--text); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .act button::after { content: ""; position: absolute; inset: -4px 0; }   /* 44px to touch */
 .act button:active { transform: translateY(1px); }
+.act button + button { margin-top: 8px; }
+.act .quiet { background: none; color: var(--ink); font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
 
-@media (hover: hover) and (pointer: fine) { .act button:hover { background: #a93025; } }
+/* a page in place of the log */
+.page { min-height: 0; padding: 10px 0; border-top: 1px dashed var(--ink); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.page:focus { outline: 0; }
+
+.prompt { flex: none; display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; height: 36px; margin-top: 8px; border-top: 1px dashed var(--ink); }
+.page:not([hidden]) ~ .prompt { margin-top: 0; }
+.prompt label { color: var(--red); font-weight: 500; }
+.prompt input { grid-area: 1 / 2; width: 100%; height: 34px; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--red); font: 500 13px/1 var(--text); }
+.prompt input::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }
+.answer { grid-area: 1 / 2; align-self: stretch; display: flex; align-items: center; background: var(--paper); white-space: nowrap; overflow: hidden; pointer-events: none; }
+.words { flex: none; display: flex; gap: 18px; margin-bottom: -10px; }
+.words button { position: relative; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 500 13px/1 var(--text); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.words button::before { content: ""; position: absolute; inset: -4px -9px; }   /* 44px to touch */
+.words button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; }
+.words button[aria-pressed=true]::after { transform: none; }
+.words .go { margin-left: auto; color: var(--red); }
+@media (pointer: coarse) { .prompt input { font-size: 16px; } }   /* iOS zooms into anything smaller */
+
+@media (hover: hover) and (pointer: fine) {
+  .act button:not(.quiet):hover { background: #a93025; }
+  .words button:hover::after { transform: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .act button { transition: transform .09s cubic-bezier(.2, .8, .2, 1); }
+  .words button::after { transition: transform .15s; }
   .log li { animation: feed .24s steps(5) both; }
   @keyframes feed { from { transform: translateY(12px); } }
 }
@@ -45,5 +71,7 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
 /* wide, or a phone held sideways: hanging from the top right, torn at the bottom. The same query is in strip.js. */
 @media (min-width: 900px), (min-width: 640px) and (max-height: 500px) {
   .strip { left: auto; right: max(28px, env(safe-area-inset-right)); top: 0; bottom: auto; width: 284px; }
-  .paper { --tear: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 16px 16px 18px; }
+  .paper { --tear: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%; max-height: calc(100vh - 24px - var(--keyboard, 0px)); max-height: calc(100dvh - 24px - var(--keyboard, 0px)); padding: 16px 16px 18px; }
+  .words button { height: 28px; }
+  .words button::after { bottom: 4px; }
 }

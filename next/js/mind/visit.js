@@ -7,8 +7,11 @@ import { nearest } from '../../../js/sim/nav.js';
 
 const USED = new Set('drink eat nap groom loaf sit sitBy toy fish watch chase zoomies wander flee scared'.split(' '));
 
-/** Traits as those behaviours read them: 0 to 1 instead of 0 to 7. */
-export const oldTraits = (t) => ({ curious: t.curious / 7, playful: t.lively / 7, lazy: 1 - t.lively / 7, affectionate: t.friendly / 7 });
+/** A cat's traits as those behaviours read them, 0 to 1 instead of 0 to 7. Looked up each time, so a changed cat changes at once. */
+export const oldTraits = (cat) => ({
+  get curious() { return cat.traits.curious / 7; }, get playful() { return cat.traits.lively / 7; },
+  get lazy() { return 1 - cat.traits.lively / 7; }, get affectionate() { return cat.traits.friendly / 7; },
+});
 
 /* A visit is a list of scenes: go to within `far` steps of the other cat, or hold a pose for some seconds, facing it. */
 const go = (far, gait) => ({ far, gait });

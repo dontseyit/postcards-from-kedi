@@ -37,7 +37,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
 
   function makeCat({ cat, role }, at) {
     let flow = null, wary = null;
-    const traits = oldTraits(cat.traits), body = createBody(xOf(at) + 0.5, yOf(at) + 0.5);
+    const traits = oldTraits(cat), body = createBody(xOf(at) + 0.5, yOf(at) + 0.5);
     const c = {
       cat, role, traits, body, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0,
       em: createEmotion(), brain: createBrain(behavioursFor(role, residents.length > 1 ? AWAKE : 0)),

@@ -1,33 +1,94 @@
-// The strip of paper: a name, the time, a log that new lines feed into, and one button.
+// The strip of paper: a name, the time, and below them either a log that new lines feed into with a button or two, or a
+// page. At its foot the prompt, where words are typed and answered, and the most used words as buttons.
 
 const WIDE = '(min-width: 900px), (min-width: 640px) and (max-height: 500px)', KEEP = { phone: 4, wide: 12 };
+const ANSWER_MS = 3000;
 const clock = () => { const d = new Date(); return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'); };
 
 /** @param {HTMLElement} root the element with data-strip, as written in index.html */
 export function createStrip(root) {
-  const [title, time, log, act] = ['name', 'clock', 'log', 'act'].map((part) => root.querySelector(`[data-${part}]`)), wide = matchMedia(WIDE);
+  const [title, time, log, act, page, prompt, words, answer, status] = ['name', 'clock', 'log', 'act', 'page', 'prompt', 'words', 'answer', 'status'].map((part) => root.querySelector(`[data-${part}]`));
+  const wide = matchMedia(WIDE), field = prompt.querySelector('input');
   const showTime = () => { time.textContent = clock(); };
   showTime(); setInterval(showTime, 5000);
 
+  /* what a screen reader says: everything that comes up within a moment, in one go */
+  let heard = [], sayAt = 0;
+  function aloud(text) {
+    heard.push(text); clearTimeout(sayAt);
+    sayAt = setTimeout(() => { status.textContent = heard.join('. '); heard = []; }, 100);
+  }
+
+  /* a page opened by a key takes the focus along; one that was tapped doesn't */
+  let byKey = false;
+  root.addEventListener('keydown', () => { byKey = true; }, true);
+  root.addEventListener('pointerdown', () => { byKey = false; }, true);
+  /** Take something away that may hold the focus: a keyboard would otherwise start again from the top of the page. */
+  function removing(part, change) { const held = part.contains(document.activeElement); change(); if (held && (part.hidden || !part.contains(document.activeElement))) title.focus(); }
+
+  /* a phone's keyboard covers the page without making it smaller */
+  const view = globalThis.visualViewport;
+  function lift() {
+    const covered = Math.abs(view.scale - 1) < 0.01 ? Math.max(0, Math.round(innerHeight - view.height - view.offsetTop)) : 0;
+    root.style.setProperty('--keyboard', `${covered}px`);
+    return covered;
+  }
+  view?.addEventListener('scroll', lift);
+  view?.addEventListener('resize', () => { if (lift() && root.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' }); });
+
+  let begun = false, answerAt = 0;
+  function hush() { clearTimeout(answerAt); answer.hidden = true; prompt.hidden = !begun; }
+  field.addEventListener('input', hush);
+
   return {
     name(text) { title.textContent = text; },
-    /** Add a line with the time. Only the last few stay. */
-    print(text) {
-      const line = document.createElement('li'), at = document.createElement('time'), words = document.createElement('span');
-      at.textContent = clock(); words.textContent = text;
-      line.append(at, words); log.append(line);
+    /** Add a line with the time. Only the last few stay. @param {boolean} [loud] whether a screen reader says it */
+    print(text, loud = false) {
+      const line = document.createElement('li'), at = document.createElement('time'), said = document.createElement('span');
+      at.textContent = clock(); said.textContent = text;
+      line.append(at, said); log.append(line);
       while (log.children.length > (wide.matches ? KEEP.wide : KEEP.phone)) log.firstElementChild.remove();
       log.scrollTop = log.scrollHeight;
+      if (loud) aloud(text);
     },
-    /** Show one button, or with null none. */
-    action(label, fn) {
-      const held = act.contains(document.activeElement);
-      act.replaceChildren(); act.hidden = !label;
-      if (label) {
-        const button = document.createElement('button');
-        button.type = 'button'; button.textContent = label; button.addEventListener('click', fn);
-        act.append(button);
-      } else if (held) title.focus();   // a keyboard would otherwise start again from the top of the page
+    /** The buttons under the log, none for an empty list. The first is red. @param {{label:string, fn:() => void, quiet?:boolean}[]} list */
+    actions(list) {
+      removing(act, () => {
+        act.replaceChildren(...list.map(({ label, fn, quiet }) => {
+          const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: quiet ? 'quiet' : '' });
+          button.addEventListener('click', fn);
+          return button;
+        }));
+      });
+      act.hidden = !list.length || !page.hidden;
+      if (list.length) aloud(list[0].label);
+    },
+    /** Show a page in place of the log and the buttons; null brings those back. @param {Node[]|null} nodes @param {string} [word] the one that opened it */
+    show(nodes, word = '') {
+      removing(page, () => { page.replaceChildren(...nodes ?? []); page.hidden = !nodes; });
+      log.hidden = !!nodes; act.hidden = !!nodes || !act.children.length;
+      page.setAttribute('aria-label', word); page.scrollTop = 0;
+      for (const button of words.children) button.setAttribute('aria-pressed', String(button.textContent.toLowerCase() === word));
+      if (nodes && byKey) page.focus();
+    },
+    /** Answer in the prompt's line, for a moment. */
+    answer(text) {
+      hush();
+      answer.textContent = text; answer.hidden = false; prompt.hidden = false; aloud(text);
+      answerAt = setTimeout(hush, ANSWER_MS);
+    },
+    /** Show the prompt and the words. @param {string[]} list the words that are buttons; the last is the main one @param {(text:string) => void} run */
+    begin(list, run) {
+      if (begun) return;
+      begun = true; field.hidden = false; prompt.hidden = words.hidden = false;
+      words.replaceChildren(...list.map((label, i) => {
+        const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: i === list.length - 1 ? 'go' : '' });
+        button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => run(button.getAttribute('aria-pressed') === 'true' ? 'today' : label));   // tapped again, a page closes
+        return button;
+      }));
+      prompt.addEventListener('submit', (e) => { e.preventDefault(); const text = field.value; field.value = ''; run(text); });
+      root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !page.hidden) run('today'); });
     },
     /** What the paper covers of the window, in CSS pixels from each side. */
     inset() {

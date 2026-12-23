@@ -23,6 +23,7 @@
 <link rel="modulepreload" href="js/travel/tables.js">
 <link rel="modulepreload" href="js/keep/store.js">
 <link rel="modulepreload" href="js/keep/arrive.js">
+<link rel="modulepreload" href="js/keep/mine.js">
 <link rel="modulepreload" href="js/travel/newborn.js">
 <link rel="modulepreload" href="js/travel/look.js">
 <link rel="modulepreload" href="js/travel/parts.js">
@@ -50,8 +51,16 @@
 <div class="garden" data-garden><canvas data-world role="img" aria-label="The garden"></canvas></div>
 <aside class="strip" data-strip><div class="paper">
   <header><h1 data-name tabindex="-1" dir="auto"></h1><time data-clock></time></header>
-  <ol class="log" data-log aria-live="polite"></ol>
+  <ol class="log" data-log></ol>
   <div class="act" data-act hidden></div>
+  <section class="page" data-page tabindex="-1" hidden></section>
+  <form class="prompt" data-prompt hidden>
+    <label for="word">&gt;</label>
+    <input id="word" aria-label="Type a word, or help" placeholder="Type a word, or help" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" hidden>
+    <span class="answer" data-answer hidden></span>
+  </form>
+  <nav class="words" data-words aria-label="Words" hidden></nav>
+  <p class="unseen" role="status" data-status></p>
 </div></aside>
 <noscript>This page needs JavaScript.</noscript>
 </body>

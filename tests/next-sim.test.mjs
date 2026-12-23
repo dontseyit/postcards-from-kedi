@@ -7,6 +7,7 @@ import STARTERS from '../js/content/starters.js';
 import { fromJSON } from '../js/world/format.js';
 import { isOpen, catActor } from '../js/world/query.js';
 import { bfs } from '../js/core/grid.js';
+import { oldTraits } from '../next/js/mind/visit.js';
 
 export default [
   ['the visitor is in sight from the start', () => everywhere(SAMPLES, ({ sim, world }, where) => {
@@ -55,6 +56,12 @@ export default [
       [...guest, ...mine].forEach((t) => assert.doesNotMatch(t, /(^|[.!?] )[a-z]/, 'sentences start with a capital'));
     }
     assert.ok(frights > 0, 'the lines with two sentences were heard');
+  }],
+  ['a changed nature counts at once', () => {
+    const cat = { ...SAMPLES[0], traits: { curious: 7, lively: 0, bold: 0, friendly: 0, bossy: 0 } }, traits = oldTraits(cat);
+    assert.deepEqual([traits.curious, traits.playful, traits.lazy, traits.affectionate], [1, 0, 1, 0]);
+    cat.traits = { ...cat.traits, curious: 0, lively: 7, friendly: 7 };
+    assert.deepEqual([traits.curious, traits.playful, traits.lazy, traits.affectionate], [0, 1, 0, 1]);
   }],
   ['one cat alone is fine', () => STARTERS.forEach((file) => {
     const { sim, world, met, run } = garden([], { world: fromJSON(file) }), poses = new Set();

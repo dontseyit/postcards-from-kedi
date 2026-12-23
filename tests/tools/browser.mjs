@@ -10,6 +10,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const KEYS = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8 };
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png' };
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -88,7 +89,15 @@ export async function open() {
     return {
       s, requests, errors, evaluate, until,
       go: (to) => s('Page.navigate', { url: to }), reload: () => s('Page.reload'),
-      async press(key) { for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: { Tab: 9, Enter: 13 }[key], ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }); },
+      async press(key, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, modifiers, windowsVirtualKeyCode: KEYS[key], ...(type === 'keyDown' && { Enter: '\r', ' ': ' ' }[key] ? { text: { Enter: '\r', ' ': ' ' }[key] } : {}) }); },
+      type: (text) => s('Input.insertText', { text }),
+      /** Tap the middle of what a selector finds, as a finger does; `at` picks another point, 0 to 1. */
+      async tap(selector, at = [0.5, 0.5]) {
+        const where = await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.left + r.width * ${at[0]}, r.top + r.height * ${at[1]}]; })()`);
+        if (!where) throw new Error(`Nothing to tap: ${selector}`);
+        const [x, y] = where, mouse = (type, more) => s('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...more });
+        await mouse('mousePressed'); await mouse('mouseReleased');
+      },
       async shot(file) { fs.writeFileSync(file, Buffer.from((await s('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
       async close() { listeners.delete(listen); await send('Target.disposeBrowserContext', { browserContextId }); },
     };

@@ -35,6 +35,12 @@ export default [
     assert.ok(files.length <= 40, `${files.length} files`);
     assert.ok(size <= 120, `${size.toFixed(1)} KB`);
   }],
+  ['the pages wait until after the first frame', () => {
+    const early = [...reach('next/js/first.js'), ...linked('modulepreload'), ...linked('stylesheet')], late = ['next/js/ui/desk.js', 'next/js/ui/kit.js', 'next/js/ui/lists.js', 'next/css/pages.css'];
+    for (const file of late) assert.ok(fs.existsSync(path.join(ROOT, file)) && !early.includes(file), file);
+    assert.match(read('next/js/first.js'), /import\('\.\/ui\/desk\.js'\)/);
+    assert.deepEqual(early.filter((f) => f.startsWith('next/js/ui/')), Array(2).fill('next/js/ui/strip.js'));
+  }],
   ['the styles and the code agree on where the strip hangs', () => {
     const [, query] = read('next/js/ui/strip.js').match(/WIDE = '([^']+)'/);
     assert.ok(read('next/css/strip.css').includes(`@media ${query} {`), query);

@@ -127,7 +127,7 @@ export function createScene(canvas, world, { day, reduced }) {
         ctx.globalAlpha = 1;
       }
     },
-    /** After the world's drawings or colours changed. */
-    invalidate() { baker.clear(); painted = null; },
+    /** After the look of a cat, or the world's drawings or colours changed. */
+    invalidate() { baker.clear(); baked.clear(); painted = null; },
   };
 }

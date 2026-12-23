@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import { open, sleep } from './browser.mjs';
-import { pack, linkFor } from '../../next/js/travel/record.js';
+import { pack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 
 const SIZES = [[390, 844, 3], [360, 640, 3], [1440, 900, 1], [852, 340, 3]];   // the last: a phone held sideways, under a browser's bars
@@ -14,6 +14,11 @@ const NOT_KEPT = "This browser won't keep your cat after you leave.";
 const READY = `globalThis.kedi && document.querySelector('[data-name]').textContent`;
 const IDS = 'kedi.sim.state.cats.map((c) => c.cat.id).join()', BUTTON = `document.querySelector('[data-act] button')?.textContent`;
 const LOG = `[...document.querySelectorAll('[data-log] span')].map((s) => s.textContent).join(' / ')`;
+
+const PAGE = `document.querySelector('[data-page]')`, STATUS = `document.querySelector('[data-status]').textContent`, WORDS = `!document.querySelector('[data-words]').hidden`;
+const FOCUS = `(document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || document.activeElement.tagName).trim()`;
+/** A browser that already owns this cat. */
+const owning = (cat) => `try { if (!localStorage.getItem('next:kedi:me')) localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: cat.id, cats: [{ code: pack(cat) }] })}'); } catch {}`;
 
 const browser = await open(), next = `${browser.url}next/?debug`;
 let bad = 0;
@@ -83,6 +88,85 @@ async function fullLater() {
   await p.close();
 }
 
+async function words() {
+  const p = await browser.page({ before: owning(SAMPLES[0]) });
+  await p.go(next);
+  check('an owner alone: my cat and the words at once', (await p.until(READY)) === SAMPLES[0].name && await p.evaluate(WORDS));
+  await p.until(`document.querySelector('link[href="css/pages.css"]')`);
+  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('  HELP '); await p.press('Enter');
+  check('help, typed: a page of words', await p.until(`!${PAGE}.hidden && ${PAGE}.querySelectorAll('button').length`, 3));
+  check('help, typed: the focus is on the page', (await p.evaluate(FOCUS)) === 'help', await p.evaluate(FOCUS));
+  await p.shot('shots/next-help.png');
+  await p.press('Escape');
+  check('Escape closes the page and keeps the focus on the strip', await p.until(`${PAGE}.hidden && document.activeElement.matches('[data-name]')`, 2), await p.evaluate(FOCUS));
+  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('help'); await p.press('Enter'); await p.until(`!${PAGE}.hidden`);
+  await p.tap('[data-page] button');
+  check('a word tapped in help runs', await p.until(`${PAGE}.hidden`, 2));
+  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('buidl<b>'); await p.press('Enter');
+  check('an unknown word is answered in its line', await p.until(`document.querySelector('[data-answer]').textContent === 'No word “buidl<b>”. Try help'`, 2));
+  check('and a screen reader says so', await p.until(`${STATUS} === 'No word “buidl<b>”. Try help'`, 2), await p.evaluate(STATUS));
+  check('the answer goes away', await p.until(`document.querySelector('[data-answer]').hidden && !document.querySelector('[data-prompt]').hidden`, 4));
+  await p.evaluate(`document.querySelector('[data-name]').focus()`);
+  const order = []; for (let i = 0; i < 4; i++) { await p.press('Tab'); order.push(await p.evaluate(FOCUS)); }
+  check('Tab goes through the prompt and the words', order.join() === 'Type a word, or help,Cat,Draw,Send', order.join());
+  check('words: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+async function ownerVisited() {
+  const p = await browser.page({ before: owning(SAMPLES[0]) });
+  await p.go(`${next}#${pack(SAMPLES[1])}`); await p.until(READY);
+  check('an owner with a visitor: its name, and no words yet', (await p.evaluate(READY)) === SAMPLES[1].name && !(await p.evaluate(WORDS)));
+  check('a screen reader hears who came', await p.until(`${STATUS} === '${SAMPLES[1].name} is visiting'`, 2), await p.evaluate(STATUS));
+  check('once they have met: my cat, the words, "Send yours back"', await p.until(`${BUTTON} === 'Send yours back' && ${WORDS} && ${READY} === '${SAMPLES[0].name}'`, 15));
+  check('a screen reader hears that the button came', await p.until(`${STATUS} === 'Send yours back'`, 2), await p.evaluate(STATUS));
+  await sleep(400); await p.shot('shots/next-back.png');
+  await p.reload(); await p.until(READY);
+  check('opened again the same day: the words at once', (await p.evaluate(READY)) === SAMPLES[0].name && await p.evaluate(WORDS) && (await p.evaluate(LOG)).includes(`${SAMPLES[1].name} is visiting`), await p.evaluate(LOG));
+  check('an owner with a visitor: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+async function passports() {
+  const cat = SAMPLES[2], link = `${next}#${pack(cat, PASSPORT, { bond: 40, gifts: [3, 0, 1, 0, 2, 0] })}`, stored = `localStorage.getItem('next:kedi:me')`;
+  const [a, b] = await Promise.all([browser.page(), browser.page({ before: owning(SAMPLES[0]) })]);
+  for (const p of [a, b]) {
+    await p.go(link); await p.until(READY);
+    check('a passport asks', (await p.evaluate(LOG)) === 'Is this your cat?' && (await p.evaluate(READY)) === cat.name && (await p.evaluate(BUTTON)) === 'Yes, this is my cat', await p.evaluate(LOG));
+    check('a passport stays in the address', (await p.evaluate('location.hash.length')) > 40);
+  }
+  await a.shot('shots/next-passport.png');
+  await a.tap('[data-act] button');
+  check('yes: the cat is mine and the address clean', await a.until(`location.hash === '' && globalThis.kedi?.arrival.owner && ${READY} === '${cat.name}' && ${WORDS}`, 5), await a.evaluate('location.href'));
+  const before = await b.evaluate(stored);
+  await b.tap('[data-act] .quiet');
+  check('no: an ordinary visit', await b.until(`location.hash === '' && globalThis.kedi?.arrival.news === 'visit' && ${READY} === '${cat.name}'`, 5), await b.evaluate('location.href'));
+  check('no: my cats are as they were', (await b.evaluate(stored)) === before);
+  const full = await browser.page({ before: NO_STORAGE });
+  await full.go(link); await full.until(READY); await full.tap('[data-act] button');
+  check('yes, but nothing can be stored: it says so and the buttons stay', await full.until(`${LOG}.includes(${JSON.stringify(NOT_KEPT)}) && ${BUTTON} === 'Yes, this is my cat'`, 3), await full.evaluate(LOG));
+  await b.go(`${next}#${pack({ ...SAMPLES[0], rev: 5, name: 'Pamuk' })}`);
+  check('my own cat, newer: the words and an offer', await b.until(`${BUTTON} === 'Use this version' && ${WORDS} && ${READY} === '${SAMPLES[0].name}'`, 5));
+  await b.tap('[data-act] button');
+  check('taken: it is the new version', await b.until(`${READY} === 'Pamuk' && location.hash === '' && !${BUTTON}`, 5));
+  for (const p of [a, b, full]) { check('passports: no page error', !p.errors.length, p.errors.join('\n')); await p.close(); }
+}
+
+/** A phone's keyboard covers part of the window without making it smaller. */
+async function keyboard() {
+  const KEYBOARD = `Object.defineProperty(visualViewport, 'height', { get: () => innerHeight - (globalThis.keys || 0) });`;
+  await Promise.all([[390, 844, 336], [360, 640, 280], [852, 340, 170]].map(async ([width, height, keys]) => {
+    const p = await browser.page({ width, height, before: `${owning(SAMPLES[0])}\n${KEYBOARD}` });
+    await p.go(next); await p.until(READY); await p.evaluate(`document.querySelector('#word').focus()`); await p.type('help'); await p.press('Enter'); await p.until(`!${PAGE}.hidden`);
+    await p.evaluate(`document.querySelector('#word').focus(); globalThis.keys = ${keys}; visualViewport.dispatchEvent(new Event('resize'))`);
+    const [top, bottom, paper] = await p.evaluate(`(() => { const r = document.querySelector('#word').getBoundingClientRect(), s = document.querySelector('[data-strip]').getBoundingClientRect(); return [r.top, r.bottom, s.top]; })()`);
+    check(`a keyboard at ${width}×${height}: the prompt stays in sight`, top > 0 && bottom <= height - keys && paper >= 0, `${top} to ${bottom}, strip from ${paper}, free ${height - keys}`);
+    await p.evaluate(`globalThis.keys = 0; visualViewport.dispatchEvent(new Event('resize'))`);
+    check(`a keyboard at ${width}×${height}: put away again`, (await p.evaluate(`document.querySelector('[data-strip]').style.getPropertyValue('--keyboard')`)) === '0px');
+    await p.close();
+  }));
+}
+
 /** One failed drawing, on the very first frame or later, must not stop the garden. */
 async function badFrame(n) {
   const p = await browser.page({ before: FAULT.replace('FAULT_AT', n) });
@@ -136,7 +220,7 @@ async function codes() {
 }
 
 try {
-  await Promise.all([visit(SAMPLES[0], SIZES[0]), visit(SAMPLES[1], SIZES[0]), visit(SAMPLES[2], SIZES[1]), visit(SAMPLES[3], SIZES[2]), visit(SAMPLES[4], SIZES[2]), visit(SAMPLES[1], SIZES[3]), longName(), blocked(), fullLater(), badFrame(1), badFrame(200), still(), others(), root(), codes()]);
+  await Promise.all([visit(SAMPLES[0], SIZES[0]), visit(SAMPLES[1], SIZES[0]), visit(SAMPLES[2], SIZES[1]), visit(SAMPLES[3], SIZES[2]), visit(SAMPLES[4], SIZES[2]), visit(SAMPLES[1], SIZES[3]), longName(), blocked(), fullLater(), words(), ownerVisited(), passports(), keyboard(), badFrame(1), badFrame(200), still(), others(), root(), codes()]);
 } finally { await browser.close(); }
 console.log(bad ? `${bad} failed` : 'all good');
 process.exitCode = bad ? 1 : 0;
