@@ -1,5 +1,5 @@
-// The sprite tab: the 8×8 pixel editor (pencil, eraser, eyedropper, flip, shift with wrap, clear), the frames strip
-// with a moving preview, the cat's poses strip with walk steps, the element's name and its role (with creature
+// The sprite tab: the pixel editor at the sprite's size, 8×8 or 16×16 (pencil, eraser, eyedropper, flip, shift with
+// wrap, clear), the frames strip with a moving preview, the cat's poses strip with walk steps, the element's name and its role (with creature
 // options and free tags), and new / duplicate / delete.
 
 import { el, button, section, segmented, note, twoStep } from '../sheet.js';
@@ -7,7 +7,7 @@ import { ROLES, roleOf, applyRole } from '../../world/roles.js';
 import { MOVE_TAGS, HABITAT_TAGS, CREATURE_TAGS, hasTag, habitatOf, moveOf } from '../../world/query.js';
 import { setPixel, flipH, flipV, shiftPixels, clearPixels, renameSprite, animOwner, framesOf, addFrame, deleteFrame,
   catPoseList, addWalkStep, deleteWalkStep, catUses, roomFor } from '../../world/edit.js';
-import { cleanTags, T, MAX_FRAMES, MAX_WALK } from '../../world/format.js';
+import { cleanTags, T, sideOf, MAX_FRAMES, MAX_WALK } from '../../world/format.js';
 import { activeHex } from '../../world/palette.js';
 import { lineCells } from '../../core/grid.js';
 import { FRAME_S } from '../../render/renderer.js';
@@ -15,7 +15,7 @@ import { bakePixels } from '../../render/bake.js';
 import { thumb, rebuild, named, textField, inkier, FULL } from './kit.js';
 import { redrawKedi } from '../../world/cats.js';
 
-const PX = 36;                                    /* css px per pixel: 8 × 36 = 288 */
+const PX = 36;                                    /* css px per pixel of an 8×8 sprite: 8 × 36 = 288 (a 16×16 one gets 18) */
 const ROLE_TAGS = new Set([...ROLES.flatMap((r) => r.tags), ...CREATURE_TAGS]);
 const MOVE_WORD = { fly: 'Flies', hop: 'Hops', walk: 'Walks' };
 const HABITAT_WORD = { '': 'Any', pond: 'Water', flowers: 'Flowers', woods: 'Trees' };
@@ -34,22 +34,24 @@ export function createSprite(b) {
 
   const world = () => app.world;
   const editing = () => world().byId.get(b.state.frame) || world().byId.get(b.state.brush) || null;
+  const side = () => { const s = editing(); return s ? sideOf(s.px) : T; };
 
   /* ---------- the pixel grid ---------- */
 
   function paintGrid() {
-    const s = editing(), x = grid.getContext('2d'), P = PX * dpr, hex = activeHex(world());
+    const s = editing(), n = side(), x = grid.getContext('2d'), P = grid.width / n, hex = activeHex(world());
     const ground = hex[world().background] || '#F7F5F0', check = inkier(ground, 0.07);
+    if (cursor.x >= n || cursor.y >= n) cursor = { x: 0, y: 0 };
     x.clearRect(0, 0, grid.width, grid.height);
-    for (let i = 0; i < T * T; i++) {
-      const px = i % T, py = (i / T) | 0, k = s?.px[i];
+    for (let i = 0; i < n * n; i++) {
+      const px = i % n, py = (i / n) | 0, k = s?.px[i];
       if (k && hex[k]) { x.fillStyle = hex[k]; x.fillRect(px * P, py * P, P, P); continue; }
       const h = P / 2;                                        /* transparent: the world's ground with a quiet check */
       x.fillStyle = ground; x.fillRect(px * P, py * P, P, P);
       x.fillStyle = check; x.fillRect(px * P, py * P, h, h); x.fillRect(px * P + h, py * P + h, h, h);
     }
     x.strokeStyle = 'rgba(28,27,25,0.14)'; x.lineWidth = 1; x.beginPath();
-    for (let n = 1; n < T; n++) { const v = n * P + 0.5; x.moveTo(v, 0); x.lineTo(v, T * P); x.moveTo(0, v); x.lineTo(T * P, v); }
+    for (let j = 1; j < n; j++) { const v = j * P + 0.5; x.moveTo(v, 0); x.lineTo(v, n * P); x.moveTo(0, v); x.lineTo(n * P, v); }
     x.stroke();
     if (document.activeElement === grid) {
       x.strokeStyle = '#F2C230'; x.lineWidth = 3 * dpr;
@@ -75,20 +77,20 @@ export function createSprite(b) {
     return true;
   }
   const pixelAt = (e) => {
-    const r = grid.getBoundingClientRect();
-    const x = Math.floor((e.clientX - r.left) / r.width * T), y = Math.floor((e.clientY - r.top) / r.height * T);
-    return x >= 0 && y >= 0 && x < T && y < T ? { x, y } : null;
+    const r = grid.getBoundingClientRect(), n = side();
+    const x = Math.floor((e.clientX - r.left) / r.width * n), y = Math.floor((e.clientY - r.top) / r.height * n);
+    return x >= 0 && y >= 0 && x < n && y < n ? { x, y } : null;
   };
   grid.addEventListener('pointerdown', (e) => {
     const p = pixelAt(e); if (!p || e.button > 0) return;
     grid.setPointerCapture(e.pointerId);
     stroke = { id: e.pointerId, last: p, pushed: false };
-    usePen(p.y * T + p.x, pushOnce);
+    usePen(p.y * side() + p.x, pushOnce);
   });
   grid.addEventListener('pointermove', (e) => {
     if (!stroke || stroke.id !== e.pointerId) return;
     const p = pixelAt(e); if (!p) return;
-    lineCells(stroke.last.x, stroke.last.y, p.x, p.y).slice(1).forEach(([x, y]) => usePen(y * T + x, pushOnce));
+    lineCells(stroke.last.x, stroke.last.y, p.x, p.y).slice(1).forEach(([x, y]) => usePen(y * side() + x, pushOnce));
     stroke.last = p;
   });
   const endStroke = (e) => { if (stroke?.id !== e.pointerId) return; const pushed = stroke.pushed; stroke = null; if (pushed) app.changed(); };
@@ -98,11 +100,12 @@ export function createSprite(b) {
 
   grid.addEventListener('keydown', (e) => {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (d) { e.preventDefault(); cursor = { x: (cursor.x + d[0] + T) % T, y: (cursor.y + d[1] + T) % T }; paintGrid(); return; }
+    const n = side();
+    if (d) { e.preventDefault(); cursor = { x: (cursor.x + d[0] + n) % n, y: (cursor.y + d[1] + n) % n }; paintGrid(); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       let pushed = false;
-      usePen(cursor.y * T + cursor.x, () => { if (!pushed) { app.history.push(world()); pushed = true; } });
+      usePen(cursor.y * n + cursor.x, () => { if (!pushed) { app.history.push(world()); pushed = true; } });
       if (pushed) app.changed();
     }
   });
@@ -250,8 +253,7 @@ export function createSprite(b) {
     shown = key;
     const x = preview.getContext('2d'), f = w.byId.get(id);
     preview.style.background = activeHex(w)[w.background] || '';
-    x.clearRect(0, 0, 8, 8);
-    if (f) x.drawImage(bakePixels(f.px, activeHex(w)), 0, 0);
+    if (f) { preview.width = preview.height = sideOf(f.px); x.drawImage(bakePixels(f.px, activeHex(w)), 0, 0); } else x.clearRect(0, 0, preview.width, preview.height);
   }
   preview.style.width = preview.style.height = '44px';
 

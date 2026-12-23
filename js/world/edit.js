@@ -3,7 +3,7 @@
 // Pure: no DOM.
 
 import STARTERS from '../content/starters.js';
-import { T, ZONE_COLORS, MAX_SPRITES, MAX_FRAMES, MAX_WALK, MAX_ZONES, cleanTags, slug, rebuildIndex, fromJSON } from './format.js';
+import { T, sideOf, ZONE_COLORS, MAX_SPRITES, MAX_FRAMES, MAX_WALK, MAX_ZONES, cleanTags, slug, rebuildIndex, fromJSON } from './format.js';
 import { floodSame } from '../core/grid.js';
 import { generate, settleSpots, MAX_PICKS } from './generator.js';
 import { hasTag } from './query.js';
@@ -376,17 +376,17 @@ export function deleteWalkStep(world, id) {
 
 /* ---------- pixels ---------- */
 
-/** Set one pixel (i = y * 8 + x) to a palette key or null. @returns {boolean} changed */
+/** Set one pixel (i = y * n + x, n the sprite's side) to a palette key or null. @returns {boolean} changed */
 export function setPixel(s, i, key) {
-  if (i < 0 || i >= T * T || s.px[i] === (key ?? null)) return false;
+  if (i < 0 || i >= s.px.length || s.px[i] === (key ?? null)) return false;
   s.px[i] = key ?? null;
   return true;
 }
-const remap = (s, fn) => { const old = s.px.slice(); s.px = old.map((_, i) => old[fn(i % T, (i / T) | 0)]); };
-export const flipH = (s) => remap(s, (x, y) => y * T + (T - 1 - x));
-export const flipV = (s) => remap(s, (x, y) => (T - 1 - y) * T + x);
+const remap = (s, fn) => { const old = s.px.slice(), n = sideOf(old); s.px = old.map((_, i) => old[fn(i % n, (i / n) | 0, n)]); };
+export const flipH = (s) => remap(s, (x, y, n) => y * n + (n - 1 - x));
+export const flipV = (s) => remap(s, (x, y, n) => (n - 1 - y) * n + x);
 /** Shift by dx, dy pixels with wrap-around. */
-export const shiftPixels = (s, dx, dy) => remap(s, (x, y) => (((y - dy) % T + T) % T) * T + (((x - dx) % T + T) % T));
+export const shiftPixels = (s, dx, dy) => remap(s, (x, y, n) => (((y - dy) % n + n) % n) * n + (((x - dx) % n + n) % n));
 export const clearPixels = (s) => { s.px.fill(null); };
 
 /* ---------- recipe picks ---------- */

@@ -83,9 +83,9 @@ export function createShell(app) {
   function paintMark() {
     const world = app.world, mark = $('[data-mark]');
     const s = world.byId.get(world.cat?.sit) || world.sprites.find((x) => x.actor === 'cat');
-    const ctx = mark.getContext('2d');
-    ctx.clearRect(0, 0, 8, 8);
-    if (s) ctx.drawImage(bakePixels(s.px, activePalette(world).hex), 0, 0);
+    const img = s && bakePixels(s.px, activePalette(world).hex);
+    mark.width = mark.height = img ? img.width : 8;            /* resizing clears it */
+    if (img) mark.getContext('2d').drawImage(img, 0, 0);
   }
 
   function paintNames() {

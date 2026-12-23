@@ -4,6 +4,7 @@
 import { COATS, applyCoat, coatOf } from '../../world/cats.js';
 import { regrow } from '../../world/edit.js';
 import { poseSprite } from '../../world/query.js';
+import { sideOf } from '../../world/format.js';
 import { nudgeRecipe, CREATURES_MAX } from '../../world/generator.js';
 import { usePalette } from '../../world/palette.js';
 import { el, button, section, note, segmented, preview } from '../sheet.js';
@@ -11,12 +12,12 @@ import { PRESETS } from './worlds.js';
 
 const KNOB = [{ value: '-1', label: 'Less' }, { value: '0', label: 'As is' }, { value: '1', label: 'More' }];
 
-/** Kedi as drawn in this world (the sit pose), in a coat's colours, 6× a pixel. */
+/** Kedi as drawn in this world (the sit pose), in a coat's colours, 48 px across. */
 function portrait(world, coat) {
-  const S = 6, cv = el('canvas', { class: 'portrait', width: 8 * S, height: 8 * S, 'aria-hidden': 'true' });
-  const x = cv.getContext('2d'), px = world.byId.get(poseSprite(world, 'sit'))?.px || [];
+  const cv = el('canvas', { class: 'portrait', width: 48, height: 48, 'aria-hidden': 'true' });
+  const x = cv.getContext('2d'), px = world.byId.get(poseSprite(world, 'sit'))?.px || [], n = sideOf(px), S = 48 / n;
   const hex = { ...(world.palettes.find((p) => p.id === world.activePalette)?.hex || {}), ...coat };
-  px.forEach((k, i) => { if (k && hex[k]) { x.fillStyle = hex[k]; x.fillRect((i % 8) * S, Math.floor(i / 8) * S, S, S); } });
+  px.forEach((k, i) => { if (k && hex[k]) { x.fillStyle = hex[k]; x.fillRect((i % n) * S, Math.floor(i / n) * S, S, S); } });
   return cv;
 }
 

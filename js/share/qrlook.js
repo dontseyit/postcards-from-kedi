@@ -25,6 +25,20 @@ export const QR_LOOKS = [
     light: ["hut", "maple", "ginkgo", "pine", "lantern", "iris", "spiderlily", "dunegrass", "pebble", "shell", "crab", "swallowtail", null],
     border: ["pine", "maple", "ginkgo", "iris", "spiderlily", "dunegrass", "rock", "lantern", "hut"] }
 ];
+/* A 16×16 cat read as the 8×8 the code's middle holds: a 2×2 block is drawn when any of it is, in the cat's darkest
+   colour when it holds some (that keeps the eyes), else in its most common colour. An 8×8 cat is used as it is. */
+export function catOf8(cat) {
+  if (cat.length !== 256) return cat;
+  const luma = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], same = (a, b) => a.join() === b.join();
+  const dark = cat.filter(Boolean).reduce((a, c) => (!a || luma(c) < luma(a) ? c : a), null);
+  return Array.from({ length: 64 }, (_, i) => {
+    const j = ((i / 8) | 0) * 32 + (i % 8) * 2, four = [cat[j], cat[j + 1], cat[j + 16], cat[j + 17]].filter(Boolean);
+    if (!four.length) return null;
+    if (four.some(c => same(c, dark))) return dark;
+    const n = c => four.filter(d => same(d, c)).length;
+    return four.reduce((a, c) => (n(c) > n(a) ? c : a));
+  });
+}
 export const qrScale = w => [8, 4, 2, 1].find(f => w * f <= 4096);  // 4096 px is as big as a phone's canvas goes
 /* The picture, one pixel to a sprite pixel: ponds and meadow in the pattern of the code, the world's own cat in a plain square of ground in the middle, a planted border */
 export function qrPixels(bytes, look, opt = {}) {
@@ -50,7 +64,7 @@ export function qrPixels(bytes, look, opt = {}) {
     return tint(col, yG - DROP * Math.min(1, Math.max(0, (yG - luma(col)) / (yG / 2))), CHROMA);
   });
   const wild = id => (id ? cells(id).map(c => (c === "." ? frame : rgb(c))) : Array(64).fill(frame));
-  const cat = opt.cat || cells("cat").map(c => (c === "." ? null : rgb(c)));  // the look world's Kedi, in its own coat
+  const cat = catOf8(opt.cat || cells("cat").map(c => (c === "." ? null : rgb(c))));  // the look world's Kedi, in its own coat
   const m = qrMatrix(bytes), n = m.length, Q = 8, S = n + 2 * Q, w = S * T, tiles = {};
   const spoils = p => {  // the most bytes any one block loses if a p by p square in the middle is wrong, all of it
     const hit = new Set(), lost = {}, a = (n - p) / 2;
@@ -96,7 +110,7 @@ export function closestLook(world) {
 }
 
 /**
- * The world's own cat (its sit pose) in its active colours, as qrPixels' opt.cat: 64 entries of [r, g, b] or null.
+ * The world's own cat (its sit pose) in its active colours, as qrPixels' opt.cat: 64 or 256 entries of [r, g, b] or null.
  * @returns {(number[]|null)[]|null}
  */
 export function worldCat(world) {

@@ -14,10 +14,11 @@ import { createStore, KEYS, NO_ROOM } from '../js/world/store.js';
 import { qrMatrix, qrBytes } from '../js/share/qr.js';
 import { QR_LOOKS, qrPixels, closestLook } from '../js/share/qrlook.js';
 import { line } from '../js/content/lines.js';
+import { KEDI_8 } from '../js/content/catlib.js';
 import { QR_EXPECTED, LOOK_EXPECTED } from './qr-expected.mjs';
 
 /** Hashes of the three looks as they ship (Kedi in every look), from the code at the time Kedi became the one cat. */
-const KEDI_LOOK_HASH = ["a00b7cb","ecd3455d","530e4f9b"];
+const KEDI_LOOK_HASH = ["f38ce3fe","a10954b0","282b3212"];
 const fnv = (data) => { let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 
 /** A small world file for rule tests: W×H of ground, with the given sprites, map rows and zones. */
@@ -150,6 +151,29 @@ export default {
       assert.equal(coatOf(w), 'white', d.meta.name);
       assert.deepEqual(w.byId.get(w.cat.sit).px, fromJSON(STARTERS[0]).byId.get(fromJSON(STARTERS[0]).cat.sit).px, d.meta.name);
     });
+  },
+
+  'kedi: 16×16 in one tile; the first 8×8 Kedi is brought up to date, a drawn-over one is kept'() {
+    const w = fromJSON(STARTERS[0]), sit = w.byId.get(w.cat.sit);
+    assert.equal(sit.px.length, 256);
+    assert.equal(w.byId.get('rock').px.length, 64, 'other sprites stay 8×8');
+    const file = toJSON(w);
+    assert.equal(file.version, 2);
+    assert.equal(file.sprites.find((x) => x.id === w.cat.sit).rows.length, 16);
+    assert.deepEqual(fromJSON(file).byId.get(w.cat.sit).px, sit.px, 'round trip');
+    /* a world saved before 16×16, every pose still the first drawing */
+    const old = JSON.parse(JSON.stringify(STARTERS[0]));
+    old.version = 1;
+    const put = (id, rows) => { old.sprites.find((x) => x.id === id).rows = rows; };
+    Object.keys(KEDI_8).forEach((pose) => [].concat(old.cat[pose]).forEach((id, i) => put(id, pose === 'walk' ? KEDI_8.walk[i] : KEDI_8[pose])));
+    assert.deepEqual(fromJSON(old).byId.get(old.cat.sit).px, sit.px, 'the first Kedi gets today\'s poses');
+    put(old.cat.groom, ['w.......', ...KEDI_8.groom.slice(1)]);
+    assert.equal(fromJSON(old).byId.get(old.cat.sit).px.length, 64, 'one pose drawn over: every pose stays as it was');
+    /* pixel edits follow the size */
+    const before = sit.px.slice();
+    flipH(sit); assert.notDeepEqual(sit.px, before); flipH(sit); assert.deepEqual(sit.px, before);
+    shiftPixels(sit, 1, 0);
+    assert.equal(sit.px[1], before[0]); assert.equal(sit.px[16], before[31], 'wraps at 16');
   },
 
   'roles: read from old flags and tags, rewritten by applyRole'() {
@@ -360,13 +384,13 @@ export default {
 
   'qr: each garden look draws the same pixels as the old engine'() {
     const bytes = qrBytes('https://dontseyit.github.io/cat-in-a-garden/');
-    /* the old Bog and Shore starters had other cats (Milo, Tama); drawn with those, every pixel matches the old engine */
+    /* the old starters had Kedi at 8×8 and, in Bog and Shore, other cats (Milo, Tama); drawn with those, every pixel matches the old engine */
     const pixels = (rows, coat) => rows.join('').split('').map((c) => (c === '.' ? null : [1, 3, 5].map((o) => parseInt(coat[c].slice(o, o + 2), 16))));
-    const OLD_CATS = [null,
+    const OLD_CATS = [pixels(KEDI_8.sit, COATS[0].coat),
       pixels(['........', '.....w.w', '.....wew', '.....whw', 'm...mww.', 'w..mwwh.', '.wmwmwh.', '..h.h.h.'], { w: '#e8954a', m: '#b45a2c', e: '#3f2a22', h: '#f6ead4' }),
       pixels(['........', '........', '........', '.e.e....', '.mmm.e..', '.mem..e.', '.whwm.e.', '.wmwme..'], { w: '#dbc9b4', m: '#c3a79c', e: '#9d807e', h: '#fcecd1' })];
     QR_LOOKS.forEach((look, i) => {
-      const q = qrPixels(bytes, look, OLD_CATS[i] ? { cat: OLD_CATS[i] } : {});
+      const q = qrPixels(bytes, look, { cat: OLD_CATS[i] });
       assert.deepEqual({ name: look.name, w: q.w, cat: q.cat, hash: fnv(q.data) }, LOOK_EXPECTED[i]);
     });
     /* as they ship now: Kedi in every look */
@@ -387,5 +411,8 @@ export default {
     await import('../js/core/download.js');
     const { pixelTextSize } = await import('../js/share/pixelfont.js');
     assert.deepEqual(pixelTextSize('POSTCARDS FROM KEDI'), { w: 107, h: 7 });
+    /* a whole number of px a tile; from 32 up a multiple of 16, so a 16×16 Kedi's pixels come out even */
+    const r = (await import('../js/render/renderer.js')).createRenderer({ width: 0, height: 0, style: {} }), w20 = { width: 20, height: 20 };
+    assert.deepEqual([800, 520, 1180].map((px) => r.fit(w20, px, px, 1).tilePx), [32, 24, 48]);
   },
 };

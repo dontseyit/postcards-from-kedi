@@ -15,7 +15,7 @@ the old UI code. Engine agents may read old *logic* (simulation, generator, form
 Postcards from Kedi is a small browser game. A pixel cat lives in a pixel world you own. You watch
 it, pet it, feed it and play with it. It has a personality, needs, moods and a bond with you, and it
 decides for itself what to do. You can change the cat and the world with ready-made choices, or open
-the builder and change anything: the map, every 8×8 sprite, colours, and the recipe that grows the
+the builder and change anything: the map, every sprite, colours, and the recipe that grows the
 landscape. Sprites carry a role (water, food bowl, bed, hiding place, toy, obstacle, creature…) so
 anything you draw fits into the cat's life. You keep what you make as a downloadable postcard, or as a
 QR code drawn as a tiny garden. No accounts, no links, no server: everything stays in the browser.
@@ -29,7 +29,7 @@ QR code drawn as a tiny garden. No accounts, no links, no server: everything sta
 | Sets, set files, palette files | Removed. Palettes inside a world stay (switch, add, rename, delete, edit colours). |
 | Time | Needs persist. While away, time catches up (capped). A soft day and night from the local clock. |
 | Code | ES modules, no build step, no dependencies. `index.html` + `css/` + `js/` + `fonts/`. Served over http (GitHub Pages, any static server). |
-| Storage | Same localStorage keys (`garden-cat:*`) and the same world file format (`garden-cat` v1, everything file v2), so existing players keep their worlds. Old `sets` in storage/files are ignored, never deleted. |
+| Storage | Same localStorage keys (`garden-cat:*`) and the world file format `garden-cat` (v2 since sprites may be 16×16; v1 files still load), everything file v2, so existing players keep their worlds. Old `sets` in storage/files are ignored, never deleted. |
 | Postcard | One face, 1080×1350 PNG, downloaded. Carries a garden QR to the homepage `SITE = "https://postcardsfromkedi.com"`. No note field, no back. |
 | QR maker | Any text ≤ 250 bytes, three looks (Garden, Bog, Shore), PNG download. Encoder and look ported unchanged (verified logic). |
 | Postcard/cat text | Lines the cat "says" are from a hand-written bank (ported from the old game). Nothing is generated at runtime. New behaviours show a short activity word ("Napping"), not invented prose. |
@@ -96,7 +96,14 @@ Engine numbers live in `docs/facts.md`; this list says what exists.
 - Cat spots: a second layer of named areas with tags (nap, hide, toy …); create, rename, recolour,
   paint, erase, fill, clear, delete.
 - Library: every visible sprite grouped (Creatures, Home, Water, Trees and rocks, Plants).
-- Sprite editor: 8×8 pixels, pencil, transparent, eyedropper, flip H/V, shift with wrap, clear,
+- Sprite sizes: a sprite is 8×8, or 16×16 (a file says so by giving 16 rows). Both fill one tile, so a
+  16×16 sprite has pixels half the world's size: the same size, twice the detail. Kedi's poses are
+  16×16 (the sleep bubble 8×8); everything else ships 8×8. The tile scale on screen is a multiple of
+  16 from 32 px up, so the fine pixels come out even. A world whose Kedi is still exactly the first
+  8×8 drawing in every pose is given the 16×16 poses on load; one pose drawn over and nothing changes.
+  The QR's middle reads a 16×16 cat as 8×8 (a 2×2 block is drawn if any of it is; the darkest colour,
+  the eyes, wins).
+- Sprite editor: the sprite's own size (8×8 or 16×16) on the same 288px grid, pencil, transparent, eyedropper, flip H/V, shift with wrap, clear,
   frames (add, delete, preview), cat poses (all poses, add/remove walk steps), new, duplicate,
   rename, delete (locked sprites refused), **role** (section 5).
 - Colours: slots and palettes of this world; switch, new (duplicate), rename, delete (keep ≥ 1),
@@ -389,7 +396,7 @@ positions. Left rail: tools (Paint, Erase, Fill, Cat spots layer, Grid) as pixel
 Centre: the world with grid lines and a hover readout (`X 12 · Y 04 · Pine · Shade spot`). Right panel
 (360px), tabs: Library, Sprite, Colours, Recipe, Spots. Top bar in builder: "Building {world}", undo,
 redo, size (20 / 40), Regrow, World check (count badge), "Done" (primary) returns to play. Pixel
-editor 8×8 at 32–40px a pixel, with frames strip and pose strip.
+editor 288px across (36px a pixel at 8×8, 18px at 16×16), with frames strip and pose strip.
 
 ### 7.4 Components (one system)
 
@@ -485,7 +492,7 @@ js/core/rng.js             mulberry32, chance, pick, shuffle
 js/core/grid.js            idx/xy, neighbours, bfs (dist/prev/order), floodSame, lineCells — the one BFS
 js/core/emitter.js         tiny on/off/emit
 js/core/download.js        save a Blob/canvas/text as a file (`<a download>`, plus window.claude downloads if present)
-js/world/format.js         fromJSON/toJSON (world v1, everything v2), legacy cat-garden, normalisers
+js/world/format.js         fromJSON/toJSON (world v2, everything v2), legacy cat-garden, normalisers
 js/world/query.js          spriteAt, isSolid, isOpen, cellsFor, habitat fields, poseSprite (+ fallbacks), roleOf
 js/world/roles.js          ROLES table, applyRole, checkWorld
 js/world/palette.js        slots, palettes, freeKey, add/remove slot, switch, duplicate, rename, delete
@@ -509,7 +516,7 @@ js/sim/cat/life.js         bond, wishes, gifts, favourite spots, persistence rec
 js/sim/cat/brain.js        utility selection with commitment and memory
 js/sim/cat/behaviours.js   the behaviours
 js/sim/cat/body.js         locomotion, facing, pose choice, touch zones
-js/render/bake.js          sprite → 8×8 canvas per palette, cache
+js/render/bake.js          sprite → 8×8 or 16×16 canvas per palette, cache
 js/render/renderer.js      createRenderer(canvas): size, draw(world, state, opts), cellAt
 js/render/closeup.js       drawFocus (ported)
 js/share/qr.js             QR encoder (ported unchanged)

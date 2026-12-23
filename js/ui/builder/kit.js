@@ -3,6 +3,7 @@
 
 import { bakePixels } from '../../render/bake.js';
 import { activeHex } from '../../world/palette.js';
+import { T, sideOf } from '../../world/format.js';
 import { el } from '../sheet.js';
 
 /** Plain messages for the engine's caps (it returns null or false at these). */
@@ -21,11 +22,11 @@ export const FULL = {
  * @param {Object} world @param {string|null} id @param {number} [size] css px
  */
 export function thumb(world, id, size = 32) {
-  const c = el('canvas', { class: 'b-thumb', width: 8, height: 8, 'aria-hidden': 'true' });
+  const s = id && world.byId.get(id), n = s ? sideOf(s.px) : T;
+  const c = el('canvas', { class: 'b-thumb', width: n, height: n, 'aria-hidden': 'true' });
   const hex = activeHex(world);
   c.style.width = c.style.height = `${size}px`;
   c.style.background = hex[world.background] || '';
-  const s = id && world.byId.get(id);
   if (s) c.getContext('2d').drawImage(bakePixels(s.px, hex), 0, 0);
   return c;
 }

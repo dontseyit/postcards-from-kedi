@@ -1,7 +1,7 @@
-// Sprite and icon art baked into 8×8 canvases, cached per world palette. Canvases are made only when asked for,
+// Sprite and icon art baked into canvases (8×8, or 16×16 for a fine sprite), cached per world palette. Canvases are made only when asked for,
 // so importing this module is safe anywhere.
 
-import { activePalette } from '../world/format.js';
+import { activePalette, sideOf } from '../world/format.js';
 
 const T = 8;
 
@@ -11,10 +11,10 @@ export function makeCanvas(w, h) {
   return new OffscreenCanvas(w, h);
 }
 
-/** 64 palette keys (or null) painted with a key → hex map into a new 8×8 canvas. */
+/** n × n palette keys (or null) painted with a key → hex map into a new n × n canvas (n is 8 or 16). */
 export function bakePixels(px, hex) {
-  const c = makeCanvas(T, T), x = c.getContext('2d');
-  px.forEach((k, i) => { if (k && hex[k]) { x.fillStyle = hex[k]; x.fillRect(i % T, (i / T) | 0, 1, 1); } });
+  const n = sideOf(px), c = makeCanvas(n, n), x = c.getContext('2d');
+  px.forEach((k, i) => { if (k && hex[k]) { x.fillStyle = hex[k]; x.fillRect(i % n, (i / n) | 0, 1, 1); } });
   return c;
 }
 

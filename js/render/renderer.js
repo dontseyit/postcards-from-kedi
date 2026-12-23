@@ -16,7 +16,7 @@ export const FRAME_S = 0.4;
 
 const prefersReduced = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Draw a baked 8×8 image with its top-left at tile (x, y), size in tiles, mirrored when flip. */
+/** Draw a baked image (8×8 or 16×16, it fills the tile either way) with its top-left at tile (x, y), size in tiles, mirrored when flip. */
 function blit(ctx, img, x, y, P, flip = false, size = 1) {
   if (!img) return;
   const s = P * size;
@@ -147,7 +147,7 @@ export function createRenderer(canvas) {
   const baker = createBaker();
   let P = 8, dpr = 1, W = 0, H = 0;
   return {
-    /** px per tile on the device (a multiple of 8 whenever the room allows). */
+    /** px per tile on the device: a multiple of 16 from 32 up, so a fine (16×16) sprite's pixels come out even, else of 8. */
     get tilePx() { return P; },
     /**
      * Size the canvas to the largest whole-number tile scale that fits the room.
@@ -156,7 +156,7 @@ export function createRenderer(canvas) {
     fit(world, availCssW, availCssH, dprIn = globalThis.devicePixelRatio || 1) {
       dpr = dprIn; W = world.width; H = world.height;
       const fit = Math.floor(Math.min(availCssW * dpr / W, availCssH * dpr / H));
-      P = fit >= T ? fit - (fit % T) : Math.max(1, fit);
+      P = fit >= 4 * T ? fit - (fit % (2 * T)) : fit >= T ? fit - (fit % T) : Math.max(1, fit);
       const cw = W * P, ch = H * P;
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
       const cssW = cw / dpr, cssH = ch / dpr;

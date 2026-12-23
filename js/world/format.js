@@ -2,11 +2,13 @@
 // the legacy Cat Garden format, and the normalisers for tags, colours and the cat's life record.
 // Pure: no DOM. Errors are thrown as plain sentences the UI can show as they are.
 
-import { KEDI, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
+import { KEDI, KEDI_8, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
 import { normRecipe, starterRecipe } from './generator.js';
 
-export const T = 8;
-export const FORMAT = 'garden-cat', FORMAT_VERSION = 1, FILE_VERSION = 2;
+/** Pixels across a tile. A sprite is T across, or FINE across: drawn into the same tile at half the pixel size. */
+export const T = 8, FINE = 16;
+/** Version 2: a sprite may be 16×16 (16 rows). */
+export const FORMAT = 'garden-cat', FORMAT_VERSION = 2, FILE_VERSION = 2;
 export const APP_NAME = 'Postcards from Kedi', APP_VERSION = '2.0';
 export const MAX_SPRITES = 256, MAX_FILE = 8 * 1024 * 1024;
 /** Limits a file is read with; the editors refuse to go past them so nothing is cut off on the next load. */
@@ -27,16 +29,36 @@ const goodColors = (cs) => (Array.isArray(cs) ? cs : []).filter((c) => c && Stri
 /** "Kedi's garden" → "kedis-garden"; empty → fallback. */
 export const slug = (s, fallback) => String(s).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || fallback;
 
-/** 8 rows of 8 characters → 64 palette keys or null; "." and keys not in `keys` are transparent. */
+/** Pixels across a sprite from its pixel list: 8, or 16 for a fine one. */
+export const sideOf = (px) => (px.length === FINE * FINE ? FINE : T);
+/**
+ * n rows of n characters → n × n palette keys or null; "." and keys not in `keys` are transparent.
+ * n is 16 when there are more than 8 rows, else 8.
+ */
 export function rowsToPx(rows, keys) {
   const has = keys instanceof Set ? (c) => keys.has(c) : (c) => Object.prototype.hasOwnProperty.call(keys, c);
-  const flat = (Array.isArray(rows) ? rows : []).map((r) => String(r).padEnd(T, '.').slice(0, T)).join('').padEnd(T * T, '.');
-  return flat.split('').slice(0, T * T).map((c) => (c !== '.' && has(c) ? c : null));
+  const list = Array.isArray(rows) ? rows : [], n = list.length > T ? FINE : T;
+  const flat = list.map((r) => String(r).padEnd(n, '.').slice(0, n)).join('').padEnd(n * n, '.');
+  return flat.split('').slice(0, n * n).map((c) => (c !== '.' && has(c) ? c : null));
 }
 export function pxToRows(px) {
-  const rows = [];
-  for (let y = 0; y < T; y++) rows.push(px.slice(y * T, y * T + T).map((c) => c || '.').join(''));
+  const rows = [], n = sideOf(px);
+  for (let y = 0; y < n; y++) rows.push(px.slice(y * n, y * n + n).map((c) => c || '.').join(''));
   return rows;
+}
+
+/* A world whose Kedi is still exactly the first 8×8 drawing (KEDI_8) in every pose it has gets today's poses.
+   One pose drawn over by the player and nothing changes: their Kedi stays theirs. */
+function upgradeKedi(world, keys) {
+  const jobs = [];
+  CAT_POSES.forEach((pose) => [].concat(world.cat[pose] || []).forEach((id, i) => {
+    const s = world.byId.get(id), step = (set) => (pose === 'walk' ? set.walk[i] : set[pose]);
+    if (s && !jobs.some((j) => j.s === s)) jobs.push({ s, was: step(KEDI_8), now: step(KEDI.poses) });
+  }));
+  const actor = world.sprites.find((s) => s.actor === 'cat');
+  if (actor && !jobs.some((j) => j.s === actor)) jobs.push({ s: actor, was: KEDI_8.sit, now: KEDI.poses.sit });
+  if (!jobs.length || !jobs.every((j) => j.was && j.now && pxToRows(j.s.px).join() === j.was.join())) return;
+  jobs.forEach((j) => { j.s.px = rowsToPx(j.now, keys); });
 }
 
 /** Rebuild the derived id → sprite Map. Call after adding, removing or renaming sprite ids. */
@@ -104,7 +126,7 @@ function syncPalettes(d, slots, fileHex, world) {
 }
 
 /**
- * Read a world file (format "garden-cat" v1, or legacy "cat-garden" v1/v2) into the in-memory world.
+ * Read a world file (format "garden-cat" v1 or v2, or legacy "cat-garden" v1/v2) into the in-memory world.
  * Validates and normalises everything; throws an Error with a plain message when the file can't be used.
  */
 export function fromJSON(d) {
@@ -172,6 +194,7 @@ export function fromJSON(d) {
     if (sp.actor) addActor(sp.id, x, y);       /* legacy v1: actor sprites sat in the map */
     else world.map[y * W + x] = sp.id;
   }
+  upgradeKedi(world, keys);
   world.zones = (Array.isArray(d.zones) ? d.zones : []).filter((z) => z && z.id).slice(0, MAX_ZONES).map((z, i) => ({
     id: String(z.id), name: String(z.name || z.id).slice(0, 32),
     color: /^#[0-9a-f]{6}$/i.test(z.color) && z.color.toLowerCase() !== '#b08cf0' ? z.color : ZONE_COLORS[i % ZONE_COLORS.length], tags: cleanTags(z.tags),
@@ -189,7 +212,7 @@ export function fromJSON(d) {
 /** The active palette object. */
 export const activePalette = (world) => world.palettes.find((p) => p.id === world.activePalette) || world.palettes[0];
 
-/** The world as a plain file object (format "garden-cat" version 1). No shared references with the world. */
+/** The world as a plain file object (format "garden-cat" version 2). No shared references with the world. */
 export function toJSON(world) {
   const { width: W, height: H } = world, act = activePalette(world).hex;
   const rowsOf = (g) => { const r = []; for (let y = 0; y < H; y++) r.push(g.slice(y * W, y * W + W)); return r; };
