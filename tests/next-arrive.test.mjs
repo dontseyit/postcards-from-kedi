@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { newborn } from '../next/js/travel/newborn.js';
 import { createKeep } from '../next/js/keep/store.js';
 import { arrive, keepKitten } from '../next/js/keep/arrive.js';
-import { pack } from '../next/js/travel/record.js';
+import { adopt } from '../next/js/keep/mine.js';
+import { pack, PASSPORT, LINK } from '../next/js/travel/record.js';
 import { catKeys, catHex } from '../next/js/travel/look.js';
 import { COATS, TRAITS } from '../next/js/travel/tables.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
@@ -14,7 +15,8 @@ import { memoryStorage } from './tools/storage.mjs';
 const NOON = new Date(2026, 11, 23, 12).getTime(), DAY = 864e5;   // day 356
 const KEDI_LINK = '103000264918269229312352213361583999748112020243517603337368';  // pinned in next-record.test.mjs
 const COLOURED = ['coat', 'markings', 'light', 'outline', 'pattern'];
-const link = (cat) => `#${pack(cat)}`;
+const LIFE = { bond: 40, gifts: [3, 0, 1, 0, 2, 0] };
+const link = (cat) => `#${pack(cat)}`, passport = (cat) => `#${pack(cat, PASSPORT, LIFE)}`;
 /** My cats as plain cats, and which one is out. */
 const owned = (keep) => { const { cats, out } = keep.me(); return { cats: cats.map((o) => o.cat), out }; };
 const ids = (cats) => cats.map((c) => c.id);
@@ -90,6 +92,42 @@ export default [
     const { mine, saved } = open(link(SAMPLES[1]));
     storage.full(false);
     assert.deepEqual([saved, keepKitten(keep, mine), owned(keep).cats], [false, true, [mine]]);
+  }],
+  ["a passport of a cat I don't have asks first", () => {
+    const { open, keep, storage } = browser(), { mine } = open(link(SAMPLES[1]));
+    keepKitten(keep, mine);
+    const before = storage.text(), first = open(passport(SAMPLES[2])), again = open(passport(SAMPLES[2]));
+    assert.deepEqual([first.news, first.asked, first.newer], ['passport', { cat: SAMPLES[2], life: LIFE }, null]);
+    assert.deepEqual([first.mine, first.owner, first.guests], [mine, true, [SAMPLES[1], SAMPLES[2]]]);
+    assert.deepEqual(again, first, 'asked again when opened again');
+    assert.equal(storage.text(), before, 'nothing is stored');
+    assert.deepEqual(open().guests, [SAMPLES[1]]);
+  }],
+  ['a passport in an empty browser', () => {
+    const { open, keep, storage } = browser(), first = open(passport(SAMPLES[2]));
+    assert.deepEqual([first.news, first.asked, first.mine, first.owner, first.guests], ['passport', { cat: SAMPLES[2], life: LIFE }, SAMPLES[2], false, []]);
+    assert.equal(storage.length, 0, 'nothing is stored');
+    assert.equal(adopt(keep, first.asked), 'added');
+    const next = open();
+    assert.deepEqual([next.mine, next.owner, next.news, keep.me().cats[0].life], [SAMPLES[2], true, null, LIFE]);
+  }],
+  ['"No, just visiting" makes a passport an ordinary visit', () => {
+    const { open, keep } = browser(), { asked } = open(passport(SAMPLES[2])), visit = open(link(asked.cat));
+    assert.deepEqual([visit.news, visit.guests, visit.asked, visit.owner], ['visit', [SAMPLES[2]], null, false]);
+    assert.equal(visit.mine.name, 'Kedi');
+    adopt(keep, open(passport(SAMPLES[2])).asked);             // and it can still be brought in
+    const home = open();
+    assert.deepEqual([home.mine, home.guests], [SAMPLES[2], []], 'my own cat is not also a visitor');
+  }],
+  ['my own cat, from any kind of link', () => {
+    const cat = SAMPLES[1], { open, keep } = browser();   // rev 3
+    adopt(keep, { cat, life: LIFE });
+    const before = keep.me();
+    for (const kind of [0, PASSPORT, LINK]) for (const rev of [2, 3, 4]) {
+      const other = { ...cat, rev, name: 'Mavi' }, life = kind === PASSPORT ? LIFE : null, got = open(`#${pack(other, kind, life)}`);
+      assert.deepEqual([got.news, got.asked, got.newer, got.guests, got.mine], ['home', null, rev > 3 ? { cat: other, life } : null, [], cat], `kind ${kind}, revision ${rev}`);
+    }
+    assert.deepEqual(keep.me(), before);
   }],
   ['the next day', () => {
     const { open } = browser(), { mine } = open(link(SAMPLES[1])), next = open('', 1);
