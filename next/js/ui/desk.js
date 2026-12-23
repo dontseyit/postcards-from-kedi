@@ -2,11 +2,11 @@
 
 import { pack } from '../travel/record.js';
 import { newOwn } from '../keep/store.js';
-import { change } from '../keep/mine.js';
+import { change, markOffered, offerPassport } from '../keep/mine.js';
 import { catPage } from './catpage.js';
 import { drawPage, createUndo } from './drawpage.js';
-import { sendPage } from './sendpage.js';
-import { helpPage } from './lists.js';
+import { sendPage, savePage } from './sendpage.js';
+import { catsPage, visitorsPage, bringPage, forgetPage, helpPage } from './lists.js';
 
 /**
  * Every word and the page it opens. A page is made anew each time: (app, desk) → its nodes, or null to show the log.
@@ -17,6 +17,11 @@ export const WORDS = {
   cat: catPage,
   draw: drawPage,
   send: sendPage,
+  cats: catsPage,
+  visitors: visitorsPage,
+  save: savePage,
+  bring: bringPage,
+  'forget everything': forgetPage,
   help: (app, desk) => helpPage(WORDS)(app, desk),
 };
 
@@ -34,15 +39,24 @@ export function noWord(text) {
 
 /** @param {{keep, storage, strip, mine: import('../travel/record.js').Cat, day: number, changed: () => void}} app changed: call it when mine has new values */
 export function createDesk(app) {
-  const { keep, strip, mine } = app;
+  const { keep, strip, mine, day } = app;
   const take = (cat) => { if (pack(cat) !== pack(mine)) { Object.assign(mine, cat); app.changed(); } };
+  let offered = false;                                 // whether the button under the log is this one
+  /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. */
+  function offer() {
+    if (!offered && !strip.free()) return;
+    const wanted = offerPassport(desk.own(), day);
+    if (wanted) { strip.actions([{ label: `Save a passport for ${mine.name}`, fn: () => desk.run('save'), quiet: true }]); markOffered(keep, mine.id, day); }
+    else if (offered) strip.actions([]);
+    offered = wanted;
+  }
   const desk = {
     /** Where codes and links lead: the copy of the game this page came from. */
     site: `${location.origin}/`,
     undo: createUndo(),
     run(text) {
       const { word } = parse(text);
-      if (word) strip.show(WORDS[word](app, desk), word);
+      if (word) { strip.show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
       else if (text.trim()) strip.answer(noWord(text));
     },
     /** My cat as it is stored now: another tab may have changed it. @returns {import('../keep/store.js').Own} */
@@ -58,5 +72,6 @@ export function createDesk(app) {
       return !!own;
     },
   };
+  offer();
   return desk;
 }

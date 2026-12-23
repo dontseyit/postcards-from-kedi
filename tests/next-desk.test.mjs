@@ -2,10 +2,11 @@
 
 import assert from 'node:assert/strict';
 import { parse, noWord, WORDS } from '../next/js/ui/desk.js';
-import { helpWords } from '../next/js/ui/lists.js';
+import { helpWords, findCode } from '../next/js/ui/lists.js';
 import { share } from '../next/js/ui/sendpage.js';
 import { bornOn } from '../next/js/ui/catpage.js';
 import { createUndo, lookOf } from '../next/js/ui/drawpage.js';
+import { pack, linkFor, PASSPORT } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 
 export default [
@@ -48,5 +49,14 @@ export default [
     undo.push(lookOf(cat));
     cat.parts[0] = 3; cat.mark.colour = 0; cat.coat = 1;
     assert.deepEqual(undo.pop(), before);
+  }],
+  ['a cat is found in whatever was pasted', () => {
+    const cat = SAMPLES[1], link = linkFor(cat), digits = link.replace(/^.*#/, ''), passport = pack(cat, PASSPORT, { bond: 40, gifts: [3, 0, 1, 0, 2, 0] });
+    for (const text of [link, digits, `#${digits}`, `  ${link}\n`, `Look who I met! 😺 ${link} (scan it) call 004915112345678`, `${'1'.repeat(60)} ${link}`, `<${link}>`]) assert.equal(findCode(text), digits, text);
+    assert.equal(findCode(`HTTPS://POSTCARDSFROMKEDI.COM/#${passport}`), passport);
+    for (const text of ['', 'hello', '+49 151 12345678', link.slice(0, 60) + '\n' + link.slice(60), link.slice(0, -1), link + '7']) assert.equal(findCode(text), null, text);
+    const from = performance.now();
+    assert.equal(findCode('7'.repeat(1e6)), null);
+    assert.ok(performance.now() - from < 50);
   }],
 ];

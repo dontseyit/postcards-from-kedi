@@ -63,6 +63,8 @@ export function createStrip(root) {
       act.hidden = !list.length || !page.hidden;
       if (list.length) aloud(list[0].label);
     },
+    /** Whether the words are there and no button is under the log. */
+    free: () => begun && !act.children.length,
     /** Show a page in place of the log and the buttons; null brings those back. @param {Node[]|null} nodes @param {string} [word] the one that opened it */
     show(nodes, word = '') {
       removing(page, () => { page.replaceChildren(...nodes ?? []); page.hidden = !nodes; });

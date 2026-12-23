@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { open, sleep } from './browser.mjs';
-import { READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, FOCUS, NO_STORAGE, owning, checks } from './strip.mjs';
-import { pack, unpack, linkFor } from '../../next/js/travel/record.js';
+import { READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, WORDS, NO_STORAGE, owning, checks } from './strip.mjs';
+import { pack, unpack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 import { catKeys, catHex } from '../../next/js/travel/look.js';
 
@@ -16,22 +16,26 @@ const [KEDI, BONCUK, DUMAN] = SAMPLES;
 const HANDS = `Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { globalThis.copied = text; } } });
   Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => { globalThis.shared = data.url ?? data.files?.map((f) => f.name).join(); if (globalThis.sheet) throw Object.assign(new Error(), { name: globalThis.sheet }); } });`;
 const FULL_LATER = `try { if (localStorage.getItem('full')) { ${NO_STORAGE} } } catch {}`;
-const MINE = `kedi.arrival.mine`, STORED = `JSON.parse(localStorage.getItem('next:kedi:me')).cats`;
+const STORED = `JSON.parse(localStorage.getItem('next:kedi:me')).cats`;
 const { check, end } = checks(), browser = await open(), next = `${browser.url}next/?debug`;
 fs.mkdirSync('shots', { recursive: true });
 
 /** Pictures for the QR reader, and the cat each must show. Read together: starting the reader takes seconds. */
-const codes = [];
-async function photo(p, file, cat) { await p.shot(file); codes.push({ file, cat }); }
+const pictures = [];
+async function photo(p, file, cat) { await p.shot(file); pictures.push({ file, cat }); }
 async function readCodes() {
+  const codes = pictures.splice(0);
+  if (!codes.length) return;                         // the other phones' reader has taken them along
   const { stdout } = await promisify(execFile)('swift', ['tests/tools/read.swift', ...codes.map((c) => c.file)]);
   stdout.trim().split('\n').forEach((text, i) => {
-    const { file, cat } = codes[i], [site, digits] = text.split('#'), found = unpack(digits)?.cat;
-    check(`${file} opens ${cat.name}`, site === browser.url.toUpperCase() && found && pack(found) === pack(cat), text);
+    const { file, cat, life } = codes[i], [site, digits] = text.split('#'), found = unpack(digits);
+    check(`${file} opens ${cat.name}`, site === browser.url.toUpperCase() && found && pack(found.cat) === pack(cat) && (!life || JSON.stringify(found.life) === JSON.stringify(life)), text);
   });
 }
 /** Open a page by its word on the strip. */
 async function word(p, label) { await p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === '${label}').click()`); await p.until(`${OPEN} === '${label.toLowerCase()}'`, 5); }
+/** The same, typed. */
+async function type(p, text) { await p.until(`document.querySelector('link[href="css/pages.css"]')`); await p.evaluate(`document.querySelector('#word').focus()`); await p.type(text); await p.press('Enter'); }
 /** Replace what is in a field, as typing does. */
 async function write(p, selector, text) { await p.evaluate(`(() => { const f = document.querySelector('${selector}'); f.focus(); f.select(); })()`); await p.type(text); }
 const stored = async (p) => unpack((await p.evaluate(`${STORED}[0].code`))).cat;
@@ -189,24 +193,91 @@ async function drawing() {
   for (const q of [p, two]) { check('drawing: no page error', !q.errors.length, q.errors.join('\n')); await q.close(); }
 }
 
+const cleared = `location.hash === '' && globalThis.kedi`;
+/** Save a passport, lose everything, and bring the cat back. The live game's things stay. */
+async function lostAndFound() {
+  const simit = { ...SAMPLES[3], name: 'Simit', traits: { curious: 0, lively: 7, bold: 3, friendly: 5, bossy: 1 }, rev: 0 }, life = { bond: 40, gifts: [3, 0, 1, 0, 2, 0] };
+  const TOUCH = `globalThis.canDownload = []; HTMLAnchorElement.prototype.click = function () { if (this.download) globalThis.canDownload.push(this.download); };`;
+  const me = `try { if (!localStorage.getItem('was')) { localStorage.setItem('was', '1'); localStorage.setItem('garden-cat:index', 'mine'); localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: simit.id, cats: [{ code: pack(simit, PASSPORT, life) }, { code: pack(DUMAN) }] })}'); } } catch {}`;
+  const [p, two] = await Promise.all([browser.page({ before: `${me}\n${HANDS}\n${TOUCH}` }), browser.page({ before: owning(KEDI) })]);
+  await p.go(next); await p.until(READY);
+  await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(300);
+  check('a cat that was never changed: no passport is offered', !(await p.evaluate(BUTTON)));
+  await word(p, 'Cat'); await write(p, '.field input', 'Mavi'); await write(p, '.field input', 'Simit'); await p.press('Escape');
+  check('once it was changed, one is', await p.until(`${BUTTON} === 'Save a passport for Simit'`, 2), await p.evaluate(BUTTON));
+  await p.tap('[data-act] button'); await p.until(`${OPEN} === 'save' && document.querySelector('.card')?.naturalWidth`, 5);
+  const wide = await p.evaluate(`document.querySelector('.card').naturalWidth - 144`), kept = { ...(await stored(p)) };
+  check('the passport: its code is a whole number of pixels to a module', wide % 16 === 0 && wide >= 912, wide);
+  await sleep(200); await photo(p, 'shots/loop-save.png', kept);
+  await p.evaluate(`(async () => { const i = document.querySelector('.card'), c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); globalThis.card = c.toDataURL('image/png').split(',')[1]; })()`);
+  fs.writeFileSync('shots/passport.png', Buffer.from(await p.evaluate('globalThis.card'), 'base64')); pictures.push({ file: 'shots/passport.png', cat: kept, life });
+  const marks = async () => JSON.parse(await p.evaluate(`JSON.stringify(${STORED}[0])`));
+  await p.evaluate(`globalThis.sheet = 'AbortError'`); await p.tap('.page .act button'); await sleep(200);
+  check('closing the share sheet: not saved', !(await marks()).saved && (await p.evaluate('globalThis.shared')) === 'passport-Simit.png');
+  await p.evaluate(`globalThis.sheet = 'NotAllowedError'`); await p.tap('.page .act button');
+  check('no share sheet: it is downloaded', await p.until(`globalThis.canDownload.join() === 'passport-Simit.png' && ${ANSWER} === 'Saved'`, 2) && (await marks()).saved);
+  await p.press('Escape'); await sleep(100);
+  check('a saved cat: no more offers', !(await p.evaluate(BUTTON)));
+
+  await type(p, 'cats'); await p.until(`${OPEN} === 'cats'`, 3); await sleep(150); await p.shot('shots/loop-cats.png');
+  await p.tap('.rows li:nth-child(2) button');
+  check('cats: another one goes out', await p.until(`${READY} === 'Duman' && document.readyState === 'complete' && kedi.arrival.mine.name === 'Duman'`, 5));
+  await type(p, 'cats'); await p.until(`${OPEN} === 'cats'`, 3); await p.tap('.rows li:nth-child(1) button'); await p.until(`${READY} === 'Simit'`, 5);
+
+  await type(p, 'forget everything'); await p.until(`${OPEN} === 'forget everything'`, 3); await sleep(150); await p.shot('shots/loop-forget.png');
+  await p.tap('.page .quiet');
+  check('"Keep them" keeps them', await p.until(`${PAGE}.hidden`, 2) && (await p.evaluate(`${STORED}.length`)) === 2);
+  await type(p, 'forget everything'); await p.until(`${OPEN} === 'forget everything'`, 3); await p.tap('.page .act button');
+  check('forgotten: a newcomer again', await p.until(`${BUTTON} === 'Keep this kitten' && !kedi.arrival.owner`, 5));
+  check("forgotten: the live game's things are still there", (await p.evaluate(`localStorage.getItem('garden-cat:index')`)) === 'mine' && !(await p.evaluate(`localStorage.getItem('next:kedi:me')`)));
+
+  await p.tap('[data-act] .quiet'); await p.until(`${OPEN} === 'bring'`, 5); await sleep(150); await p.shot('shots/loop-bring.png');
+  await write(p, '.bring input', 'where is my cat'); await p.press('Enter');
+  check('bring: a text with no cat', await p.until(`${ANSWER} === 'There is no cat in this text'`, 2));
+  await p.tap('.page .tag');
+  check('bring: Back brings the kitten back', await p.until(`${PAGE}.hidden && ${BUTTON} === 'Keep this kitten'`, 2));
+  await p.tap('[data-act] .quiet'); await p.until(`${OPEN} === 'bring'`, 5);
+  const digits = pack(kept, PASSPORT, life);
+  await write(p, '.bring input', `my cat 😺 ${browser.url}#${digits} keep it`); await p.press('Enter');
+  check('bring: a passport in a message asks', await p.until(`${BUTTON} === 'Yes, this is my cat' && ${READY} === 'Simit'`, 5), await p.evaluate(LOG));
+  await p.tap('[data-act] button'); await p.until(`${cleared} && kedi.arrival.owner`, 5);
+  const found = unpack(await p.evaluate(`${STORED}[0].code`));
+  check('Simit is back: name, look, traits, bond and gifts', JSON.stringify(found) === JSON.stringify({ cat: kept, kind: PASSPORT, life }), JSON.stringify(found));
+
+  await two.go(`${next}#${digits}`); await two.until(`${BUTTON} === 'Yes, this is my cat'`, 5); await two.tap('[data-act] .quiet');
+  await two.until(`${cleared} && ${WORDS}`, 15);
+  check('on another phone "No" is an ordinary visit', (await two.evaluate(`${STORED}.length`)) === 1 && (await two.evaluate('kedi.arrival.guests.map((c) => c.name).join()')) === 'Simit');
+  await type(two, 'visitors'); await two.until(`${OPEN} === 'visitors'`, 3); await sleep(150); await two.shot('shots/loop-visitors.png');
+  const text = await two.evaluate(`(() => { const r = document.createRange(), tag = document.querySelector('.rows .tag'); r.selectNodeContents(tag); return [r.getClientRects().length, Math.ceil(r.getBoundingClientRect().width - tag.getBoundingClientRect().width)]; })()`);
+  check('"Send home" is on one line and whole', text[0] === 1 && text[1] <= 0, text.join());
+  await two.tap('.rows .tag'); await two.until(`${READY} && kedi.arrival.guests.length === 0`, 5);
+  check('sent home', (await two.evaluate('kedi.sim.state.cats.length')) === 1);
+  await type(two, 'visitors'); await two.until(`${OPEN} === 'visitors'`, 3);
+  check('nobody is left', (await two.evaluate(`${PAGE}.textContent`)) === 'Nobody is visiting today');
+  for (const q of [p, two]) { check('lost and found: no page error', !q.errors.length, q.errors.join('\n')); await q.close(); }
+}
+
 /** Every page at every size: nothing wider than the paper, and enough garden left. */
 async function sizes() {
   await Promise.all([[390, 844, 3], [360, 640, 3], [852, 340, 3], [1440, 900, 1]].map(async ([width, height, dpr]) => {
     const p = await browser.page({ width, height, dpr, before: owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN) });
     await p.go(next); await p.until(READY);
-    for (const label of ['Cat', 'Draw', 'Send']) {
-      await word(p, label); await sleep(250);
+    for (const label of ['Cat', 'Draw', 'Send', 'Save', 'Cats', 'Bring', 'Forget everything', 'Help']) {
+      if (['Cat', 'Draw', 'Send'].includes(label)) await word(p, label); else { await type(p, label); await p.until(`${OPEN} === '${label.toLowerCase()}'`, 5); }
+      await sleep(250);
       const [wide, sky, foot] = await p.evaluate(`(() => { const s = document.querySelector('.paper'), g = ${PAGE}, r = s.getBoundingClientRect(); return [Math.max(document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth, g.scrollWidth - g.clientWidth), Math.max(r.top, r.left), document.querySelector('[data-words]').getBoundingClientRect().bottom - innerHeight]; })()`);
       check(`${label} at ${width}×${height}: fits, with garden left`, wide <= 0 && sky >= 130 && foot <= 0, [wide, sky, foot].join());
+      const over = await p.evaluate(`[...${PAGE}.children].filter((n, i, all) => i && n.getBoundingClientRect().top < all[i - 1].getBoundingClientRect().bottom - 0.5).map((n) => n.textContent).join()`);
+      check(`${label} at ${width}×${height}: nothing lies on anything else`, !over, over);
       if (label === 'Send') {
         const hidden = await p.evaluate(`(() => { const c = document.querySelector('.big canvas').getBoundingClientRect(), g = ${PAGE}.getBoundingClientRect(); return [g.top - c.top, c.bottom - g.bottom, 170 - c.width]; })()`);
         check(`Send at ${width}×${height}: the whole code is in sight, 170px or more`, hidden.every((v) => v <= 0), hidden.join());
       }
-      await p.shot(`shots/loop-${label.toLowerCase()}-${width}.png`);
+      await p.shot(`shots/loop-${label.toLowerCase().split(' ')[0]}-${width}.png`);
     }
     await p.close();
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), lostAndFound().then(readCodes), sizes()]); } finally { await browser.close(); }
 end();
