@@ -1,5 +1,5 @@
 // The postcard (product.md 9): one 1080×1350 face on paper with a ruled ink frame, the world live from the sim,
-// a specimen block about the cat beside a garden QR code to the homepage (half size, each 2×2 block averaged), and
+// a specimen block about the cat beside a garden QR code to the homepage (at three quarters, area-averaged), and
 // the pixel signature.
 // Draws into a canvas it returns; waits for the fonts so the type is right.
 
@@ -111,21 +111,34 @@ function specimen(ctx, w, sim, date, right, bottom) {
   });
 }
 
-/** Halve a picture by averaging each 2×2 block: exact in every browser, and every module keeps its brightness. */
-function halve(data, size) {
-  const h = size >> 1, row = size * 4, out = new Uint8ClampedArray(h * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) for (let c = 0; c < 4; c++) {
-    const i = y * 2 * row + x * 8 + c;
-    out[(y * h + x) * 4 + c] = (data[i] + data[i + 4] + data[i + row] + data[i + row + 4] + 2) >> 2;
+const QR_SCALE = 0.75;                             /* 6 px a module: module edges stay on whole pixels */
+
+/** Weights of the source pixels each of `n` output pixels covers when `size` pixels shrink to `n`. */
+function cover(size, n) {
+  const k = size / n;
+  return Array.from({ length: n }, (_, o) => {
+    const a = o * k, b = a + k, out = [];
+    for (let i = Math.floor(a); i < Math.ceil(b); i++) out.push([i, (Math.min(b, i + 1) - Math.max(a, i)) / k]);
+    return out;
+  });
+}
+
+/** Shrink a square picture by area averaging: exact in every browser, and every module keeps its brightness. */
+function shrink(data, size, n) {
+  const ws = cover(size, n), out = new Uint8ClampedArray(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 4; c++) {
+    let v = 0;
+    for (const [sy, wy] of ws[y]) for (const [sx, wx] of ws[x]) v += data[(sy * size + sx) * 4 + c] * wy * wx;
+    out[(y * n + x) * 4 + c] = Math.round(v);
   }
   return out;
 }
 
-/** The garden QR code at half size (4 px a module), in the bottom right corner of the specimen block. */
+/** The garden QR code at three quarters (6 px a module), in the bottom right corner of the specimen block. */
 function qr(ctx, w) {
   const look = closestLook(w), { w: full, data } = qrPixels(qrBytes(SITE), look, { cat: worldCat(w) });
-  const size = full >> 1, x = WIN_R - size, y = LOW_B - size;
-  ctx.putImageData(new ImageData(halve(data, full), size, size), x, y);
+  const size = Math.round(full * QR_SCALE), x = WIN_R - size, y = LOW_B - size;
+  ctx.putImageData(new ImageData(shrink(data, full, size), size, size), x, y);
   mono(ctx, 'Scan the garden to play', WIN_R, BASE_Y, { align: 'right', color: INK, weight: 500 });
   return { x, bottom: y + size };
 }
