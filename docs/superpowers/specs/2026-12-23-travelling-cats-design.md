@@ -71,7 +71,7 @@ A cat is drawn as a kitten until three days after it was born, then full size. T
 
 | Part | Choices |
 |---|---|
-| Name | 1 to 12 characters and at most 24 bytes, "Kedi" to begin with |
+| Name | 1 to 12 characters and at most 24 bytes, "Kedi" to begin with. The two joining characters are allowed, because emoji such as 🐈‍⬛ and ordinary Persian spelling need them |
 | Colours | coat, markings, light, outline; each from one fixed palette of 64 |
 | Pattern | one of 16 |
 | Body parts | left ear, right ear, face, muzzle, chest, back, flank, legs, paws, tail; each follows the pattern, or is coat, markings or light |
@@ -148,7 +148,7 @@ If anything fails, the page behaves as if there were no scan, and the strip says
 
 Safari deletes a site's storage after seven days of use without a visit. A home-screen app on iPhone starts with empty storage, and a scanned code opens in the browser, not in that app.
 
-- **The passport.** A picture of the cat's code to keep, offered once after the cat is made and again after a few visits, and always available as `save`. Scanning it restores the cat, its bond and its gifts. It looks different from a visit code and says "Keep this one to yourself".
+- **The passport.** A picture of the cat's code to keep, offered once the cat has been changed and again three days later if it was ignored, and always available as `save`. Scanning it restores the cat, its bond and its gifts. It is a black card, so it can't be taken for a visit code, and says "Keep this one to yourself".
 - **Every arrival works with no stored cat.** An owner who lands in the wrong browser sees one quiet line: "Already have a cat? Bring it here."
 - **We don't promote the iPhone home screen** unless the device tests in section 12 change the picture.
 
@@ -212,10 +212,10 @@ An unknown word prints one line suggesting `help`.
 
 ### Pages of the strip
 
-- **Arrival.** Who came, what the two cats do, then one button. For a newcomer: "Keep this kitten". For an owner: "Send yours back". No prompt and no words until then.
+- **Arrival.** Who came, what the two cats do, then one button. For a newcomer: "Keep this kitten". For an owner: "Send yours back". No prompt and no words until then. An owner who opens the page again on the same day has the words at once.
 - **Today.** Needs, what the cat may do next (desktop only), a chart of the day, the log.
 - **Cat.** The code at 172px, then name, traits as seven-step bars and habit, all editable, then family and Send. Pressing the code shows it at full size for a friend's camera.
-- **Draw.** The cat at 14px per pixel. Tap a part, then choose what colours it. Below: the four colours, the pattern, the accessory and the 6×6 mark. The cat in the garden changes as you draw. Undo goes back 50 steps.
+- **Draw.** The cat at 14px per pixel, always grown. Beside it five tabs, one open at a time: Parts (tap a part of the cat, then choose what colours it), Colours, Pattern, Mark (6×6) and Wear. The cat in the garden changes as you draw. Undo goes back 50 steps.
 - **Build.** Things to place. The strip stays open while you do it.
 
 ### What gets printed
@@ -315,12 +315,13 @@ During the preview the new keys start with `next:`, and worlds are copied before
 
 ### Budgets
 
-| | Limit | Today | Step 1 |
-|---|---|---|---|
-| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB |
-| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms |
-| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms |
+| | Limit | Today | Step 1 | Step 2 |
+|---|---|---|---|---|
+| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB |
+| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms |
+| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms |
+| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms |
 
 Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
 

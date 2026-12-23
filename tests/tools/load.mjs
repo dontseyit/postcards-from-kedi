@@ -4,9 +4,10 @@
 import { open, sleep } from './browser.mjs';
 import { pack } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
+import { owning } from './strip.mjs';
 
 const RUNS = Number(process.argv[2]) || 5, SLOW_4G = { rtt: 150, down: 1.6, up: 0.75 }, CPU = 4;
-const LIMIT = { cat: 1600, root: 3000, files: 40, kb: 120, frame: 5, step: 0.5 };   // root: opens two pages
+const LIMIT = { cat: 1600, root: 3000, files: 40, kb: 120, frame: 5, step: 0.5, code: 200 };   // root: opens two pages
 /** Notes when the frame that first holds the drawn garden is on screen, in ms since this page's own start. */
 const HOOK = `(() => {
   const draw = CanvasRenderingContext2D.prototype.drawImage;
@@ -57,8 +58,20 @@ async function cost() {
   return result;
 }
 
+/** From a tap on Send to its code on the screen. */
+async function send() {
+  const p = await browser.page({ cpu: CPU, before: owning(SAMPLES[4]) }), runs = [];
+  await p.go(`${browser.url}next/?debug`); await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(1000);
+  for (let k = 0; k < RUNS; k++) {
+    runs.push(await p.evaluate(`(async () => { const b = [...document.querySelectorAll('[data-words] button')].at(-1), from = performance.now(); b.click(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); if (!document.querySelector('.big canvas')) throw new Error('no code'); const ms = performance.now() - from; b.click(); return ms; })()`));
+    await sleep(200);
+  }
+  await p.close();
+  return middle(runs);
+}
+
 try {
-  const next = await load(`next/#${digits}`), root = await load(`#${digits}`), c = await cost();
+  const next = await load(`next/#${digits}`), root = await load(`#${digits}`), c = await cost(), code = await send();
   console.log(`cat on screen, each run: ${next.all.join(' ')} ms; from the root: ${root.all.join(' ')} ms`);
   row('cat on screen, slow 4G', next.ms, LIMIT.cat, 'ms');
   row('cat on screen from the root address', root.ms, LIMIT.root, 'ms');
@@ -66,6 +79,7 @@ try {
   row('size before the cat', next.kb, LIMIT.kb, 'KB');
   row(`one step with ${c.cats} cats`, c.step, LIMIT.step, 'ms');
   row(`one frame with ${c.cats} cats`, c.frame, LIMIT.frame, 'ms');
+  row('from a tap on Send to its code', code, LIMIT.code, 'ms');
   console.log(`frames shown: ${c.fps.toFixed(0)} a second`);
 } finally { await browser.close(); }
 process.exitCode = bad ? 1 : 0;
