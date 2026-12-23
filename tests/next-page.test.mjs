@@ -38,4 +38,12 @@ export default [
   ['the preview stays out of search', () => {
     assert.match(read('next/index.html'), /<meta name="robots" content="noindex">/);
   }],
+  ['a cat link at the root is passed on', () => {
+    const page = read('index.html'), found = page.match(/<script>\/(.+?)\/\.test\(location\.hash\)/);
+    assert.ok(found, 'the line is there');
+    assert.ok(found.index < page.indexOf('<link'), 'before anything is loaded');
+    const isCat = new RegExp(found[1]), digits = '103000264918269229312352213361583999748112020243517603337368';
+    for (const hash of [digits, digits.slice(0, 30)]) assert.match('#' + hash, isCat);
+    for (const hash of ['', '#', '#about', '#2026']) assert.doesNotMatch(hash, isCat);
+  }],
 ];

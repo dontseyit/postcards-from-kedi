@@ -10,7 +10,7 @@ import { fnv } from './tools/png.mjs';
 import { qrMatrix as liveMatrix, qrBytes } from '../js/share/qr.js';
 
 /** Hashes of the test cats' pictures, each just read back by macOS Vision at full size and at 250 px: node tests/tools/codes.mjs. */
-const READ_BACK = ['c979c502', '422b446b', '75aff3a7', '2f46db63', '9cc954d4'];
+const READ_BACK = ['c979c502', 'b8c330f', 'd6215650', '2f46db63', '42be74b1'];
 const rows = (m) => m.map((r) => r.join('')).join('\n');
 
 export default [
@@ -26,7 +26,7 @@ export default [
     assert.deepEqual(SAMPLES.map((c) => qrPixels(codeFor(c), QR_LOOKS[0], catSmall(c)).cat), [11, 11, 11, 11, 9]);
   }],
   ['the pictures are the ones a scanner read', () => {
-    assert.deepEqual(SAMPLES.map((c, i) => fnv(qrPixels(codeFor(c), QR_LOOKS[i % 3], catSmall(c)).data)), READ_BACK);
+    assert.deepEqual(SAMPLES.map((c) => fnv(qrPixels(codeFor(c), QR_LOOKS[c.style], catSmall(c)).data)), READ_BACK);
   }],
   ['text that does not fit its mode throws', () => {
     assert.throws(() => qrMatrix([['alpha', 'kedi']]), RangeError);

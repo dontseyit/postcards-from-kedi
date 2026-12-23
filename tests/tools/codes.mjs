@@ -13,7 +13,7 @@ const SMALL = 250;
 fs.mkdirSync('shots', { recursive: true });
 const files = [], expected = [];
 SAMPLES.forEach((cat, i) => {
-  const { w, data } = qrPixels(codeFor(cat), QR_LOOKS[i % QR_LOOKS.length], catSmall(cat)), scale = qrScale(w);
+  const { w, data } = qrPixels(codeFor(cat), QR_LOOKS[cat.style], catSmall(cat)), scale = qrScale(w);
   const at = (x, y) => data.subarray((y * w + x) * 4, (y * w + x) * 4 + 3);
   const shrunk = (X, Y) => {  // the average of the pixels it covers, as a browser shrinks a picture
     const from = (v) => Math.floor((v * w) / SMALL), sum = [0, 0, 0]; let n = 0;

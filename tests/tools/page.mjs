@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import { open, sleep } from './browser.mjs';
-import { pack } from '../../next/js/travel/record.js';
+import { pack, linkFor } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 
 const SIZES = [[390, 844, 3], [360, 640, 3], [1440, 900, 1]];
@@ -46,14 +46,14 @@ async function visit(cat, [width, height, dpr]) {
 }
 
 async function longName() {
-  for (const [width, height, dpr] of SIZES) {
+  await Promise.all(SIZES.map(async ([width, height, dpr]) => {
     const p = await browser.page({ width, height, dpr });
     await p.go(`${next}#${pack({ ...SAMPLES[1], name: 'WWWWWWWWWWWW' })}`); await p.until(READY); await p.until(BUTTON, 15);
     const over = await p.evaluate(`(() => { const s = document.querySelector('.strip').getBoundingClientRect(), t = document.querySelector('[data-clock]').getBoundingClientRect(); return [document.documentElement.scrollWidth - innerWidth, document.querySelector('.paper').scrollWidth - document.querySelector('.paper').clientWidth, Math.max(0, t.right - s.right), Math.max(0, -s.left)]; })()`);
     check(`a long name at ${width}px does not widen the page`, over.every((v) => v <= 0), over.join());
     await p.shot(`shots/next-long-${width}.png`);
     await p.close();
-  }
+  }));
 }
 
 async function blocked() {
@@ -88,8 +88,28 @@ async function others() {
   await p.close();
 }
 
+async function root() {
+  const [cat, plain] = await Promise.all([browser.page(), browser.page()]);
+  await cat.go(`${browser.url}#${pack(SAMPLES[1])}`);
+  check('a cat link at the root ends at /next/', await cat.until(`location.pathname === '/next/' && document.querySelector('[data-name]')?.textContent === '${SAMPLES[1].name}'`));
+  await plain.go(browser.url);
+  check('the root alone opens the live game', await plain.until(`location.pathname === '/' && document.body.dataset.mode === 'play'`), await plain.evaluate('location.href'));
+  check('the root: no page error', !cat.errors.length && !plain.errors.length, [...cat.errors, ...plain.errors].join('\n'));
+  await cat.close(); await plain.close();
+}
+
+async function codes() {
+  const p = await browser.page({ width: 1440, height: 900, dpr: 1 });
+  await p.go(`${browser.url}next/codes.html`);
+  check('the page with the codes', (await p.until(`document.querySelectorAll('[data-code]').length`)) === SAMPLES.length);
+  check('its links are the cats\' own', (await p.evaluate(`[...document.querySelectorAll('.cat a')].map((a) => a.href).join()`)) === SAMPLES.map(linkFor).join());
+  await sleep(500); await p.shot('shots/next-codes.png');
+  check('the codes: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
 try {
-  await Promise.all([visit(SAMPLES[0], SIZES[0]), visit(SAMPLES[1], SIZES[0]), visit(SAMPLES[2], SIZES[1]), visit(SAMPLES[3], SIZES[2]), visit(SAMPLES[4], SIZES[2]), longName(), blocked(), still(), others()]);
+  await Promise.all([visit(SAMPLES[0], SIZES[0]), visit(SAMPLES[1], SIZES[0]), visit(SAMPLES[2], SIZES[1]), visit(SAMPLES[3], SIZES[2]), visit(SAMPLES[4], SIZES[2]), longName(), blocked(), still(), others(), root(), codes()]);
 } finally { await browser.close(); }
 console.log(bad ? `${bad} failed` : 'all good');
 process.exitCode = bad ? 1 : 0;
