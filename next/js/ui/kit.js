@@ -33,3 +33,11 @@ export function codeCanvas({ cat, life }, { site, kind = QR }) {
   ctx.imageSmoothingEnabled = false; ctx.drawImage(one, 0, 0, big.width, big.height);
   return big;
 }
+
+/**
+ * One choice out of several, as native radio buttons: arrow keys work, and there is nothing to manage.
+ * @param {{group:string, label:string, options:{name:string, looks?:Node[], style?:string}[], value:number, pick:(i:number) => void, className:string}} o
+ *   looks: what is seen of an option; without it, its name
+ */
+export const radios = ({ group, label, options, value, pick, className }) => el('div', { className, role: 'radiogroup', 'aria-label': label }, ...options.map(({ name, looks, style = '' }, i) => (
+  el('label', { title: name, style }, ...looks ?? [el('span', { textContent: name })], el('input', { type: 'radio', name: group, checked: i === value, 'aria-label': name, onchange: () => pick(i) })))));

@@ -1,6 +1,9 @@
 /* The pages on the strip. Loaded after the first frame, with desk.js. */
 
-.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+.page {
+  --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z' fill='%231d1d1b'/%3E%3C/svg%3E");
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start;
+}
 .page :where(button) { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .page canvas { display: block; }
 .page input, .page select { min-width: 0; border: 0; border-radius: 0; color: var(--ink); font: 500 13px/1 var(--text); }
@@ -16,7 +19,7 @@
 .line u { width: 14px; height: 9px; box-shadow: inset 0 0 0 1px var(--ink); }
 .line .on { background: var(--ink); }
 .line select, .field input { appearance: none; -webkit-appearance: none; background: none; }
-.line select { flex: none; max-width: 210px; height: 28px; padding: 0 14px 0 0; text-align: right; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z' fill='%231d1d1b'/%3E%3C/svg%3E") right center no-repeat; cursor: pointer; }
+.line select { flex: none; max-width: 210px; height: 28px; padding: 0 14px 0 0; text-align: right; background: var(--caret) right center no-repeat; cursor: pointer; }
 .line:focus-within { outline: 1px solid var(--ink); }
 .line :focus-visible { outline: 0; }
 /* the bars are the picture, this is what is touched: with a 14px thumb the middle of bar 5 is exactly 5, and left of the first is 0 */
@@ -35,6 +38,40 @@
 .field input:focus { outline: 0; box-shadow: 0 1px var(--ink); }
 .field input[aria-invalid=true] { text-decoration: underline wavy 1px; text-underline-offset: 4px; }
 
+/* a choice: a radio button lies over all of what is seen of it */
+[role=radiogroup] label { position: relative; }
+[role=radiogroup] input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+[role=radiogroup] label:has(:focus-visible) { outline: 1px solid var(--ink); outline-offset: 1px; }
+.dot { flex: none; width: 18px; height: 18px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(29, 29, 27, .25); }
+.chips { display: grid; grid-auto-flow: column; gap: 6px; }
+.chips label { display: flex; align-items: center; gap: 6px; height: 32px; }
+.chips label:has(:checked) { box-shadow: inset 0 -2px var(--red); }
+.palette, .thumbs { display: grid; grid-template-columns: repeat(8, 1fr); }
+.palette { gap: 1px; }
+.palette label { height: 23px; background: var(--c); }
+.palette label:has(:checked) { z-index: 1; box-shadow: inset 0 0 0 2px var(--paper), 0 0 0 2px var(--red); }
+.thumbs label { display: grid; place-items: center; height: 40px; border-bottom: 2px solid transparent; }
+.thumbs label:has(:checked) { border-color: var(--red); }
+
+/* draw */
+.draw { display: grid; grid-template-columns: 225px minmax(0, 1fr); gap: 0 14px; }
+.easel { width: 225px; height: 225px; cursor: pointer; touch-action: manipulation; }
+.side, .tabs { display: grid; align-content: space-between; }
+.tabs label { display: flex; align-items: center; height: 32px; border-bottom: 1px solid #d2d2ca; }
+.tabs label:has(:checked) { font-weight: 500; border-color: var(--red); box-shadow: inset 0 -1px var(--red); }
+.page .undo { height: 32px; text-align: left; }
+.page .undo:disabled { color: var(--soft); cursor: default; }
+.panel { display: grid; gap: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; }
+.row select { appearance: none; -webkit-appearance: none; height: 32px; padding: 0 14px 0 0; background: var(--caret) right center no-repeat; cursor: pointer; }
+.mark { display: grid; grid-template-columns: 133px minmax(0, 1fr); gap: 14px; }
+.pad { display: grid; grid-template-columns: repeat(6, 22px); width: 133px; height: 133px; border: solid rgba(29, 29, 27, .3); border-width: 1px 0 0 1px; touch-action: none; }
+.pad input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; background: var(--off); border: solid rgba(29, 29, 27, .3); border-width: 0 1px 1px 0; cursor: pointer; }
+.pad input:checked { background: var(--on); }
+.stack { display: grid; align-content: space-between; }
+.stack .chips { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); }
+.stack .places { grid-template-columns: 1fr 1fr; gap: 0 10px; }
+
 /* send: the whole code in sight, also on a phone held sideways */
 .big canvas { width: min(100%, 100dvh - 290px); margin: 0 auto; }
 .link { width: 100%; height: 32px; padding: 0 8px; background: none; box-shadow: inset 0 0 0 1px var(--ink); text-overflow: ellipsis; }
@@ -48,6 +85,15 @@
   .id { grid-template-columns: 1fr; justify-items: center; }
   .fields { width: 100%; grid-template-columns: 1fr 1fr; }
   .line { height: 24px; }
+  .draw { grid-template-columns: 1fr; gap: 8px; justify-items: center; }
+  .side { width: 100%; grid-template-columns: minmax(0, 5fr) minmax(0, 1fr); gap: 0 10px; }
+  .tabs { grid-template-columns: repeat(3, 1fr); gap: 0 10px; }
+  .tabs label, .page .undo { height: 26px; }
+  .named { justify-content: start; gap: 12px; }
+  .named label:not(:has(:checked)) span + span { display: none; }
+  .chips { gap: 4px; }
+  .thumbs { grid-template-columns: repeat(6, 1fr); }
+  .palette label { height: 20px; }
   .tags button { height: 28px; }
   .big canvas { width: min(100%, 100dvh - 166px); }
 }

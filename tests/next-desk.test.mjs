@@ -5,6 +5,8 @@ import { parse, noWord, WORDS } from '../next/js/ui/desk.js';
 import { helpWords } from '../next/js/ui/lists.js';
 import { share } from '../next/js/ui/sendpage.js';
 import { bornOn } from '../next/js/ui/catpage.js';
+import { createUndo, lookOf } from '../next/js/ui/drawpage.js';
+import { SAMPLES } from '../next/js/travel/samples.js';
 
 export default [
   ['words', () => {
@@ -31,5 +33,20 @@ export default [
   }],
   ['a birthday as a person would write it', () => {
     assert.deepEqual([0, 354, 365].map(bornOn), ['1 January', '21 December', '1 January']);
+  }],
+  ['undo goes back 50 steps', () => {
+    const undo = createUndo();
+    assert.deepEqual([undo.pop(), undo.size], [null, 0]);
+    for (let i = 1; i <= 60; i++) undo.push({ coat: i });
+    assert.deepEqual([undo.size, undo.pop(), undo.pop(), undo.size], [50, { coat: 60 }, { coat: 59 }, 48]);
+    while (undo.size > 1) undo.pop();
+    assert.deepEqual([undo.pop(), undo.pop()], [{ coat: 11 }, null]);
+  }],
+  ['a step of undo is what the cat looked like, and nothing else', () => {
+    const cat = structuredClone(SAMPLES[3]), before = lookOf(structuredClone(cat)), undo = createUndo();
+    assert.deepEqual(Object.keys(before).sort(), ['accessory', 'accessoryColour', 'coat', 'light', 'mark', 'markings', 'outline', 'parts', 'pattern']);
+    undo.push(lookOf(cat));
+    cat.parts[0] = 3; cat.mark.colour = 0; cat.coat = 1;
+    assert.deepEqual(undo.pop(), before);
   }],
 ];

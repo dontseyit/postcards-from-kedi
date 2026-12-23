@@ -128,7 +128,7 @@ export default [
   ['a touch finds its part', () => {
     const at = (x, y) => PARTS[partAt(x, y)] ?? null;
     assert.deepEqual([at(2, 9), at(9, 3), at(11, 11), at(9, 5), at(0, 0)], ['tail', 'face', 'chest', 'face', null]);
-    assert.deepEqual([partAt(0, 0), partAt(-1, 5), partAt(16, 5), partAt(5, 16)], [-1, -1, -1, -1]);
+    assert.deepEqual([partAt(0, 0), partAt(-1, 5), partAt(16, 5), partAt(5, 16), partAt(2, 9, false)], [-1, -1, -1, -1, -1]);
   }],
   ['a wrong clock does not make a kitten for years', () => {
     const born = (day) => isKitten({ born: 355 }, day);

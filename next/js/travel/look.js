@@ -139,10 +139,10 @@ function paintMark(out, map, { pixels, colour, place }) {
   });
 }
 
-/** Which part a touch on the grown sitting cat means: its position in PARTS, or -1. The outline belongs to the part beside it. */
-export function partAt(x, y) {
+/** Which part a touch on the grown sitting cat means: its position in PARTS, or -1. The outline belongs to the part beside it, unless `edge` is false. */
+export function partAt(x, y, edge = true) {
   const at = (px, py) => { const p = MAPS.sit[py]?.[px]; return p === 'y' ? PARTS.indexOf('face') : LETTERS.indexOf(p ?? '.'); };
-  if (at(x, y) >= 0 || ART.sit.rows[y]?.[x] !== 'e') return at(x, y);
+  if (at(x, y) >= 0 || !edge || ART.sit.rows[y]?.[x] !== 'e') return at(x, y);
   return [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].map(([px, py]) => at(px, py)).find((part) => part >= 0) ?? -1;
 }
 

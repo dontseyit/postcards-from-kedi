@@ -4,6 +4,7 @@ import { pack } from '../travel/record.js';
 import { newOwn } from '../keep/store.js';
 import { change } from '../keep/mine.js';
 import { catPage } from './catpage.js';
+import { drawPage, createUndo } from './drawpage.js';
 import { sendPage } from './sendpage.js';
 import { helpPage } from './lists.js';
 
@@ -14,6 +15,7 @@ import { helpPage } from './lists.js';
 export const WORDS = {
   today: () => null,
   cat: catPage,
+  draw: drawPage,
   send: sendPage,
   help: (app, desk) => helpPage(WORDS)(app, desk),
 };
@@ -37,6 +39,7 @@ export function createDesk(app) {
   const desk = {
     /** Where codes and links lead: the copy of the game this page came from. */
     site: `${location.origin}/`,
+    undo: createUndo(),
     run(text) {
       const { word } = parse(text);
       if (word) strip.show(WORDS[word](app, desk), word);

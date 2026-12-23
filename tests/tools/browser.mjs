@@ -91,6 +91,11 @@ export async function open() {
       go: (to) => s('Page.navigate', { url: to }), reload: () => s('Page.reload'),
       async press(key, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, modifiers, windowsVirtualKeyCode: KEYS[key], ...(type === 'keyDown' && { Enter: '\r', ' ': ' ' }[key] ? { text: { Enter: '\r', ' ': ' ' }[key] } : {}) }); },
       type: (text) => s('Input.insertText', { text }),
+      /** A finger or a mouse, down and along these points of the window, and up. */
+      async drag(points) {
+        const at = (type, [x, y]) => s('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
+        await at('mousePressed', points[0]); for (const point of points.slice(1)) await at('mouseMoved', point); await at('mouseReleased', points.at(-1));
+      },
       /** Tap the middle of what a selector finds, as a finger does; `at` picks another point, 0 to 1. */
       async tap(selector, at = [0.5, 0.5]) {
         const where = await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.left + r.width * ${at[0]}, r.top + r.height * ${at[1]}]; })()`);

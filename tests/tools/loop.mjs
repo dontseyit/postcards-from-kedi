@@ -9,6 +9,7 @@ import { open, sleep } from './browser.mjs';
 import { READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, FOCUS, NO_STORAGE, owning, checks } from './strip.mjs';
 import { pack, unpack, linkFor } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
+import { catKeys, catHex } from '../../next/js/travel/look.js';
 
 const [KEDI, BONCUK, DUMAN] = SAMPLES;
 /** The clipboard and the share sheet, noted instead of used. globalThis.sheet decides what the person does with the sheet. */
@@ -120,12 +121,80 @@ async function trouble() {
   await plain.close();
 }
 
+const tab = async (p, name) => { await p.tap(`.tabs label[title=${name}]`); await p.until(`document.querySelector('.tabs label[title=${name}] input').checked`); };
+/** The colours of the 256 pixels on the easel, and of the cat in the garden as it is drawn sitting. */
+const EASEL_NOW = `(() => { const c = document.querySelector('.easel'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height), s = c.width / 225; return Array.from({ length: 256 }, (_, i) => { const x = Math.round((i % 16 * 14 + 8) * s), y = Math.round(((i >> 4) * 14 + 8) * s), j = (y * c.width + x) * 4; return d.data[j + 3] ? '#' + [0, 1, 2].map((k) => d.data[j + k].toString(16).padStart(2, '0')).join('') : null; }); })()`;
+const looks = (cat) => { const hex = catHex(cat); return catKeys(cat, 'sit').map((k) => k && hex[k]).join(); };
+
+async function drawing() {
+  const cat = { ...BONCUK, parts: Array(10).fill(0), accessory: 0, mark: null, born: 10 };
+  const p = await browser.page({ before: `${owning(cat)}\n${HANDS}\n${FULL_LATER}` }), two = await browser.page();
+  await p.go(next); await p.until(READY); await word(p, 'Draw');
+  const agree = async (what) => { const kept = await stored(p); check(`${what}: storage, easel and garden agree`, looks(kept) === (await p.evaluate(EASEL_NOW)).join() && JSON.stringify(await p.evaluate(`(({ rev, ...look }) => look)(kedi.sim.state.cats[0].cat)`)) === JSON.stringify((({ rev, ...look }) => look)(kept)), looks(kept)); return kept; };
+  await agree('before');
+
+  await p.tap('.easel', [4.5 / 16, 3.5 / 16]); await p.tap('.easel', [2.5 / 16, 9.5 / 16]);   // beside the cat, then the outline of its tail
+  check('a tap on the tail picks it', (await p.evaluate(`document.querySelector('.row select').selectedIndex`)) === 9);
+  await p.tap('.easel', [9.5 / 16, 3.5 / 16]);
+  check('a tap on the face picks that', (await p.evaluate(`document.querySelector('.row select').selectedIndex`)) === 2);
+  await p.tap('.easel', [1.5 / 16, 9.5 / 16]); await p.tap('.row label[title=Markings]');
+  check('the tail takes the markings', (await agree('a part')).parts.join() === '0,0,0,0,0,0,0,0,0,2');
+  await sleep(100); await p.shot('shots/draw-parts.png');
+
+  await tab(p, 'Colours'); await p.evaluate(`document.querySelector('.palette :checked').focus()`);
+  for (let i = 0; i < 3; i++) await p.press('ArrowRight');
+  check('a coat colour by keyboard, three steps along, and the focus stays', (await agree('a colour')).coat === cat.coat + 3 && await p.evaluate(`document.activeElement.checked && document.activeElement.name === 'colour'`), (await stored(p)).coat);
+  await p.shot('shots/draw-colours.png');
+  await tab(p, 'Pattern'); await p.tap('.thumbs label[title=Half]');
+  check('a pattern', (await agree('a pattern')).pattern === 12);
+  await p.shot('shots/draw-pattern.png');
+
+  await tab(p, 'Mark');
+  const [x, y] = await p.evaluate(`(() => { const r = document.querySelector('.pad').getBoundingClientRect(); return [r.left + 12, r.top + 12]; })()`), at = (cx, cy) => [x + cx * 22, y + cy * 22];
+  await p.drag([at(0, 1), at(5, 1), at(5, 4)]);                                              // in two jumps, as a quick finger
+  const drawnMark = '000000' + '111111' + '000001' + '000001' + '000001' + '000000';
+  check('a mark by dragging, with no gaps', (await agree('a mark')).mark?.pixels === drawnMark, (await stored(p)).mark?.pixels);
+  await p.drag([at(5, 4), at(5, 2)]);
+  check('starting on a painted pixel rubs out', (await stored(p)).mark.pixels === '000000' + '111111' + '0'.repeat(24), (await stored(p)).mark.pixels);
+  await p.tap('.page .side .undo');
+  check('a drag is one step of undo', (await agree('one step back')).mark.pixels === drawnMark);
+  await p.evaluate(`document.querySelectorAll('.pad input')[0].focus()`); await p.press(' ');
+  check('a pixel by keyboard', (await stored(p)).mark.pixels[0] === '1' && await p.evaluate(`document.activeElement.getAttribute('aria-label') === 'Row 1, column 1'`));
+  await p.tap('.places label[title=Forehead]');
+  check('a mark on the forehead', (await agree('its place')).mark.place === 2);
+  await p.shot('shots/draw-mark.png');
+
+  await tab(p, 'Wear'); await p.tap('.thumbs label[title=Crown]'); await p.tap('.palette label:nth-child(43)');
+  const crowned = await agree('a crown');
+  check('a crown, in red', crowned.accessory === 11 && crowned.accessoryColour === 42);
+  await p.shot('shots/draw-wear.png');
+  await p.tap('.page .side .undo'); await p.tap('.page .side .undo');
+  check('two steps back: no crown', (await agree('two steps back')).accessory === 0 && (await stored(p)).mark.place === 2);
+  await tab(p, 'Mark'); await p.tap('.stack .undo');
+  check('a cleared mark is no mark', (await agree('cleared')).mark === null);
+  await p.tap('.page .side .undo'); await p.tap('.pad input:nth-child(1)');
+  check('one tap on a pixel is one change', (await stored(p)).mark.pixels[0] === '0', (await stored(p)).mark.pixels);
+
+  await word(p, 'Send'); await p.tap('.two .act:nth-child(2) button'); await p.until('globalThis.copied', 2);
+  await two.go(`${next}${(await p.evaluate('globalThis.copied')).replace(/^.*#/, '#')}`); await two.until(READY);
+  check('the other phone draws the same cat', looks(await two.evaluate(`kedi.arrival.guests[0]`)) === looks(await stored(p)));
+
+  await p.reload(); await p.until(READY); await word(p, 'Draw');
+  const last = await agree('after a reload');
+  await p.evaluate(`localStorage.setItem('full', '1')`); await p.reload(); await p.until(READY); await word(p, 'Draw');
+  await p.tap('.easel', [9.5 / 16, 3.5 / 16]); await p.tap('.row label[title=Light]');
+  check('storage is full: said at once, and the page goes back', (await p.evaluate(ANSWER)) === 'This change was not saved' && (await p.evaluate(`document.querySelector('.row [name=part]:checked').getAttribute('aria-label')`)) === 'Pattern' && looks(await agree('storage is full')) === looks(last));
+  await tab(p, 'Mark'); await p.tap('.pad input:nth-child(20)');
+  check('storage is full: the pad goes back too', !(await p.evaluate(`document.querySelectorAll('.pad input')[19].checked`)));
+  for (const q of [p, two]) { check('drawing: no page error', !q.errors.length, q.errors.join('\n')); await q.close(); }
+}
+
 /** Every page at every size: nothing wider than the paper, and enough garden left. */
 async function sizes() {
   await Promise.all([[390, 844, 3], [360, 640, 3], [852, 340, 3], [1440, 900, 1]].map(async ([width, height, dpr]) => {
     const p = await browser.page({ width, height, dpr, before: owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN) });
     await p.go(next); await p.until(READY);
-    for (const label of ['Cat', 'Send']) {
+    for (const label of ['Cat', 'Draw', 'Send']) {
       await word(p, label); await sleep(250);
       const [wide, sky, foot] = await p.evaluate(`(() => { const s = document.querySelector('.paper'), g = ${PAGE}, r = s.getBoundingClientRect(); return [Math.max(document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth, g.scrollWidth - g.clientWidth), Math.max(r.top, r.left), document.querySelector('[data-words]').getBoundingClientRect().bottom - innerHeight]; })()`);
       check(`${label} at ${width}×${height}: fits, with garden left`, wide <= 0 && sky >= 130 && foot <= 0, [wide, sky, foot].join());
@@ -139,5 +208,5 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), sizes()]); } finally { await browser.close(); }
 end();
