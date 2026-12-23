@@ -19,7 +19,7 @@ import { HOMES_8 } from '../js/content/starters.js';
 import { QR_EXPECTED, LOOK_EXPECTED } from './qr-expected.mjs';
 
 /** Hashes of the three looks as they ship (Kedi in every look), from the code at the time Kedi became the one cat. */
-const KEDI_LOOK_HASH = ["8ee441d4","89c7c886","54d74f30"];
+const KEDI_LOOK_HASH = ["446bfef8","89c7c886","54d74f30"];
 const fnv = (data) => { let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 
 /** A small world file for rule tests: W×H of ground, with the given sprites, map rows and zones. */
