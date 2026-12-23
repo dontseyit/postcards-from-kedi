@@ -2,6 +2,7 @@
 
 import { unpack, dayOf } from '../travel/record.js';
 import { newborn } from '../travel/newborn.js';
+import { newOwn } from './store.js';
 
 const CAT_LINK = /^#\d{20}/, ROOM = 2;   // room for two guests
 
@@ -11,7 +12,7 @@ const CAT_LINK = /^#\d{20}/, ROOM = 2;   // room for two guests
  *   news: 'visit'|'unread'|'home'|null, saved: boolean}} guests: the newest last. owner: mine is kept, not a kitten just met
  */
 export function arrive({ hash, keep, rnd, now }) {
-  const day = dayOf(now), { cats, out } = keep.me(), visits = keep.visits(), owner = cats.length > 0;
+  const day = dayOf(now), { cats: owned, out } = keep.me(), cats = owned.map((own) => own.cat), visits = keep.visits(), owner = cats.length > 0;
   const visitor = CAT_LINK.test(hash) ? unpack(hash)?.cat : null;   // undefined: a cat link that can't be read
   let guests = day > visits.day ? [] : visits.guests, news = visitor === undefined ? 'unread' : null;
   const kitten = owner ? null : visits.kitten ?? newborn(rnd, day, visitor ?? null);
@@ -32,7 +33,7 @@ export function arrive({ hash, keep, rnd, now }) {
  */
 export function keepKitten(keep, kitten) {
   const { cats } = keep.me();
-  if (!cats.some((c) => c.id === kitten.id) && !keep.saveMe({ cats: [...cats, kitten], out: kitten.id })) return false;
+  if (!cats.some((own) => own.cat.id === kitten.id) && !keep.saveMe({ cats: [...cats, newOwn(kitten)], out: kitten.id })) return false;
   keep.saveVisits({ ...keep.visits(), kitten: null });
   return true;
 }

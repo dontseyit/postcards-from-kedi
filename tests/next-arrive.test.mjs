@@ -9,19 +9,18 @@ import { catKeys, catHex } from '../next/js/travel/look.js';
 import { COATS, TRAITS } from '../next/js/travel/tables.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { mulberry32 } from '../js/core/rng.js';
+import { memoryStorage } from './tools/storage.mjs';
 
 const NOON = new Date(2026, 11, 23, 12).getTime(), DAY = 864e5;   // day 356
 const KEDI_LINK = '103000264918269229312352213361583999748112020243517603337368';  // pinned in next-record.test.mjs
 const COLOURED = ['coat', 'markings', 'light', 'outline', 'pattern'];
 const link = (cat) => `#${pack(cat)}`;
+/** My cats as plain cats, and which one is out. */
+const owned = (keep) => { const { cats, out } = keep.me(); return { cats: cats.map((o) => o.cat), out }; };
 const ids = (cats) => cats.map((c) => c.id);
 /** A cat as it looks sitting down, without what a kitten never inherits. */
 const drawn = (cat) => { const plain = { ...cat, mark: null, accessory: 0 }, hex = catHex(plain); return catKeys(plain, 'sit').map((k) => k && hex[k]).join(); };
 
-function memoryStorage() {
-  const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, _m: m };
-}
 /** One browser: open(link) loads the page with it, on a day counted from NOON. */
 function browser(storage = memoryStorage(), seed = 7) {
   const keep = createKeep(storage), rnd = mulberry32(seed);
@@ -78,19 +77,19 @@ export default [
     assert.equal(keepKitten(keep, mine), true);
     const home = open(link(mine));
     assert.deepEqual([home.news, home.guests, home.owner, home.mine], ['home', [], true, mine]);
-    assert.deepEqual(keep.me(), { cats: [mine], out: mine.id });
+    assert.deepEqual(owned(keep), { cats: [mine], out: mine.id });
   }],
   ['kept in two tabs', () => {
     const { open, keep } = browser(), one = open(link(SAMPLES[1])), two = open(link(SAMPLES[1]));
     assert.deepEqual([keepKitten(keep, two.mine), keepKitten(keep, one.mine)], [true, true]);
-    assert.deepEqual(keep.me(), { cats: [one.mine], out: one.mine.id });
+    assert.deepEqual(owned(keep), { cats: [one.mine], out: one.mine.id });
   }],
   ['room again after a visit that was not stored', () => {
-    const { open, keep, storage } = browser(), write = storage.setItem;
-    storage.setItem = () => { throw new Error('QuotaExceededError'); };
+    const { open, keep, storage } = browser();
+    storage.full();
     const { mine, saved } = open(link(SAMPLES[1]));
-    storage.setItem = write;
-    assert.deepEqual([saved, keepKitten(keep, mine), keep.me().cats], [false, true, [mine]]);
+    storage.full(false);
+    assert.deepEqual([saved, keepKitten(keep, mine), owned(keep).cats], [false, true, [mine]]);
   }],
   ['the next day', () => {
     const { open } = browser(), { mine } = open(link(SAMPLES[1])), next = open('', 1);
@@ -115,10 +114,10 @@ export default [
     }
   }],
   ['a kitten is not lost when keeping it fails', () => {
-    const { open, keep, storage } = browser(), { mine } = open(), write = storage.setItem;
-    storage.setItem = () => { throw new Error('QuotaExceededError'); };
+    const { open, keep, storage } = browser(), { mine } = open();
+    storage.full();
     assert.equal(keepKitten(keep, mine), false);
-    storage.setItem = write;
+    storage.full(false);
     assert.deepEqual(open().mine, mine);
   }],
   ['storage is damaged', () => {
@@ -129,13 +128,13 @@ export default [
       const { open, keep } = browser(storage), { mine, owner, guests } = open();
       assert.deepEqual([mine.name, owner, guests], ['Kedi', false, []], text);
       assert.equal(keepKitten(keep, mine), true, text);
-      assert.deepEqual(keep.me(), { cats: [mine], out: mine.id }, text);
+      assert.deepEqual(owned(keep), { cats: [mine], out: mine.id }, text);
       if (text.includes(wrong)) assert.ok(storage.getItem('next:kedi:me').includes(wrong), 'the unreadable cat is still there');
     }
   }],
   ['the live game is untouched', () => {
     const { open, keep, storage } = browser();
     keepKitten(keep, open(link(SAMPLES[1])).mine); open('', 1);
-    assert.deepEqual([...storage._m.keys()].sort(), ['next:kedi:me', 'next:kedi:visits']);
+    assert.deepEqual(storage.keys(), ['next:kedi:me', 'next:kedi:visits']);
   }],
 ];

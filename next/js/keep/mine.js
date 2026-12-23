@@ -1,0 +1,76 @@
+// Everything that changes my cats. Each function reads storage again before it writes, so two open tabs can't undo each
+// other, and gives back what is stored now, or null when it could not be saved.
+
+import { pack } from '../travel/record.js';
+import { newOwn } from './store.js';
+
+/** @typedef {import('./store.js').Own} Own */
+
+export const ROOM = 20;                       // cats one person can have
+const LAST_REV = 255, OFFER_AGAIN = 3;        // days until an ignored offer comes back
+
+const find = (keep, id) => keep.me().cats.find((own) => own.cat.id === id) ?? null;
+
+/** Put `next(own)` in the place of my cat with this id. @returns {Own|null} */
+function put(keep, id, next) {
+  const { cats, out } = keep.me(), own = cats.find((o) => o.cat.id === id);
+  if (!own) return null;
+  try { return keep.saveMe({ cats: cats.map((o) => (o === own ? next(own) : o)), out }) ? find(keep, id) : null; } catch (err) {
+    if (err instanceof RangeError) return null;   // pack() refuses what does not fit
+    throw err;
+  }
+}
+
+/**
+ * Change what my cat is made of. Its revision goes up with the first change after it was sent, so a friend who scans it
+ * again gets the new one. @param {object} patch fields of a Cat; traits may hold only some. Never id, born, rev or parents
+ */
+export const change = (keep, id, patch) => put(keep, id, (own) => {
+  const { cat } = own, { born, rev, parents } = cat, next = { ...cat, ...patch, traits: { ...cat.traits, ...patch.traits }, id, born, rev, parents };
+  if (pack(next) === pack(cat)) return own;
+  return { ...own, cat: { ...next, rev: own.sent ? Math.min(LAST_REV, rev + 1) : rev }, sent: false, changed: true };
+});
+
+export const markSent = (keep, id) => put(keep, id, (own) => ({ ...own, sent: true }));
+export const markSaved = (keep, id) => put(keep, id, (own) => ({ ...own, saved: true }));
+/** @param {number} day the day the passport was last offered */
+export const markOffered = (keep, id, day) => put(keep, id, (own) => ({ ...own, offered: day }));
+
+/**
+ * Bring in a cat from a passport, or a newer version of one of mine. It goes out. A cat I have keeps the higher revision,
+ * and the higher bond and gifts. @returns {'added'|'updated'|'full'|'failed'}
+ */
+export function adopt(keep, { cat, life }) {
+  const { cats } = keep.me(), own = cats.find((o) => o.cat.id === cat.id);
+  if (!own && cats.length >= ROOM) return 'full';
+  const added = { ...newOwn(cat, life ?? undefined), sent: true, saved: true };   // others may know it, and there is a picture of it
+  const updated = own && {
+    ...own, ...(cat.rev > own.cat.rev ? { cat, sent: true } : {}),
+    life: life ? { bond: Math.max(life.bond, own.life.bond), gifts: own.life.gifts.map((n, i) => Math.max(n, life.gifts[i])) } : own.life,
+  };
+  if (!keep.saveMe({ cats: own ? cats.map((o) => (o === own ? updated : o)) : [...cats, added], out: cat.id })) return 'failed';
+  return own ? 'updated' : 'added';
+}
+
+/** Let another of my cats out into the garden. */
+export function letOut(keep, id) {
+  const { cats } = keep.me();
+  return cats.some((o) => o.cat.id === id) && keep.saveMe({ cats, out: id });
+}
+
+/** Take a visitor out of today's visits. */
+export function sendHome(keep, id) {
+  const visits = keep.visits();
+  return keep.saveVisits({ ...visits, guests: visits.guests.filter((c) => c.id !== id) });
+}
+
+/** Everything this game knows, and nothing of the live one. */
+export function forgetAll(storage) {
+  try {
+    Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((key) => key.startsWith('next:')).forEach((key) => storage.removeItem(key));
+    return true;
+  } catch { return false; }
+}
+
+/** Whether to offer a passport today: for a cat worth keeping that has none, and not again right after it was ignored. */
+export const offerPassport = ({ changed, saved, offered }, day) => changed && !saved && (offered === null || offered === day || Math.abs(day - offered) >= OFFER_AGAIN);
