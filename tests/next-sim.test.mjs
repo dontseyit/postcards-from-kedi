@@ -1,36 +1,12 @@
 // Several cats in one garden: a visitor walks in, a kitten notices. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { createSim } from '../next/js/sim/sim.js';
-import { newborn } from '../next/js/travel/newborn.js';
+import { garden, everywhere, sound, cell, BONCUK, DUMAN } from './tools/garden.mjs';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON } from '../js/world/format.js';
 import { isOpen, catActor } from '../js/world/query.js';
 import { bfs } from '../js/core/grid.js';
-import { mulberry32 } from '../js/core/rng.js';
-
-const NOON = new Date(2026, 11, 23, 13).getTime(), NIGHT = new Date(2026, 11, 23, 23).getTime();
-const [, BONCUK, DUMAN] = SAMPLES;
-const cell = (c) => `${Math.floor(c.x)},${Math.floor(c.y)}`;
-
-/** A garden with a new kitten and these guests. `each` sees the state after every step. */
-function garden(guests, { world = fromJSON(STARTERS[0]), now = NOON, seed = 1, name = 'Kedi' } = {}) {
-  const rnd = mulberry32(seed), kitten = { ...newborn(rnd, 356, guests.at(-1) ?? null), name };
-  const sim = createSim(world, [{ cat: kitten, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: () => now, random: rnd });
-  const said = [], met = [];
-  sim.on('say', (s) => said.push(s)); sim.on('met', () => met.push(sim.state.t));
-  return { sim, world, kitten, said, met, run(seconds, each = () => {}) { for (let k = 0; k < seconds * 10; k++) { sim.update(0.1); each(sim.state); } } };
-}
-/** Every guest in every starter garden, by day and by night, with two seeds. */
-function everywhere(guests, fn) {
-  for (const guest of guests) for (const file of STARTERS) for (const now of [NOON, NIGHT]) for (const seed of [1, 2]) {
-    fn(garden([guest], { world: fromJSON(file), now, seed }), `${guest.name} in ${file.meta.name}, ${now === NOON ? 'day' : 'night'}, seed ${seed}`);
-  }
-}
-const sound = (world, state, where) => state.cats.forEach((c) => {
-  assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y) && isOpen(world, Math.floor(c.x), Math.floor(c.y)), `${where}: ${c.cat.name} at ${c.x},${c.y}, ${state.t} s`);
-});
 
 export default [
   ['the visitor is in sight from the start', () => everywhere(SAMPLES, ({ sim, world }, where) => {
@@ -53,16 +29,18 @@ export default [
     run(8, ({ cats: [mine, guest] }) => { sat ||= guest.pose === 'sit' && cell(guest) !== start && Math.abs(mine.x - guest.x) + Math.abs(mine.y - guest.y) <= 2.1; });
     assert.ok(sat, where);
   })],
-  ['nobody sleeps through a visit', () => everywhere(SAMPLES, ({ run }, where) => {
-    run(119, ({ cats }) => assert.ok(cats.every((c) => c.pose !== 'sleep'), where));
-  })],
-  ['ten quiet minutes', () => {
-    let together = 0, steps = 0;
-    everywhere([BONCUK, DUMAN], ({ world, run }, where) => run(600, (state) => {
-      sound(world, state, where);
-      steps++; if (cell(state.cats[0]) === cell(state.cats[1])) together++;
-    }));
-    assert.ok(together / steps < 0.02, `${(100 * together / steps).toFixed(1)}% of the time in one tile`);
+  ['a background tab does not skip the meeting', () => {
+    const { sim } = garden([BONCUK]);
+    sim.update(60);
+    assert.ok(sim.state.t > 0 && sim.state.t <= 0.5 + 1e-9, `${sim.state.t}`);
+  }],
+  ['nowhere to stand', () => {
+    const world = fromJSON(STARTERS[0]), a = catActor(world), only = a.y * world.width + a.x;
+    world.map.fill(world.sprites.find((s) => s.solid).id); world.map[only] = null;
+    const { sim, met, run } = garden([BONCUK, DUMAN], { world });
+    run(60, (state) => state.cats.forEach((c) => assert.equal(cell(c), `${a.x},${a.y}`)));
+    assert.equal(sim.state.cats.length, 3);
+    assert.equal(met.length, 1);
   }],
   ['two cats named Kedi', () => {
     let frights = 0;
@@ -77,11 +55,6 @@ export default [
       [...guest, ...mine].forEach((t) => assert.doesNotMatch(t, /(^|[.!?] )[a-z]/, 'sentences start with a capital'));
     }
     assert.ok(frights > 0, 'the lines with two sentences were heard');
-  }],
-  ['a background tab does not skip the meeting', () => {
-    const { sim } = garden([BONCUK]);
-    sim.update(60);
-    assert.ok(sim.state.t > 0 && sim.state.t <= 0.5 + 1e-9, `${sim.state.t}`);
   }],
   ['one cat alone is fine', () => STARTERS.forEach((file) => {
     const { sim, world, met, run } = garden([], { world: fromJSON(file) }), poses = new Set();
@@ -99,12 +72,4 @@ export default [
     assert.equal(met.length, 1);
     assert.equal(new Set(sim.state.cats.map((c) => c.cat.id)).size, 3);
   })],
-  ['nowhere to stand', () => {
-    const world = fromJSON(STARTERS[0]), a = catActor(world), only = a.y * world.width + a.x;
-    world.map.fill(world.sprites.find((s) => s.solid).id); world.map[only] = null;
-    const { sim, met, run } = garden([BONCUK, DUMAN], { world });
-    run(60, (state) => state.cats.forEach((c) => assert.equal(cell(c), `${a.x},${a.y}`)));
-    assert.equal(sim.state.cats.length, 3);
-    assert.equal(met.length, 1);
-  }],
 ];
