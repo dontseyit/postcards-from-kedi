@@ -418,24 +418,6 @@ export default [
         "...eeeeeeeeee..."
       ]},
       {"id": "cat_walk3", "name": "Cat walk 3", "hidden": true, "rows": [
-        "................",
-        ".......e......e.",
-        ".ee...ewe....ewe",
-        "ehhe..ewmeeeemwe",
-        "ewhe..ewwwmmwwwe",
-        ".ewe..ewwwwwwwwe",
-        ".ewe..ewwewwewwe",
-        ".ewweeewwhmmhwwe",
-        "..ewwwwwwhhhhwe.",
-        "..ewwwwwwwhhwe..",
-        "..ewwwwwwwwwe...",
-        "...ewwwwwwwwe...",
-        "..emeweeweme....",
-        ".emeeweeweeme...",
-        ".emeeheeheeme...",
-        "..e..e..e..e...."
-      ]},
-      {"id": "cat_walk4", "name": "Cat walk 4", "hidden": true, "rows": [
         ".......e......e.",
         ".ee...ewe....ewe",
         "ehhe..ewmeeeemwe",
@@ -544,7 +526,7 @@ export default [
         "................"
       ]}
     ],
-    "cat": {"sit":"cat","walk":["cat_walk1","cat_walk2","cat_walk3","cat_walk4"],"sleep":"cat_sleep","groom":"cat_groom","stretch":"cat_stretch","loaf":"cat_loaf","crouch":"cat_crouch","pounce":"cat_pounce","roll":"cat_roll","zzz":"zzz"},
+    "cat": {"sit":"cat","walk":["cat_walk1","cat_walk2","cat_walk3"],"sleep":"cat_sleep","groom":"cat_groom","stretch":"cat_stretch","loaf":"cat_loaf","crouch":"cat_crouch","pounce":"cat_pounce","roll":"cat_roll","zzz":"zzz"},
     "zones": [
       {"id":"sunny-patch","name":"Sunny patch","color":"#f0c040","tags":["nap"]}
     ],
@@ -1256,24 +1238,6 @@ export default [
         "...eeeeeeeeee..."
       ]},
       {"id": "cat_walk3", "name": "Cat walk 3", "hidden": true, "rows": [
-        "................",
-        ".......e......e.",
-        ".ee...ewe....ewe",
-        "ehhe..ewmeeeemwe",
-        "ewhe..ewwwmmwwwe",
-        ".ewe..ewwwwwwwwe",
-        ".ewe..ewwewwewwe",
-        ".ewweeewwhmmhwwe",
-        "..ewwwwwwhhhhwe.",
-        "..ewwwwwwwhhwe..",
-        "..ewwwwwwwwwe...",
-        "...ewwwwwwwwe...",
-        "..emeweeweme....",
-        ".emeeweeweeme...",
-        ".emeeheeheeme...",
-        "..e..e..e..e...."
-      ]},
-      {"id": "cat_walk4", "name": "Cat walk 4", "hidden": true, "rows": [
         ".......e......e.",
         ".ee...ewe....ewe",
         "ehhe..ewmeeeemwe",
@@ -1382,7 +1346,7 @@ export default [
         "................"
       ]}
     ],
-    "cat": {"sit":"cat","walk":["cat_walk1","cat_walk2","cat_walk3","cat_walk4"],"sleep":"cat_sleep","groom":"cat_groom","stretch":"cat_stretch","loaf":"cat_loaf","crouch":"cat_crouch","pounce":"cat_pounce","roll":"cat_roll","zzz":"zzz"},
+    "cat": {"sit":"cat","walk":["cat_walk1","cat_walk2","cat_walk3"],"sleep":"cat_sleep","groom":"cat_groom","stretch":"cat_stretch","loaf":"cat_loaf","crouch":"cat_crouch","pounce":"cat_pounce","roll":"cat_roll","zzz":"zzz"},
     "zones": [
       {"id":"dry-hummock","name":"Dry hummock","color":"#e27c28","tags":["nap"]}
     ],
@@ -2081,24 +2045,6 @@ export default [
         "...eeeeeeeeee..."
       ]},
       {"id": "cat_walk3", "name": "Cat walk 3", "hidden": true, "rows": [
-        "................",
-        ".......e......e.",
-        ".ee...ewe....ewe",
-        "ehhe..ewmeeeemwe",
-        "ewhe..ewwwmmwwwe",
-        ".ewe..ewwwwwwwwe",
-        ".ewe..ewwewwewwe",
-        ".ewweeewwhmmhwwe",
-        "..ewwwwwwhhhhwe.",
-        "..ewwwwwwwhhwe..",
-        "..ewwwwwwwwwe...",
-        "...ewwwwwwwwe...",
-        "..emeweeweme....",
-        ".emeeweeweeme...",
-        ".emeeheeheeme...",
-        "..e..e..e..e...."
-      ]},
-      {"id": "cat_walk4", "name": "Cat walk 4", "hidden": true, "rows": [
         ".......e......e.",
         ".ee...ewe....ewe",
         "ehhe..ewmeeeemwe",
@@ -2207,7 +2153,7 @@ export default [
         "................"
       ]}
     ],
-    "cat": {"sit":"cat","walk":["cat_walk1","cat_walk2","cat_walk3","cat_walk4"],"sleep":"cat_sleep","groom":"cat_groom","stretch":"cat_stretch","loaf":"cat_loaf","crouch":"cat_crouch","pounce":"cat_pounce","roll":"cat_roll","zzz":"zzz"},
+    "cat": {"sit":"cat","walk":["cat_walk1","cat_walk2","cat_walk3"],"sleep":"cat_sleep","groom":"cat_groom","stretch":"cat_stretch","loaf":"cat_loaf","crouch":"cat_crouch","pounce":"cat_pounce","roll":"cat_roll","zzz":"zzz"},
     "zones": [
       {"id":"warm-sand","name":"Warm sand","color":"#e27c28","tags":["nap"]}
     ],

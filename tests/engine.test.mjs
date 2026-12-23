@@ -171,7 +171,7 @@ export default {
     Object.keys(KEDI_8).forEach((pose) => [].concat(old.cat[pose]).forEach((id, i) => put(id, pose === 'walk' ? KEDI_8.walk[i] : KEDI_8[pose])));
     const up = fromJSON(old);
     assert.deepEqual(up.byId.get(old.cat.sit).px, sit.px, 'the first Kedi gets today\'s poses');
-    assert.equal(up.cat.walk.length, 4, 'and four walk steps');
+    assert.equal(up.cat.walk.length, 3, 'and three walk steps');
     assert.deepEqual(up.byId.get(up.cat.sleep).frames.map((id) => up.byId.get(id).px), w.byId.get(w.cat.sleep).frames.map((id) => w.byId.get(id).px), 'and the idle frames');
     put(old.cat.groom, ['w.......', ...KEDI_8.groom.slice(1)]);
     assert.equal(fromJSON(old).byId.get(old.cat.sit).px.length, 64, 'one pose drawn over: every pose stays as it was');

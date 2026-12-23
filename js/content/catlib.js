@@ -70,24 +70,6 @@ export const KEDI = {
         "....ee...ee....."
       ],
       [
-        "................",
-        ".......e......e.",
-        ".ee...ewe....ewe",
-        "ehhe..ewmeeeemwe",
-        "ewhe..ewwwmmwwwe",
-        ".ewe..ewwwwwwwwe",
-        ".ewe..ewwewwewwe",
-        ".ewweeewwhmmhwwe",
-        "..ewwwwwwhhhhwe.",
-        "..ewwwwwwwhhwe..",
-        "..ewwwwwwwwwe...",
-        "...ewwwwwwwwe...",
-        "..emeweeweme....",
-        ".emeeweeweeme...",
-        ".emeeheeheeme...",
-        "..e..e..e..e...."
-      ],
-      [
         ".......e......e.",
         ".ee...ewe....ewe",
         "ehhe..ewmeeeemwe",

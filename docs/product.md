@@ -102,13 +102,13 @@ Engine numbers live in `docs/facts.md`; this list says what exists.
   on some screens Kedi's fine pixels are a little uneven; a smaller world would cost more.
   Kedi's look: a 1-px outline in the "Cat outline and eyes" slot (e), the coat (w), markings (m: inner
   ears, forehead, the far legs) and light (h: muzzle, chest, paws, tail tip), a big face and a tail that
-  curls up. Walk has 4 steps (one every 0.25 tiles walked). Held poses come alive through the pose
+  curls up. Walk has 3 steps (one every 0.25 tiles walked). Held poses come alive through the pose
   sprite's own frames, played at the world's 0.4 s a frame: sit swishes its tail and blinks, sleep
   breathes, groom licks, loaf blinks, crouch wiggles, roll paddles its paws (KEDI.idle: a play order
   over the pose and its extra drawings). With reduced motion Kedi holds the pose. A soft shadow sits
   under Kedi. The builder's pose strip lists the idle frames ("Sit 2") so they can be drawn over.
   A world whose Kedi is still exactly the first 8×8 drawing in every pose is given today's Kedi on load
-  (poses, 4 walk steps, idle frames; format.drawKedi, the same as "Draw Kedi as new"); one pose drawn
+  (poses, 3 walk steps, idle frames; format.drawKedi, the same as "Draw Kedi as new"); one pose drawn
   over and nothing changes. The QR's middle reads a 16×16 cat as 8×8: the outline goes (the code draws
   its own edge), then a 2×2 block is drawn if any of it is, the darkest colour (the eyes) winning.
 - Sprite editor: the sprite's own size (8×8 or 16×16) on the same 288px grid, pencil, transparent, eyedropper, flip H/V, shift with wrap, clear,
