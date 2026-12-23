@@ -122,10 +122,12 @@ export default [
   ['my own cat, from any kind of link', () => {
     const cat = SAMPLES[1], { open, keep } = browser();   // rev 3
     adopt(keep, { cat, life: LIFE });
+    assert.deepEqual([open().known, open(link(SAMPLES[2])).known, open(passport(SAMPLES[3])).known], [null, null, null], 'not mine');
+    keep.saveVisits({ day: 0, guests: [], kitten: null });
     const before = keep.me();
     for (const kind of [0, PASSPORT, LINK]) for (const rev of [2, 3, 4]) {
       const other = { ...cat, rev, name: 'Mavi' }, life = kind === PASSPORT ? LIFE : null, got = open(`#${pack(other, kind, life)}`);
-      assert.deepEqual([got.news, got.asked, got.newer, got.guests, got.mine], ['home', null, rev > 3 ? { cat: other, life } : null, [], cat], `kind ${kind}, revision ${rev}`);
+      assert.deepEqual([got.news, got.asked, got.newer, got.guests, got.mine, got.known], ['home', null, rev > 3 ? { cat: other, life } : null, [], cat, cat], `kind ${kind}, revision ${rev}`);
     }
     assert.deepEqual(keep.me(), before);
   }],

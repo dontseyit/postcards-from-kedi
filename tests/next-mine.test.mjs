@@ -133,6 +133,15 @@ export default [
     assert.equal(markSaved(keep, KEDI.id).saved, true);
     assert.deepEqual(of(KEDI), own(KEDI, { saved: true, offered: 356 }));
   }],
+  ['a change makes the last passport an old one', () => {
+    const { keep, of } = home(own(KEDI, { changed: true, saved: true, offered: 356 }));
+    change(keep, KEDI.id, { name: ' Kedi ' });
+    assert.equal(of(KEDI).saved, true, 'nothing new');
+    change(keep, KEDI.id, { coat: 1 });
+    assert.deepEqual([of(KEDI).saved, offerPassport(of(KEDI), 356), offerPassport(of(KEDI), 357), offerPassport(of(KEDI), 359)], [false, true, false, true]);
+    adopt(keep, { cat: BONCUK, life: null }); change(keep, BONCUK.id, { coat: 1 });
+    assert.equal(offerPassport(of(BONCUK), 356), true, 'also for a cat that a passport brought in');
+  }],
   ['cats this page cannot read are kept', () => {
     const { storage, keep } = home(KEDI, BONCUK), text = JSON.parse(storage.getItem(ME)), later = { code: '123', from: 'a newer page' };
     storage.setItem(ME, JSON.stringify({ ...text, cats: [later, ...text.cats] }));

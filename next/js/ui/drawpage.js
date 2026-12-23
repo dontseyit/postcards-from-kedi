@@ -14,14 +14,11 @@ const ART = 16, CELL = 14, EASEL = ART * CELL + 1;                     // pixels
 /** leftEar → Left ear */
 const asName = (key) => { const text = key.replace(/([A-Z])/g, ' $1').toLowerCase(); return text[0].toUpperCase() + text.slice(1); };
 
-/** What Draw can change of a cat. */
-export const lookOf = ({ coat, markings, light, outline, pattern, parts, accessory, accessoryColour, mark }) => ({ coat, markings, light, outline, pattern, parts, accessory, accessoryColour, mark });
-
-/** The looks a cat had before, the newest first out. Entries are copies. */
+/** What each change replaced, the newest first out. Entries are copies. */
 export function createUndo(limit = 50) {
   const steps = [];
   return {
-    push(look) { steps.push(structuredClone(look)); if (steps.length > limit) steps.shift(); },
+    push(had) { steps.push(structuredClone(had)); if (steps.length > limit) steps.shift(); },
     pop: () => steps.pop() ?? null,
     get size() { return steps.length; },
   };
@@ -56,16 +53,18 @@ export function drawPage({ mine }, desk) {
     const r = easel.getBoundingClientRect(), at = (v, from, size) => Math.floor((v - from) / size * EASEL / CELL), found = partAt(at(e.clientX, r.left, r.width), at(e.clientY, r.top, r.height));
     if (found >= 0) { part = found; tab = 0; tabs.querySelectorAll('input')[0].checked = true; render(); }
   } });
-  const back = button('Undo', () => { const look = undo.pop(); if (look && !desk.edit(look)) undo.push(look); asStored(); }, 'undo');
+  const back = button('Undo', () => { const had = undo.pop(); if (had && !desk.edit(had)) undo.push(had); asStored(); }, 'undo');
   const tabs = radios({ group: 'tab', label: 'What to draw', options: TABS.map((name) => ({ name })), value: tab, pick: (i) => { tab = i; render(); }, className: 'tabs' });
   const panel = el('div', { className: 'panel' });
 
-  /** Show the cat as it is stored, after a step back or a change that could not be saved. */
-  function asStored() { mark = mine.mark ?? { ...mark, pixels: EMPTY }; render(); }
+  /** Read the cat again. Before every change that builds on what is there: another tab may have drawn on it. */
+  function read() { desk.own(); mark = mine.mark ?? { ...mark, pixels: EMPTY }; }
+  function asStored() { read(); render(); }
   function set(patch) {
-    const before = lookOf(mine);
-    if (!desk.edit(patch)) { asStored(); return; }
-    undo.push(before); render();
+    desk.own();
+    const had = Object.fromEntries(Object.keys(patch).map((key) => [key, mine[key]]));
+    if (desk.edit(patch)) undo.push(had);
+    asStored();
   }
 
   /* ---------- what each tab holds ---------- */
@@ -81,7 +80,7 @@ export function drawPage({ mine }, desk) {
       which.selectedIndex = part;
       return [el('div', { className: 'row' }, which, radios({
         group: 'part', label: `Colour of the ${asName(PARTS[part]).toLowerCase()}`, options: [{ name: 'Pattern' }, ...four(3)], value: mine.parts[part],
-        pick: (i) => set({ parts: mine.parts.map((v, at) => (at === part ? i : v)) }), className: 'chips',
+        pick: (i) => { read(); set({ parts: mine.parts.map((v, at) => (at === part ? i : v)) }); }, className: 'chips',
       }))];
     },
     () => [
@@ -100,33 +99,35 @@ export function drawPage({ mine }, desk) {
 
   const stored = (m) => (m.pixels.includes('1') ? m : null);           // an empty mark is no mark
   function setMark(patch) {
-    mark = { ...mark, ...patch };
+    read(); mark = { ...mark, ...patch };
     if (stored(mark) || mine.mark) set({ mark: stored(mark) }); else render();
   }
 
   /** 36 checkboxes. Dragging paints with what the first one became, and the whole drag is one step of undo. */
   function pad() {
     let ink = null, from = null;                                       // while a finger is down: what it paints, and where it was
-    const stop = () => { ink = null; }, marked = () => ({ ...mark, pixels: boxes.map((b) => (b.checked ? '1' : '0')).join('') });
+    const stop = () => { ink = null; }, withPixel = (i, on) => mark.pixels.slice(0, i) + (on ? '1' : '0') + mark.pixels.slice(i + 1);
     const boxes = Array.from(mark.pixels, (on, i) => el('input', {
-      type: 'checkbox', checked: on === '1', 'aria-label': `Row ${Math.floor(i / SIDE) + 1}, column ${i % SIDE + 1}`, onchange: () => setMark(marked()),   // by keyboard
+      type: 'checkbox', checked: on === '1', 'aria-label': `Row ${Math.floor(i / SIDE) + 1}, column ${i % SIDE + 1}`, onchange: (e) => { read(); setMark({ pixels: withPixel(i, e.target.checked) }); },   // by keyboard
     }));
     function draw(x, y) {
       const box = document.elementFromPoint(x, y);
       if (ink === null || !boxes.includes(box) || box.checked === ink) return;
-      box.checked = ink; mark = marked();
+      box.checked = ink; mark = { ...mark, pixels: withPixel(boxes.indexOf(box), ink) };
       if (desk.edit({ mark: stored(mark) })) show(); else { stop(); asStored(); }
     }
     return el('div', {
       className: 'pad', role: 'group', 'aria-label': 'The mark', style: `--on: ${COLOURS[mine[FOUR[mark.colour]]]}; --off: ${COLOURS[mine.coat]}`,
       onpointerdown(e) {
         if (!boxes.includes(e.target) || !e.isPrimary || e.button) return;
-        const before = lookOf(mine);
+        read(); boxes.forEach((b, i) => { b.checked = mark.pixels[i] === '1'; });
+        const had = { mark: mine.mark };
         ink = !e.target.checked; from = [e.clientX, e.clientY];
         draw(...from);
-        if (ink !== null) { undo.push(before); show(); }
+        if (ink !== null) { undo.push(had); show(); }
       },
       onpointermove(e) {
+        if (!e.buttons) stop();                                         // a mouse let go outside the pad
         if (ink === null) return;
         const [x, y] = from, far = Math.ceil(Math.hypot(e.clientX - x, e.clientY - y) / 8);   // a quick finger jumps over pixels
         for (let k = 1; k <= far; k++) draw(x + (e.clientX - x) * k / far, y + (e.clientY - y) * k / far);

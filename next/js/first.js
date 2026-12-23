@@ -16,7 +16,7 @@ const NOT_KEPT = "This browser won't keep your cat after you leave.", UNREAD = '
 const SAY_GAP = 5000;   // ms between two lines about what the cats do
 
 const now = Date.now(), day = dayOf(now), storage = openStorage(), keep = createKeep(storage);
-const arrival = arrive({ hash: location.hash, keep, rnd: Math.random, now }), { mine, guests, owner, news, saved, asked, newer } = arrival;
+const arrival = arrive({ hash: location.hash, keep, rnd: Math.random, now }), { mine, guests, owner, news, saved, asked, known, newer } = arrival;
 const visitor = news === 'home' ? null : guests.at(-1) ?? null;
 const meeting = visitor && !asked && (news === 'visit' || !owner);   // the strip waits until the two have met
 
@@ -64,13 +64,14 @@ function greet() {
   }
   strip.name(meeting ? visitor.name : mine.name);
   if (visitor) strip.print(`${visitor.name} is visiting`, true); else strip.print(line('look', { name: mine.name }));
+  if (known) strip.print(`${known.name} is already yours`, true);   // it may be asleep, and not in sight
   if (news === 'unread') strip.print(UNREAD, true);
   if (!saved && !owner) strip.print(NOT_KEPT, true);
   const next = owner
     ? () => { begin(); if (meeting) strip.actions([{ label: 'Send yours back', fn: () => { strip.actions([]); run('send'); } }]); }
     : () => strip.actions([{ label: 'Keep this kitten', fn: keepIt }, { label: 'Already have a cat? Bring it here', fn: () => run('bring'), quiet: true }]);
   if (meeting) sim.on('met', () => { next(); fit(); }); else next();
-  if (newer) strip.actions([{ label: 'Use this version', fn: () => takeIn(newer) }]);
+  if (newer) strip.actions([{ label: `Use this version of ${known.name}`, fn: () => takeIn(newer) }]);
 }
 
 let quietUntil = now + SAY_GAP;

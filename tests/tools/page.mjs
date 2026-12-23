@@ -138,10 +138,16 @@ async function passports() {
   await full.go(link); await full.until(READY); await full.tap('[data-act] button');
   check('yes, but nothing can be stored: it says so and the buttons stay', await full.until(`${LOG}.includes(${JSON.stringify(NOT_KEPT)}) && ${BUTTON} === 'Yes, this is my cat'`, 3), await full.evaluate(LOG));
   await b.go(`${next}#${pack({ ...SAMPLES[0], rev: 5, name: 'Pamuk' })}`);
-  check('my own cat, newer: the words and an offer', await b.until(`${BUTTON} === 'Use this version' && ${WORDS} && ${READY} === '${SAMPLES[0].name}'`, 5));
+  check('my own cat, newer: the words and an offer', await b.until(`${BUTTON} === 'Use this version of ${SAMPLES[0].name}' && ${WORDS} && ${READY} === '${SAMPLES[0].name}'`, 5), await b.evaluate(BUTTON));
   await b.tap('[data-act] button');
   check('taken: it is the new version', await b.until(`${READY} === 'Pamuk' && location.hash === '' && !${BUTTON}`, 5));
-  for (const p of [a, b, full]) { check('passports: no page error', !p.errors.length, p.errors.join('\n')); await p.close(); }
+  const asleep = await browser.page({ before: owning(SAMPLES[0], cat) });
+  await asleep.go(link); await asleep.until(READY);
+  check('a passport of a cat of mine that is asleep: it says so', (await asleep.evaluate(LOG)).includes(`${cat.name} is already yours`) && (await asleep.evaluate(READY)) === SAMPLES[0].name && !(await asleep.evaluate(BUTTON)), await asleep.evaluate(LOG));
+  await asleep.go(`${next}#${pack({ ...cat, rev: cat.rev + 1 })}`); await asleep.until(`${BUTTON}`, 5);
+  check('a newer version of it: the button says of whom', (await asleep.evaluate(BUTTON)) === `Use this version of ${cat.name}` && (await asleep.evaluate(LOG)).includes(`${cat.name} is already yours`), await asleep.evaluate(BUTTON));
+  await asleep.shot('shots/next-asleep.png');
+  for (const p of [a, b, full, asleep]) { check('passports: no page error', !p.errors.length, p.errors.join('\n')); await p.close(); }
 }
 
 /** A phone's keyboard covers part of the window without making it smaller. */

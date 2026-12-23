@@ -5,7 +5,7 @@ import { parse, noWord, WORDS } from '../next/js/ui/desk.js';
 import { helpWords, findCode } from '../next/js/ui/lists.js';
 import { share } from '../next/js/ui/sendpage.js';
 import { bornOn } from '../next/js/ui/catpage.js';
-import { createUndo, lookOf } from '../next/js/ui/drawpage.js';
+import { createUndo } from '../next/js/ui/drawpage.js';
 import { pack, linkFor, PASSPORT } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 
@@ -43,11 +43,10 @@ export default [
     while (undo.size > 1) undo.pop();
     assert.deepEqual([undo.pop(), undo.pop()], [{ coat: 11 }, null]);
   }],
-  ['a step of undo is what the cat looked like, and nothing else', () => {
-    const cat = structuredClone(SAMPLES[3]), before = lookOf(structuredClone(cat)), undo = createUndo();
-    assert.deepEqual(Object.keys(before).sort(), ['accessory', 'accessoryColour', 'coat', 'light', 'mark', 'markings', 'outline', 'parts', 'pattern']);
-    undo.push(lookOf(cat));
-    cat.parts[0] = 3; cat.mark.colour = 0; cat.coat = 1;
+  ['a step of undo is a copy', () => {
+    const { parts, mark } = structuredClone(SAMPLES[3]), before = structuredClone({ parts, mark }), undo = createUndo();
+    undo.push({ parts, mark });
+    parts[0] = 3; mark.colour = 0;
     assert.deepEqual(undo.pop(), before);
   }],
   ['a cat is found in whatever was pasted', () => {

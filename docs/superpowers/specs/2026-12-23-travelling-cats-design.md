@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Step 1 is built and merged into local `main`; nothing is pushed, and pushing is the owner's alone.
+23 December 2026. Status: approved by the owner on 23 December 2026. Step 1 is built and merged into local `main`. Step 2 is built and reviewed on the branch `next-step-2` and waits for the owner and real phones. Nothing is pushed, and pushing is the owner's alone.
 
 For the new app this document replaces `docs/product.md` wherever the two disagree. `product.md` still describes the live game until launch.
 
@@ -133,7 +133,7 @@ If anything fails, the page behaves as if there were no scan, and the strip says
 ### Who is this cat?
 
 - Same id, same or higher revision: update the stored copy. Lower: change nothing. (Same, because revisions stop at 255.)
-- One of my own cats: it has come home. Greet it; never add a copy. If the link is newer, offer "Use this version".
+- One of my own cats: it has come home. Say "Boncuk is already yours", because it may be asleep and not in sight; never add a copy. If the link is newer, offer "Use this version of Boncuk".
 - A passport asks "Is this your cat?" before anything is added.
 - Anyone can forge a cat. There is nothing to steal, so this is accepted.
 
@@ -148,7 +148,7 @@ If anything fails, the page behaves as if there were no scan, and the strip says
 
 Safari deletes a site's storage after seven days of use without a visit. A home-screen app on iPhone starts with empty storage, and a scanned code opens in the browser, not in that app.
 
-- **The passport.** A picture of the cat's code to keep, offered once the cat has been changed and again three days later if it was ignored, and always available as `save`. Scanning it restores the cat, its bond and its gifts. It is a black card, so it can't be taken for a visit code, and says "Keep this one to yourself".
+- **The passport.** A picture of the cat's code to keep, offered once the cat has been changed and again three days later if it was ignored, and always available as `save`. A change after saving makes the picture an old one, so a new one is offered. Scanning it restores the cat, its bond and its gifts. It is a black card, so it can't be taken for a visit code, and says "Keep this one to yourself".
 - **Every arrival works with no stored cat.** An owner who lands in the wrong browser sees one quiet line: "Already have a cat? Bring it here."
 - **We don't promote the iPhone home screen** unless the device tests in section 12 change the picture.
 

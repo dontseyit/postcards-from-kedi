@@ -23,12 +23,12 @@ function put(keep, id, next) {
 
 /**
  * Change what my cat is made of. Its revision goes up with the first change after it was sent, so a friend who scans it
- * again gets the new one. @param {object} patch fields of a Cat; traits may hold only some. Never id, born, rev or parents
+ * again gets the new one. A passport saved before shows the old cat, so it counts no more. @param {object} patch fields of a Cat; traits may hold only some. Never id, born, rev or parents
  */
 export const change = (keep, id, patch) => put(keep, id, (own) => {
   const { cat } = own, { born, rev, parents } = cat, next = { ...cat, ...patch, traits: { ...cat.traits, ...patch.traits }, id, born, rev, parents };
   if (pack(next) === pack(cat)) return own;
-  return { ...own, cat: { ...next, rev: own.sent ? Math.min(LAST_REV, rev + 1) : rev }, sent: false, changed: true };
+  return { ...own, cat: { ...next, rev: own.sent ? Math.min(LAST_REV, rev + 1) : rev }, sent: false, changed: true, saved: false };
 });
 
 export const markSent = (keep, id) => put(keep, id, (own) => ({ ...own, sent: true }));
@@ -72,5 +72,5 @@ export function forgetAll(storage) {
   } catch { return false; }
 }
 
-/** Whether to offer a passport today: for a cat worth keeping that has none, and not again right after it was ignored. */
+/** Whether to offer a passport today: for a cat worth keeping that has none as it is now, and not again right after it was ignored. */
 export const offerPassport = ({ changed, saved, offered }, day) => changed && !saved && (offered === null || offered === day || Math.abs(day - offered) >= OFFER_AGAIN);

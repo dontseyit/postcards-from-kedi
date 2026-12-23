@@ -162,6 +162,10 @@ async function drawing() {
   check('starting on a painted pixel rubs out', (await stored(p)).mark.pixels === '000000' + '111111' + '0'.repeat(24), (await stored(p)).mark.pixels);
   await p.tap('.page .side .undo');
   check('a drag is one step of undo', (await agree('one step back')).mark.pixels === drawnMark);
+  await p.drag([at(3, 5), at(3, 5.9), at(3, 9)]);                                            // let go below the pad, and come back with no button down
+  for (const point of [at(3, 5), at(0, 3), at(4, 2)]) await p.s('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point[0], y: point[1], button: 'none', buttons: 0 });
+  check('letting go outside the pad ends the line', (await stored(p)).mark.pixels === drawnMark.slice(0, 33) + '1' + '00', (await stored(p)).mark.pixels);
+  await p.tap('.page .side .undo');
   await p.evaluate(`document.querySelectorAll('.pad input')[0].focus()`); await p.press(' ');
   check('a pixel by keyboard', (await stored(p)).mark.pixels[0] === '1' && await p.evaluate(`document.activeElement.getAttribute('aria-label') === 'Row 1, column 1'`));
   await p.tap('.places label[title=Forehead]');
@@ -193,6 +197,28 @@ async function drawing() {
   for (const q of [p, two]) { check('drawing: no page error', !q.errors.length, q.errors.join('\n')); await q.close(); }
 }
 
+/** Draw is open here while the same cat is changed in another tab. */
+async function otherTab() {
+  const cat = { ...BONCUK, parts: Array(10).fill(0), accessory: 0, mark: null, born: 10 }, p = await browser.page({ before: owning(cat) });
+  const elsewhere = async (patch) => { const code = pack({ ...(await stored(p)), ...patch }); await p.evaluate(`(() => { const me = JSON.parse(localStorage.getItem('next:kedi:me')); me.cats[0].code = '${code}'; localStorage.setItem('next:kedi:me', JSON.stringify(me)); })()`); };
+  await p.go(next); await p.until(READY); await word(p, 'Draw');
+  await elsewhere({ parts: Array(10).fill(3) });
+  await p.tap('.easel', [1.5 / 16, 9.5 / 16]); await p.tap('.row label[title=Markings]');
+  check('another tab coloured the parts: one more here keeps them', (await stored(p)).parts.join() === '3,3,3,3,3,3,3,3,3,2', (await stored(p)).parts);
+  await elsewhere({ coat: 5 }); await p.tap('.page .side .undo');
+  check("undo takes back this tab's step, not the other's", (await stored(p)).coat === 5 && (await stored(p)).parts.join() === '3,3,3,3,3,3,3,3,3,3', JSON.stringify(await stored(p)));
+  await tab(p, 'Mark'); await elsewhere({ mark: { pixels: '1'.repeat(6) + '0'.repeat(30), colour: 2, place: 1 } });
+  await p.tap('.pad input:nth-child(20)');
+  check('another tab drew a mark: a finger here adds to it', JSON.stringify((await stored(p)).mark) === JSON.stringify({ pixels: '1'.repeat(6) + '0'.repeat(13) + '1' + '0'.repeat(16), colour: 2, place: 1 }), JSON.stringify((await stored(p)).mark));
+  await elsewhere({ mark: { pixels: '1'.repeat(12) + '0'.repeat(24), colour: 2, place: 3 } });
+  await p.evaluate(`document.querySelectorAll('.pad input')[35].focus()`); await p.press(' ');
+  check('and so does the space bar', JSON.stringify((await stored(p)).mark) === JSON.stringify({ pixels: '1'.repeat(12) + '0'.repeat(23) + '1', colour: 2, place: 3 }), JSON.stringify((await stored(p)).mark));
+  await elsewhere({ mark: { pixels: '1'.repeat(36), colour: 0, place: 0 } }); await p.tap('.places label[title=Forehead]');
+  check('and its place', JSON.stringify((await stored(p)).mark) === JSON.stringify({ pixels: '1'.repeat(36), colour: 0, place: 2 }), JSON.stringify((await stored(p)).mark));
+  check('another tab: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
 const cleared = `location.hash === '' && globalThis.kedi`;
 /** Save a passport, lose everything, and bring the cat back. The live game's things stay. */
 async function lostAndFound() {
@@ -215,9 +241,16 @@ async function lostAndFound() {
   await p.evaluate(`globalThis.sheet = 'AbortError'`); await p.tap('.page .act button'); await sleep(200);
   check('closing the share sheet: not saved', !(await marks()).saved && (await p.evaluate('globalThis.shared')) === 'passport-Simit.png');
   await p.evaluate(`globalThis.sheet = 'NotAllowedError'`); await p.tap('.page .act button');
-  check('no share sheet: it is downloaded', await p.until(`globalThis.canDownload.join() === 'passport-Simit.png' && ${ANSWER} === 'Saved'`, 2) && (await marks()).saved);
+  check('a phone with no share sheet: a download is tried, and nobody says it worked', await p.until(`globalThis.canDownload.join() === 'passport-Simit.png' && ${ANSWER} === 'Not saved? Hold the picture'`, 2) && !(await marks()).saved, await p.evaluate(ANSWER));
+  await sleep(100); await p.shot('shots/loop-hold.png');
+  await p.evaluate(`globalThis.sheet = ''`); await p.tap('.page .act button');
+  check('shared: saved', await p.until(`${ANSWER} === 'Saved'`, 2) && (await marks()).saved, await p.evaluate(ANSWER));
   await p.press('Escape'); await sleep(100);
   check('a saved cat: no more offers', !(await p.evaluate(BUTTON)));
+  const desk = await browser.page({ width: 1440, height: 900, dpr: 1, before: `${owning(DUMAN)}\n${TOUCH}` });
+  await desk.go(next); await desk.until(READY); await type(desk, 'save'); await desk.until(`document.querySelector('.card')?.naturalWidth`, 5); await desk.tap('.page .act button');
+  check('a computer: it is downloaded', await desk.until(`globalThis.canDownload.join() === 'passport-Duman.png' && ${ANSWER} === 'Look in your downloads' && ${STORED}[0].saved`, 2), await desk.evaluate(ANSWER));
+  await desk.close();
 
   await type(p, 'cats'); await p.until(`${OPEN} === 'cats'`, 3); await sleep(150); await p.shot('shots/loop-cats.png');
   await p.tap('.rows li:nth-child(2) button');
@@ -279,5 +312,5 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), lostAndFound().then(readCodes), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), sizes()]); } finally { await browser.close(); }
 end();

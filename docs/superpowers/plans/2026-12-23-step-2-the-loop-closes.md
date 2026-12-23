@@ -349,6 +349,7 @@ begin(words, run)    // shows the prompt and the words; run(text) is called with
 | Step 1's codes: are all five read, with the right cat, in under three seconds? | | |
 | Keep, name, draw, send, see it on the other phone: does it work without explanation? | | |
 | Does the keyboard leave the name and the prompt in sight, without zooming in? | | |
+| Cat page: does a tap on a trait bar set it, and does sliding a finger along it work? | | |
 | Does Send link open the phone's share sheet, and does the link arrive whole? | | |
 | Does Save picture put the passport into the photos, and does scanning it bring the cat back? | | |
 

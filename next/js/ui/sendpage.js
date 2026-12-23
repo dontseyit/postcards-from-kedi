@@ -52,11 +52,14 @@ export function savePage({ keep, mine, strip }, desk) {
     picture.src = URL.createObjectURL(blob);
     return new File([blob], `passport-${mine.name.replace(/[\\/:*?"<>|]/g, '')}.png`, { type: 'image/png' });
   });
+  const saved = (text) => { markSaved(keep, mine.id); strip.answer(text); };
   async function save() {
-    const data = { files: [await file] }, touch = matchMedia('(pointer: coarse)').matches;
-    let done = touch ? await share(data) : 'missing';
-    if (done === 'missing') { const { ok, message } = await download(data.files[0].name, data.files[0]); if (ok) done = 'saved'; else if (message) strip.answer(message); }
-    if (done === 'shared' || done === 'saved') { markSaved(keep, mine.id); strip.answer('Saved'); }
+    const data = { files: [await file] }, touch = matchMedia('(pointer: coarse)').matches, sheet = touch ? await share(data) : 'missing';
+    if (sheet === 'shared') saved('Saved');
+    if (sheet !== 'missing') return;
+    const { ok, message } = await download(data.files[0].name, data.files[0]);   // ok: it was tried. No page hears whether a file arrived
+    if (!ok) { if (message) strip.answer(message); } else if (touch) strip.answer('Not saved? Hold the picture');   // an app's own browser may drop it
+    else saved('Look in your downloads');
   }
   return [picture, act('Save picture', save), el('p', { className: 'note', textContent: `Scan it to bring ${mine.name} back on any phone.` })];
 }

@@ -11,9 +11,10 @@ const CAT_LINK = /^#\d{20}/, ROOM = 2;   // room for two guests
  * @typedef {import('../travel/record.js').Cat} Cat
  * @typedef {{cat: Cat, life: {bond:number, gifts:number[]}|null}} Sent
  * @param {{hash:string, keep:ReturnType<import('./store.js').createKeep>, rnd:() => number, now:number}} o
- * @returns {{mine: Cat, guests: Cat[], owner: boolean, news: 'visit'|'passport'|'unread'|'home'|null, saved: boolean, asked: Sent|null, newer: Sent|null}}
+ * @returns {{mine: Cat, guests: Cat[], owner: boolean, news: 'visit'|'passport'|'unread'|'home'|null, saved: boolean, asked: Sent|null, known: Cat|null, newer: Sent|null}}
  *   guests: the newest last. owner: mine is kept, not a kitten just met or a passport's cat. asked: the cat of a passport,
- *   which may be mine. newer: a later version of one of my own cats. Both go to adopt() when the person says so
+ *   which may be mine. known: the one of my own cats that the link is about. newer: a later version of it. asked and newer
+ *   go to adopt() when the person says so
  */
 export function arrive({ hash, keep, rnd, now }) {
   const { cats: owned, out } = keep.me(), cats = owned.map((own) => own.cat), visits = keep.visits(), owner = cats.length > 0;
@@ -27,12 +28,12 @@ export function arrive({ hash, keep, rnd, now }) {
   };
   if (sent?.kind === PASSPORT && !known) {
     const { cat, life } = sent;
-    return { mine: first ?? cat, guests: owner ? joined() : today.filter((c) => c.id !== cat.id), owner, news: 'passport', saved: true, asked: { cat, life }, newer: null };
+    return { mine: first ?? cat, guests: owner ? joined() : today.filter((c) => c.id !== cat.id), owner, news: 'passport', saved: true, asked: { cat, life }, known: null, newer: null };
   }
   const visit = sent && !known, kitten = owner ? null : met ?? newborn(rnd, day, visit ? sent.cat : null), guests = visit ? joined() : today;
   return {
     mine: first ?? kitten, guests, owner, news: known ? 'home' : visit ? 'visit' : isLink ? 'unread' : null, saved: keep.saveVisits({ day, guests, kitten }),
-    asked: null, newer: known && sent.cat.rev > known.rev ? { cat: sent.cat, life: sent.life } : null,
+    asked: null, known: known || null, newer: known && sent.cat.rev > known.rev ? { cat: sent.cat, life: sent.life } : null,
   };
 }
 
