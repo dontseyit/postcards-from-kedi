@@ -47,18 +47,63 @@ export function pxToRows(px) {
   return rows;
 }
 
-/* A world whose Kedi is still exactly the first 8×8 drawing (KEDI_8) in every pose it has gets today's poses.
-   One pose drawn over by the player and nothing changes: their Kedi stays theirs. */
-function upgradeKedi(world, keys) {
-  const jobs = [];
-  CAT_POSES.forEach((pose) => [].concat(world.cat[pose] || []).forEach((id, i) => {
-    const s = world.byId.get(id), step = (set) => (pose === 'walk' ? set.walk[i] : set[pose]);
-    if (s && !jobs.some((j) => j.s === s)) jobs.push({ s, was: step(KEDI_8), now: step(KEDI.poses) });
-  }));
+/**
+ * Draw the library Kedi on a world: each pose sprite gets its drawing from KEDI.poses (walk: one per step), and a
+ * held pose its idle frames from KEDI.idle (as the sprite's frames). Sprites it lacks are made, hidden. The colours
+ * are left alone.
+ * @returns {boolean} false, and nothing changed, when the sprites it would make pass MAX_SPRITES
+ */
+export function drawKedi(world) {
+  const cfg = world.cat || (world.cat = {}), keys = new Set(world.slots.map((s) => s.key));
   const actor = world.sprites.find((s) => s.actor === 'cat');
-  if (actor && !jobs.some((j) => j.s === actor)) jobs.push({ s: actor, was: KEDI_8.sit, now: KEDI.poses.sit });
-  if (!jobs.length || !jobs.every((j) => j.was && j.now && pxToRows(j.s.px).join() === j.was.join())) return;
-  jobs.forEach((j) => { j.s.px = rowsToPx(j.now, keys); });
+  const steps = (pose) => (pose === 'walk' ? KEDI.poses.walk : [KEDI.poses[pose]]);
+  const ids = (pose) => {
+    const v = [].concat(cfg[pose] || []).filter((id) => world.byId.has(id));
+    if (pose === 'sit' && !v.length && actor) v.push(actor.id);
+    return v;
+  };
+  const extras = (id) => { const s = world.byId.get(id); return s ? [...new Set(s.frames || [])].filter((f) => f !== id && world.byId.has(f)) : []; };
+  const need = CAT_POSES.reduce((n, pose) => {
+    const have = ids(pose), idle = KEDI.idle[pose]?.draw.length || 0;
+    return n + Math.max(0, steps(pose).length - have.length) + Math.max(0, idle - (have[0] ? extras(have[0]).length : 0));
+  }, 0);
+  if (world.sprites.length + need > MAX_SPRITES) return false;
+  const make = (base, name) => {
+    let id = base, n = 2;
+    while (world.byId.has(id)) id = `${base}_${n++}`;
+    const s = { id, name: name.slice(0, 24), px: [], solid: false, hidden: true, actor: null, frames: null, tags: [] };
+    world.sprites.push(s); world.byId.set(id, s);
+    return id;
+  };
+  CAT_POSES.forEach((pose) => {
+    const want = steps(pose), have = ids(pose), many = want.length > 1;
+    want.forEach((rows, i) => {
+      have[i] ||= make(`cat_${pose}${many ? i + 1 : ''}`, `Cat ${pose}${many ? ` ${i + 1}` : ''}`);
+      world.byId.get(have[i]).px = rowsToPx(rows, keys);
+    });
+    cfg[pose] = many ? have.slice(0, want.length) : have[0];
+    const main = world.byId.get(have[0]), idle = KEDI.idle[pose];
+    if (pose === 'walk') return;
+    if (!idle) { main.frames = null; return; }
+    const fr = extras(main.id);
+    idle.draw.forEach((rows, i) => {
+      fr[i] ||= make(`cat_${pose}_${i + 2}`, `Cat ${pose} ${i + 2}`);
+      world.byId.get(fr[i]).px = rowsToPx(rows, keys);
+    });
+    main.frames = idle.play.map((k) => (k ? fr[k - 1] : main.id));
+  });
+  if (actor && cfg.sit !== actor.id) { actor.px = rowsToPx(KEDI.poses.sit, keys); actor.frames = null; }
+  return true;
+}
+
+/* A world whose Kedi is still exactly the first 8×8 drawing (KEDI_8) in every pose it has gets today's Kedi.
+   One pose drawn over by the player and nothing changes: their Kedi stays theirs. */
+function upgradeKedi(world) {
+  const cfg = world.cat, actor = world.sprites.find((s) => s.actor === 'cat');
+  const pairs = CAT_POSES.flatMap((pose) => [].concat(cfg[pose] || []).map((id, i) => [world.byId.get(id), pose === 'walk' ? KEDI_8.walk[i] : KEDI_8[pose]]));
+  if (actor) pairs.push([actor, KEDI_8.sit]);
+  const mine = pairs.filter(([s]) => s);
+  if (mine.length && mine.every(([s, was]) => was && pxToRows(s.px).join() === was.join())) drawKedi(world);
 }
 
 /** Rebuild the derived id → sprite Map. Call after adding, removing or renaming sprite ids. */
@@ -194,7 +239,7 @@ export function fromJSON(d) {
     if (sp.actor) addActor(sp.id, x, y);       /* legacy v1: actor sprites sat in the map */
     else world.map[y * W + x] = sp.id;
   }
-  upgradeKedi(world, keys);
+  upgradeKedi(world);
   world.zones = (Array.isArray(d.zones) ? d.zones : []).filter((z) => z && z.id).slice(0, MAX_ZONES).map((z, i) => ({
     id: String(z.id), name: String(z.name || z.id).slice(0, 32),
     color: /^#[0-9a-f]{6}$/i.test(z.color) && z.color.toLowerCase() !== '#b08cf0' ? z.color : ZONE_COLORS[i % ZONE_COLORS.length], tags: cleanTags(z.tags),

@@ -25,14 +25,17 @@ export const QR_LOOKS = [
     light: ["hut", "maple", "ginkgo", "pine", "lantern", "iris", "spiderlily", "dunegrass", "pebble", "shell", "crab", "swallowtail", null],
     border: ["pine", "maple", "ginkgo", "iris", "spiderlily", "dunegrass", "rock", "lantern", "hut"] }
 ];
-/* A 16×16 cat read as the 8×8 the code's middle holds: a 2×2 block is drawn when any of it is, in the cat's darkest
-   colour when it holds some (that keeps the eyes), else in its most common colour. An 8×8 cat is used as it is. */
+/* A 16×16 cat read as the 8×8 the code's middle holds. Its outline (the darkest colour along its edge) goes first: the
+   code draws its own ink edge round the cat. Then a 2×2 block is drawn when any of it is, in the darkest colour when it
+   holds some (that keeps the eyes), else in its most common colour. An 8×8 cat is used as it is. */
 export function catOf8(cat) {
   if (cat.length !== 256) return cat;
   const luma = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], same = (a, b) => a.join() === b.join();
   const dark = cat.filter(Boolean).reduce((a, c) => (!a || luma(c) < luma(a) ? c : a), null);
+  const at = (x, y) => (x < 0 || y < 0 || x > 15 || y > 15 ? null : cat[y * 16 + x]);
+  const fill = cat.map((c, i) => (c && same(c, dark) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !at(i % 16 + dx, ((i / 16) | 0) + dy)) ? null : c));
   return Array.from({ length: 64 }, (_, i) => {
-    const j = ((i / 8) | 0) * 32 + (i % 8) * 2, four = [cat[j], cat[j + 1], cat[j + 16], cat[j + 17]].filter(Boolean);
+    const j = ((i / 8) | 0) * 32 + (i % 8) * 2, four = [fill[j], fill[j + 1], fill[j + 16], fill[j + 17]].filter(Boolean);
     if (!four.length) return null;
     if (four.some(c => same(c, dark))) return dark;
     const n = c => four.filter(d => same(d, c)).length;

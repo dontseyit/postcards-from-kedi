@@ -107,7 +107,7 @@ export const BRAIN = {
 /** Locomotion (product.md 6.4), tiles per second. */
 export const GAIT = { sneak: 1.2, walk: 2.2, trot: 3.4, dash: 6 };
 export const EASE = 0.25;                // seconds to reach full speed, and to stop
-export const STRIDE = 0.5;               // tiles per walk frame
+export const STRIDE = 0.25;              // tiles per walk step (Kedi has 4: a full cycle each tile)
 export const BODY_R = 0.3;               // half-width of the cat's body for line-of-sight checks
 export const PAUSE = { min: 0.5, max: 1.5, perSec: 0.15 };  // curious pauses while wandering: chance per second × curious
 

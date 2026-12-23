@@ -332,13 +332,20 @@ export function deleteFrame(world, id) {
 }
 
 const POSE_LABEL = { sit: 'Sit', walk: 'Walk', sleep: 'Sleep', zzz: 'Bubble', groom: 'Groom', stretch: 'Stretch', loaf: 'Loaf', crouch: 'Crouch', pounce: 'Pounce', roll: 'Roll' };
-/** Every cat pose sprite, for the pose strip: [{id, key, step, label}] ("Start" for an actor sprite no pose lists). */
+/**
+ * Every cat pose sprite, for the pose strip: [{id, key, step, label}] ("Start" for an actor sprite no pose lists).
+ * A held pose's idle frames follow it, each once ("Sit 2", "Sit 3").
+ */
 export function catPoseList(world) {
   const out = [], cat = world.sprites.find((s) => s.actor === 'cat'), cfg = world.cat || {};
-  if (cat && !catUses(world, cat.id)) out.push({ id: cat.id, key: null, step: null, label: 'Start' });
+  const add = (o) => { if (world.byId.has(o.id) && !out.some((p) => p.id === o.id)) out.push(o); };
+  if (cat && !catUses(world, cat.id)) add({ id: cat.id, key: null, step: null, label: 'Start' });
   Object.entries(cfg).forEach(([k, v]) => {
-    const arr = Array.isArray(v) ? v : [v];
-    arr.forEach((id, i) => { if (world.byId.has(id)) out.push({ id, key: k, step: Array.isArray(v) ? i : null, label: (POSE_LABEL[k] || k) + (Array.isArray(v) ? ` ${i + 1}` : '') }); });
+    const arr = Array.isArray(v) ? v : [v], name = POSE_LABEL[k] || k;
+    arr.forEach((id, i) => {
+      add({ id, key: k, step: Array.isArray(v) ? i : null, label: name + (Array.isArray(v) ? ` ${i + 1}` : '') });
+      if (!Array.isArray(v)) [...new Set(world.byId.get(id)?.frames || [])].filter((f) => f !== id).forEach((f, j) => add({ id: f, key: k, step: null, label: `${name} ${j + 2}` }));
+    });
   });
   return out;
 }

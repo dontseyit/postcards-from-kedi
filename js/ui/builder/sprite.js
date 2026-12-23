@@ -247,7 +247,8 @@ export function createSprite(b) {
   function tick(t) {
     const w = world(), s = w.byId.get(b.state.brush); if (!s || !preview.isConnected) return;
     const cat = s.actor === 'cat' || catUses(w, s.id);
-    const ids = cat ? (Array.isArray(w.cat?.walk) && w.cat.walk.includes(b.state.frame) ? w.cat.walk : [b.state.frame]) : framesOf(w, animOwner(w, s));
+    const sel = w.byId.get(b.state.frame);
+    const ids = cat ? (Array.isArray(w.cat?.walk) && w.cat.walk.includes(b.state.frame) ? w.cat.walk : sel ? framesOf(w, animOwner(w, sel)) : [b.state.frame]) : framesOf(w, animOwner(w, s));
     const id = ids[Math.floor(t / FRAME_S) % ids.length], key = `${id}|${w.activePalette}`;
     if (key === shown) return;
     shown = key;

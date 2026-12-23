@@ -3,8 +3,7 @@
 // Pure: mutates the world in place, no DOM.
 
 import { KEDI, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
-import { rowsToPx, rebuildIndex, activePalette } from './format.js';
-import { uniqueId, roomFor } from './edit.js';
+import { drawKedi, activePalette } from './format.js';
 
 export { KEDI, COATS, CAT_KEYS, CAT_POSES };
 /** Trait key → personality word. */
@@ -41,48 +40,12 @@ export function coatOf(world) {
   return COATS.find((c) => CAT_KEYS.every((k) => same(hex[k], c.coat[k])))?.id || null;
 }
 
-const poseIds = (world, pose) => {
-  const v = world.cat?.[pose];
-  return (v ? (Array.isArray(v) ? v : [v]) : []).filter((id) => world.byId.has(id));
-};
-
-/** How many pose sprites redrawing Kedi would have to create. */
-function spritesNeeded(world) {
-  const actor = world.sprites.some((s) => s.actor === 'cat');
-  return CAT_POSES.reduce((n, pose) => {
-    const have = poseIds(world, pose).length || (pose === 'sit' && actor ? 1 : 0);
-    const want = pose === 'walk' ? KEDI.poses.walk.length : 1;
-    return n + Math.max(0, want - have);
-  }, 0);
-}
-
 /**
- * Redraw Kedi with the library poses on the world's pose sprites (missing ones are created as cat_<pose>).
+ * Redraw Kedi with the library poses and idle frames (format.drawKedi); missing sprites are made, hidden.
  * Colours are left alone: the coat stays whatever the palettes say.
- * @returns {boolean} false (and nothing changed) when the new pose sprites would pass MAX_SPRITES
+ * @returns {boolean} false (and nothing changed) when the new sprites would pass MAX_SPRITES
  */
 export function redrawKedi(world) {
-  if (!roomFor(world, spritesNeeded(world))) return false;
   ensureSlots(world, COATS[0].coat);
-  const keys = new Set(world.slots.map((s) => s.key)), cfg = world.cat || (world.cat = {});
-  const actor = world.sprites.find((s) => s.actor === 'cat');
-  CAT_POSES.forEach((pose) => {
-    const frames = pose === 'walk' ? KEDI.poses.walk : [KEDI.poses[pose]];
-    const ids = poseIds(world, pose);
-    if (pose === 'sit' && !ids.length && actor) ids.push(actor.id);
-    frames.forEach((rows, i) => {
-      let sid = ids[i];
-      if (!sid) {
-        sid = uniqueId((x) => world.byId.has(x), `cat_${pose}${frames.length > 1 ? i + 1 : ''}`);
-        const s = { id: sid, name: `Cat ${pose}${frames.length > 1 ? ` ${i + 1}` : ''}`, px: [], solid: false, hidden: true, actor: null, frames: null, tags: [] };
-        world.sprites.push(s); world.byId.set(sid, s);
-        ids[i] = sid;
-      }
-      world.byId.get(sid).px = rowsToPx(rows, keys);
-    });
-    cfg[pose] = pose === 'walk' ? ids.slice(0, frames.length) : ids[0];
-  });
-  if (actor && cfg.sit !== actor.id) actor.px = rowsToPx(KEDI.poses.sit, keys);
-  rebuildIndex(world);
-  return true;
+  return drawKedi(world);
 }

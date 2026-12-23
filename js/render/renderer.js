@@ -110,7 +110,10 @@ function drawLive(ctx, world, state, P, tick, reduced, img) {
 
 function drawCat(ctx, world, state, P, tick, reduced, img) {
   const cat = state.cat, x = cat.x - 0.5, y = cat.y - 0.5, left = cat.face < 0, t = state.t || 0;
-  blit(ctx, img(cat.sprite), x, y, P, left);
+  ctx.globalAlpha = 0.16; ctx.fillStyle = '#1c1b19';                /* a soft shadow on the ground */
+  ctx.beginPath(); ctx.ellipse((x + 0.5) * P, (y + 0.94) * P, P * 0.34, P * 0.08, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  /* a held pose plays its idle frames (tail, blink, breath); walk steps come from the sim */
+  blit(ctx, img(reduced ? cat.sprite : frameOf(world, world.byId.get(cat.sprite), tick)), x, y, P, left);
   if (state.carrying && GIFT_ICONS[state.carrying]) blit(ctx, bakeIcon(GIFT_ICONS[state.carrying]), x + (left ? -0.05 : 0.55), y + 0.25, P, false, 0.5);
   const marks = cat.marks || [], has = (k) => marks.some((m) => m.kind === k);
   marks.forEach(({ kind, t: k = 0 }) => {
@@ -147,7 +150,7 @@ export function createRenderer(canvas) {
   const baker = createBaker();
   let P = 8, dpr = 1, W = 0, H = 0;
   return {
-    /** px per tile on the device: a multiple of 16 from 32 up, so a fine (16×16) sprite's pixels come out even, else of 8. */
+    /** px per tile on the device (a multiple of 8 whenever the room allows). */
     get tilePx() { return P; },
     /**
      * Size the canvas to the largest whole-number tile scale that fits the room.
@@ -156,7 +159,7 @@ export function createRenderer(canvas) {
     fit(world, availCssW, availCssH, dprIn = globalThis.devicePixelRatio || 1) {
       dpr = dprIn; W = world.width; H = world.height;
       const fit = Math.floor(Math.min(availCssW * dpr / W, availCssH * dpr / H));
-      P = fit >= 4 * T ? fit - (fit % (2 * T)) : fit >= T ? fit - (fit % T) : Math.max(1, fit);
+      P = fit >= T ? fit - (fit % T) : Math.max(1, fit);
       const cw = W * P, ch = H * P;
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
       const cssW = cw / dpr, cssH = ch / dpr;

@@ -18,7 +18,7 @@ import { KEDI_8 } from '../js/content/catlib.js';
 import { QR_EXPECTED, LOOK_EXPECTED } from './qr-expected.mjs';
 
 /** Hashes of the three looks as they ship (Kedi in every look), from the code at the time Kedi became the one cat. */
-const KEDI_LOOK_HASH = ["f38ce3fe","a10954b0","282b3212"];
+const KEDI_LOOK_HASH = ["68be7674","691e36ce","ab3efe3c"];
 const fnv = (data) => { let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 
 /** A small world file for rule tests: W×H of ground, with the given sprites, map rows and zones. */
@@ -164,9 +164,15 @@ export default {
     /* a world saved before 16×16, every pose still the first drawing */
     const old = JSON.parse(JSON.stringify(STARTERS[0]));
     old.version = 1;
+    old.cat.walk = old.cat.walk.slice(0, 2);                 /* the first Kedi: two walk steps, no idle frames */
+    old.sprites = old.sprites.filter((x) => !/^cat_(walk[34]|\w+_\d)$/.test(x.id));
+    old.sprites.forEach((x) => { delete x.frames; });
     const put = (id, rows) => { old.sprites.find((x) => x.id === id).rows = rows; };
     Object.keys(KEDI_8).forEach((pose) => [].concat(old.cat[pose]).forEach((id, i) => put(id, pose === 'walk' ? KEDI_8.walk[i] : KEDI_8[pose])));
-    assert.deepEqual(fromJSON(old).byId.get(old.cat.sit).px, sit.px, 'the first Kedi gets today\'s poses');
+    const up = fromJSON(old);
+    assert.deepEqual(up.byId.get(old.cat.sit).px, sit.px, 'the first Kedi gets today\'s poses');
+    assert.equal(up.cat.walk.length, 4, 'and four walk steps');
+    assert.deepEqual(up.byId.get(up.cat.sleep).frames.map((id) => up.byId.get(id).px), w.byId.get(w.cat.sleep).frames.map((id) => w.byId.get(id).px), 'and the idle frames');
     put(old.cat.groom, ['w.......', ...KEDI_8.groom.slice(1)]);
     assert.equal(fromJSON(old).byId.get(old.cat.sit).px.length, 64, 'one pose drawn over: every pose stays as it was');
     /* pixel edits follow the size */
@@ -350,7 +356,7 @@ export default {
 
   'edit: creators refuse past the limits a file is read with'() {
     const w = fromJSON(STARTERS[0]);
-    for (let i = 0; i < 6; i++) assert.ok(addWalkStep(w, 'cat_walk1'));
+    while (w.cat.walk.length < 8) assert.ok(addWalkStep(w, 'cat_walk1'));
     assert.equal(w.cat.walk.length, 8);
     assert.equal(addWalkStep(w, 'cat_walk1'), null, 'at most 8 walk steps');
     while (w.sprites.length < MAX_SPRITES) assert.ok(newSprite(w));
@@ -411,8 +417,5 @@ export default {
     await import('../js/core/download.js');
     const { pixelTextSize } = await import('../js/share/pixelfont.js');
     assert.deepEqual(pixelTextSize('POSTCARDS FROM KEDI'), { w: 107, h: 7 });
-    /* a whole number of px a tile; from 32 up a multiple of 16, so a 16×16 Kedi's pixels come out even */
-    const r = (await import('../js/render/renderer.js')).createRenderer({ width: 0, height: 0, style: {} }), w20 = { width: 20, height: 20 };
-    assert.deepEqual([800, 520, 1180].map((px) => r.fit(w20, px, px, 1).tilePx), [32, 24, 48]);
   },
 };

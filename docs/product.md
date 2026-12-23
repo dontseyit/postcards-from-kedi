@@ -98,11 +98,19 @@ Engine numbers live in `docs/facts.md`; this list says what exists.
 - Library: every visible sprite grouped (Creatures, Home, Water, Trees and rocks, Plants).
 - Sprite sizes: a sprite is 8×8, or 16×16 (a file says so by giving 16 rows). Both fill one tile, so a
   16×16 sprite has pixels half the world's size: the same size, twice the detail. Kedi's poses are
-  16×16 (the sleep bubble 8×8); everything else ships 8×8. The tile scale on screen is a multiple of
-  16 from 32 px up, so the fine pixels come out even. A world whose Kedi is still exactly the first
-  8×8 drawing in every pose is given the 16×16 poses on load; one pose drawn over and nothing changes.
-  The QR's middle reads a 16×16 cat as 8×8 (a 2×2 block is drawn if any of it is; the darkest colour,
-  the eyes, wins).
+  16×16 (the sleep bubble 8×8); everything else ships 8×8. The tile scale stays a multiple of 8, so
+  on some screens Kedi's fine pixels are a little uneven; a smaller world would cost more.
+  Kedi's look: a 1-px outline in the "Cat outline and eyes" slot (e), the coat (w), markings (m: inner
+  ears, forehead, the far legs) and light (h: muzzle, chest, paws, tail tip), a big face and a tail that
+  curls up. Walk has 4 steps (one every 0.25 tiles walked). Held poses come alive through the pose
+  sprite's own frames, played at the world's 0.4 s a frame: sit swishes its tail and blinks, sleep
+  breathes, groom licks, loaf blinks, crouch wiggles, roll paddles its paws (KEDI.idle: a play order
+  over the pose and its extra drawings). With reduced motion Kedi holds the pose. A soft shadow sits
+  under Kedi. The builder's pose strip lists the idle frames ("Sit 2") so they can be drawn over.
+  A world whose Kedi is still exactly the first 8×8 drawing in every pose is given today's Kedi on load
+  (poses, 4 walk steps, idle frames; format.drawKedi, the same as "Draw Kedi as new"); one pose drawn
+  over and nothing changes. The QR's middle reads a 16×16 cat as 8×8: the outline goes (the code draws
+  its own edge), then a 2×2 block is drawn if any of it is, the darkest colour (the eyes) winning.
 - Sprite editor: the sprite's own size (8×8 or 16×16) on the same 288px grid, pencil, transparent, eyedropper, flip H/V, shift with wrap, clear,
   frames (add, delete, preview), cat poses (all poses, add/remove walk steps), new, duplicate,
   rename, delete (locked sprites refused), **role** (section 5).
