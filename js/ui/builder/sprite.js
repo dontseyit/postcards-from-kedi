@@ -13,6 +13,7 @@ import { lineCells } from '../../core/grid.js';
 import { FRAME_S } from '../../render/renderer.js';
 import { bakePixels } from '../../render/bake.js';
 import { thumb, rebuild, named, textField, inkier, FULL } from './kit.js';
+import { redrawKedi } from '../../world/cats.js';
 
 const PX = 36;                                    /* css px per pixel: 8 × 36 = 288 */
 const ROLE_TAGS = new Set([...ROLES.flatMap((r) => r.tags), ...CREATURE_TAGS]);
@@ -167,11 +168,15 @@ export function createSprite(b) {
       if (id) b.set({ frame: id });
     };
     const del = () => { const id = b.state.frame; app.edit((world) => deleteWalkStep(world, id)); b.set({ frame: b.state.brush }); };
+    const fresh = () => { if (!app.edit((world) => redrawKedi(world))) b.toast(FULL.sprites); };
     return section(`Poses · ${cur ? cur.label : 'Sit'}`,
       el('div', { class: 'row b-frames' }, preview, strip(w, poses, 'Poses')),
       el('div', { class: 'row' },
         button('Add a walk step', add, 'secondary', { class: 'btn btn--secondary btn--sm', 'data-k': 'walk-add' }),
-        button('Remove this step', del, 'secondary', { class: 'btn btn--secondary btn--sm', 'data-k': 'walk-del', disabled: !walk.includes(b.state.frame) || walk.length < 2 })));
+        button('Remove this step', del, 'secondary', { class: 'btn btn--secondary btn--sm', 'data-k': 'walk-del', disabled: !walk.includes(b.state.frame) || walk.length < 2 })),
+      el('div', { class: 'row' },
+        Object.assign(twoStep(`Draw ${w.meta.catName} as new`, 'Replace every pose', fresh), { className: 'btn btn--secondary btn--sm' })),
+      note(`Puts back the first drawing of ${w.meta.catName}. The colours stay as they are.`));
   }
 
   function rolePart(w, s) {

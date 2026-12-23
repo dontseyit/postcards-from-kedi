@@ -2,7 +2,7 @@
 // the legacy Cat Garden format, and the normalisers for tags, colours and the cat's life record.
 // Pure: no DOM. Errors are thrown as plain sentences the UI can show as they are.
 
-import { CATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
+import { KEDI, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
 import { normRecipe, starterRecipe } from './generator.js';
 
 export const T = 8;
@@ -54,47 +54,23 @@ export function newPaletteId(world) {
 const num = (v, d, lo = 0, hi = 1) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : d);
 
 /**
- * The cat's life record: traits, bond, bowl, gifts, favourite spots, needs and when it was saved.
+ * Kedi's life record: traits, bond, bowl, gifts, favourite spots, needs and when it was saved.
+ * The traits are always Kedi's (the personality is fixed); whatever a file says is ignored.
  * `at` is ms since epoch of the last save, 0 when unknown (then there is nothing to catch up).
  */
 export function normLife(l) {
   l = l && typeof l === 'object' ? l : {};
-  const t = l.traits && typeof l.traits === 'object' ? l.traits : {};
   const gifts = {};
   if (l.gifts && typeof l.gifts === 'object') GIFT_KINDS.forEach((k) => { const n = Math.floor(Number(l.gifts[k])); if (n > 0) gifts[k] = Math.min(9999, n); });
   const favs = (Array.isArray(l.favs) ? l.favs : []).filter((f) => f && Number.isInteger(f.x) && Number.isInteger(f.y)).slice(0, 5)
     .map((f) => ({ x: f.x, y: f.y, s: num(f.s, 1, 0, 999) }));
   const n = l.needs && typeof l.needs === 'object' ? l.needs : {};
   return {
-    traits: { curious: num(t.curious, 0.6), playful: num(t.playful, 0.6), lazy: num(t.lazy, 0.4), affectionate: num(t.affectionate, 0.6) },
+    traits: { ...KEDI.traits },
     bond: Math.round(num(l.bond, 12, 0, 100) * 10) / 10, bowl: num(l.bowl, 100, 0, 100), gifts, favs,
     needs: Object.fromEntries(NEED_KEYS.map((k) => [k, num(n[k], NEEDS_DEFAULT[k], 0, 100)])),
     at: Number.isFinite(Number(l.at)) && Number(l.at) > 0 ? Number(l.at) : 0,
   };
-}
-
-/** Pose rows a cat drew in this world: {pose: rows} (walk: list of rows), only well-formed entries. */
-function normPoses(p) {
-  if (!p || typeof p !== 'object') return null;
-  const okRows = (r) => Array.isArray(r) && r.length && r.every((s) => typeof s === 'string');
-  const out = {};
-  Object.entries(p).forEach(([k, v]) => {
-    if (k === 'walk') { if (Array.isArray(v) && v.length && v.every(okRows)) out.walk = v.slice(0, MAX_WALK).map((r) => r.slice(0, T).map(String)); }
-    else if (okRows(v)) out[k] = v.slice(0, T).map(String);
-  });
-  return Object.keys(out).length ? out : null;
-}
-
-/** The cats that lived in this world before (not the current one): {id: {name, life, poses?}}. */
-export function normCats(c, current) {
-  const out = {};
-  if (c && typeof c === 'object') Object.keys(CATS).forEach((id) => {
-    const v = c[id]; if (id === current || !v || typeof v !== 'object') return;
-    out[id] = { name: String(v.name || CATS[id].name).trim().slice(0, 24) || CATS[id].name, life: normLife(v.life) };
-    const poses = normPoses(v.poses);
-    if (poses) out[id].poses = poses;
-  });
-  return out;
 }
 
 /** world.cat: known pose keys (and the sleep bubble zzz) only, each a sprite id; walk a list of up to MAX_WALK ids (a single id is a one-step walk). */
@@ -152,9 +128,8 @@ export function fromJSON(d) {
     fileHex[key] = toHex6(String(p.hex));
   });
   const m = d.meta && typeof d.meta === 'object' ? d.meta : {};
-  const catId = CATS[m.catId] ? m.catId : 'kedi';
-  /* every world has the four cat colour slots; a world from before they existed gets them from its cat's coat */
-  CAT_KEYS.forEach((k) => { if (!Object.hasOwn(fileHex, k)) { fileHex[k] = CATS[catId].coat[k]; slots.push({ key: k, name: CAT_SLOT_NAMES[k] }); } });
+  /* every world has the four cat colour slots; a world from before they existed gets Kedi's default coat */
+  CAT_KEYS.forEach((k) => { if (!Object.hasOwn(fileHex, k)) { fileHex[k] = COATS[0].coat[k]; slots.push({ key: k, name: CAT_SLOT_NAMES[k] }); } });
   if (slots.length > MAX_SLOTS) throw new Error(`This file has ${slots.length} colors. ${APP_NAME} takes up to ${MAX_SLOTS}.`);
   const keys = new Set(slots.map((s) => s.key));
 
@@ -171,8 +146,10 @@ export function fromJSON(d) {
   const world = rebuildIndex({
     meta: {
       name: String(m.name || '').slice(0, 60), note: String((m.note != null ? m.note : m.description) || '').slice(0, 280),
-      seed: Number.isFinite(m.seed) ? m.seed : null, catName: String(m.catName || 'Kedi').trim().slice(0, 24) || 'Kedi',
-      life: normLife(m.life), catId, cats: normCats(m.cats, catId),
+      /* one cat, always Kedi: a world where another cat (Tama, Milo) or a renamed cat lived keeps that cat's
+         drawing, colours and bond, under Kedi's name and personality. Records of earlier cats (meta.cats) are dropped. */
+      seed: Number.isFinite(m.seed) ? m.seed : null, catName: KEDI.name, catId: 'kedi',
+      life: normLife(m.life),
     },
     width: W, height: H, background: typeof d.background === 'string' && Object.hasOwn(fileHex, d.background) ? d.background : slots[0].key,
     slots, palettes: [], activePalette: null, sprites,

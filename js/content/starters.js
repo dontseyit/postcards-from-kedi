@@ -502,7 +502,7 @@ export default [
   {
     "format": "garden-cat",
     "version": 1,
-    "meta": {"name":"Misty bog","note":"","seed":3008,"catName":"Milo","life":{"traits":{"curious":0.4,"playful":0.9,"lazy":0.15,"affectionate":0.7},"bond":12,"bowl":100,"gifts":{},"favs":[]},"catId":"milo"},
+    "meta": {"name":"Misty bog","note":"","seed":3008,"catName":"Kedi","life":{"traits":{"curious":0.7,"playful":0.65,"lazy":0.35,"affectionate":0.6},"bond":12,"bowl":100,"gifts":{},"favs":[]},"catId":"kedi"},
     "tileSize": 8,
     "width": 20,
     "height": 20,
@@ -521,10 +521,10 @@ export default [
       {"key": "p", "name": "Lily", "hex": "#c5b2bd"},
       {"key": "l", "name": "Mist", "hex": "#ded6de"},
       {"key": "L", "name": "Mist shade", "hex": "#83898b"},
-      {"key": "w", "name": "Cat coat", "hex": "#e8954a"},
-      {"key": "m", "name": "Cat markings", "hex": "#b45a2c"},
-      {"key": "e", "name": "Cat eyes", "hex": "#3f2a22"},
-      {"key": "h", "name": "Cat light", "hex": "#f6ead4"}
+      {"key": "w", "name": "Cat coat", "hex": "#f1f6f0"},
+      {"key": "m", "name": "Cat markings", "hex": "#c9cfc6"},
+      {"key": "e", "name": "Cat eyes", "hex": "#3d3333"},
+      {"key": "h", "name": "Cat light", "hex": "#ffffff"}
     ],
     "sprites": [
       {"id": "reeds", "name": "Reeds", "tags": ["hide"], "rows": [
@@ -681,11 +681,11 @@ export default [
         "........",
         ".....w.w",
         ".....wew",
-        ".....whw",
-        "m...mww.",
-        "w..mwwh.",
-        ".wmwmwh.",
-        "..h.h.h."
+        ".....www",
+        "w...www.",
+        "w..wwww.",
+        ".wwwwww.",
+        "..w.w.w."
       ]},
       {"id": "firefly", "name": "Firefly", "actor": "creature", "frames": ["firefly","firefly_2"], "tags": ["fly","woods"], "rows": [
         "........",
@@ -801,21 +801,21 @@ export default [
         "........",
         "........",
         ".....w.w",
-        "m....wew",
-        "w....whw",
-        ".wmwmwh.",
-        ".wmwmwh.",
-        ".h...h.."
+        "w....wew",
+        "w....www",
+        ".wwwwww.",
+        ".wwwwww.",
+        ".w...w.."
       ]},
       {"id": "cat_walk2", "name": "Cat walking 2", "hidden": true, "rows": [
         "........",
         "........",
         ".....w.w",
-        ".m...wew",
-        ".w...whw",
-        ".wmwmwh.",
-        ".wmwmwh.",
-        "..h...h."
+        ".w...wew",
+        ".w...www",
+        ".wwwwww.",
+        ".wwwwww.",
+        "..w...w."
       ]},
       {"id": "cat_sleep", "name": "Cat sleeping", "hidden": true, "rows": [
         "........",
@@ -823,9 +823,9 @@ export default [
         "........",
         "........",
         "....w.w.",
-        ".wmwmww.",
-        "mwwwwwhw",
-        ".wmwmhw."
+        ".wwwwww.",
+        "wwwwwwww",
+        ".wwwwww."
       ]},
       {"id": "zzz", "name": "Sleep bubble", "hidden": true, "rows": [
         "........",
@@ -840,60 +840,60 @@ export default [
       {"id": "cat_groom", "name": "Cat grooming", "hidden": true, "rows": [
         "........",
         ".....w.w",
-        "m....wew",
-        "w....whw",
-        ".w..wwhh",
-        ".wmwmw.h",
-        ".wmwmw..",
-        "..h.h..."
+        "w....wew",
+        "w....www",
+        ".w..wwww",
+        ".wwwww.w",
+        ".wwwww..",
+        "..w.w..."
       ]},
       {"id": "cat_stretch", "name": "Cat stretching", "hidden": true, "rows": [
         "........",
         "........",
-        "m.......",
+        "w.......",
         ".w...w.w",
-        ".wmw.wew",
-        ".wmwmwh.",
-        ".h...whh",
-        "h......h"
+        ".www.wew",
+        ".wwwwww.",
+        ".w...www",
+        "w......w"
       ]},
       {"id": "cat_loaf", "name": "Cat loafing", "hidden": true, "rows": [
         "........",
         "........",
         ".....w.w",
         ".....wew",
-        "m.mwmwhw",
-        "wwmwmwhw",
-        ".wmwmwh.",
+        "w.wwwwww",
+        "wwwwwwww",
+        ".wwwwww.",
         "........"
       ]},
       {"id": "cat_crouch", "name": "Cat crouching", "hidden": true, "rows": [
         "........",
         "........",
         "........",
-        "m....w.w",
+        "w....w.w",
         ".w...wew",
-        ".wmwmwhw",
-        "wwmwmwhw",
-        ".h.h..hh"
+        ".wwwwwww",
+        "wwwwwwww",
+        ".w.w..ww"
       ]},
       {"id": "cat_pounce", "name": "Cat pouncing", "hidden": true, "rows": [
         "........",
-        "m.....w.",
+        "w.....w.",
         ".w....ww",
-        "..wmwmew",
-        ".wmwmwhw",
-        "h.....h.",
+        "..wwwwew",
+        ".wwwwwww",
+        "w.....w.",
         "........",
         "........"
       ]},
       {"id": "cat_roll", "name": "Cat rolling over", "hidden": true, "rows": [
         "........",
         "........",
-        ".h.h.h..",
         ".w.w.w..",
-        ".whhhhw.",
-        "wmwmwmww",
+        ".w.w.w..",
+        ".wwwwww.",
+        "wwwwwwww",
         ".wwwwemw",
         "......w."
       ]}
@@ -1025,22 +1025,22 @@ export default [
           {
             "key": "w",
             "name": "Cat coat",
-            "hex": "#e8954a"
+            "hex": "#f1f6f0"
           },
           {
             "key": "m",
             "name": "Cat markings",
-            "hex": "#b45a2c"
+            "hex": "#c9cfc6"
           },
           {
             "key": "e",
             "name": "Cat eyes",
-            "hex": "#3f2a22"
+            "hex": "#3d3333"
           },
           {
             "key": "h",
             "name": "Cat light",
-            "hex": "#f6ead4"
+            "hex": "#ffffff"
           }
         ]
       }
@@ -1105,7 +1105,7 @@ export default [
   {
     "format": "garden-cat",
     "version": 1,
-    "meta": {"name":"Ukiyo-e shore","note":"","seed":4009,"catName":"Tama","life":{"traits":{"curious":0.45,"playful":0.35,"lazy":0.65,"affectionate":0.85},"bond":12,"bowl":100,"gifts":{},"favs":[]},"catId":"tama"},
+    "meta": {"name":"Ukiyo-e shore","note":"","seed":4009,"catName":"Kedi","life":{"traits":{"curious":0.7,"playful":0.65,"lazy":0.35,"affectionate":0.6},"bond":12,"bowl":100,"gifts":{},"favs":[]},"catId":"kedi"},
     "tileSize": 8,
     "width": 20,
     "height": 20,
@@ -1124,10 +1124,10 @@ export default [
       {"key": "p", "name": "Straw", "hex": "#b1a58d"},
       {"key": "l", "name": "Foam", "hex": "#e3cfb4"},
       {"key": "L", "name": "Slate", "hex": "#5d7275"},
-      {"key": "w", "name": "Cat coat", "hex": "#dbc9b4"},
-      {"key": "m", "name": "Cat markings", "hex": "#c3a79c"},
-      {"key": "e", "name": "Cat eyes", "hex": "#9d807e"},
-      {"key": "h", "name": "Cat light", "hex": "#fcecd1"}
+      {"key": "w", "name": "Cat coat", "hex": "#f1f6f0"},
+      {"key": "m", "name": "Cat markings", "hex": "#c9cfc6"},
+      {"key": "e", "name": "Cat eyes", "hex": "#3d3333"},
+      {"key": "h", "name": "Cat light", "hex": "#ffffff"}
     ],
     "sprites": [
       {"id": "sea", "name": "Sea", "frames": ["sea","sea_2"], "solid": true, "tags": ["water"], "rows": [
@@ -1372,43 +1372,43 @@ export default [
       ]},
       {"id": "cat", "name": "Cat", "actor": "cat", "rows": [
         "........",
-        "........",
-        "........",
-        ".e.e....",
-        ".mmm.e..",
-        ".mem..e.",
-        ".whwm.e.",
-        ".wmwme.."
+        ".....w.w",
+        ".....wew",
+        ".....www",
+        "w...www.",
+        "w..wwww.",
+        ".wwwwww.",
+        "..w.w.w."
       ]},
       {"id": "cat_walk1", "name": "Cat walking 1", "hidden": true, "rows": [
         "........",
-        ".w......",
-        "w.m.w.w.",
-        "w...www.",
-        "wmwmwww.",
-        "wmwmwww.",
-        "wwwwwhw.",
-        "w.m.w.w."
+        "........",
+        ".....w.w",
+        "w....wew",
+        "w....www",
+        ".wwwwww.",
+        ".wwwwww.",
+        ".w...w.."
       ]},
       {"id": "cat_walk2", "name": "Cat walking 2", "hidden": true, "rows": [
         "........",
-        ".w......",
-        "w.m.w.w.",
-        "w...www.",
-        "wmwmwww.",
-        "wmwmwww.",
-        "wwwwwhw.",
-        ".w.m.w.."
+        "........",
+        ".....w.w",
+        ".w...wew",
+        ".w...www",
+        ".wwwwww.",
+        ".wwwwww.",
+        "..w...w."
       ]},
       {"id": "cat_sleep", "name": "Cat sleeping", "hidden": true, "rows": [
         "........",
         "........",
         "........",
         "........",
-        "....e.e.",
-        ".wmwmww.",
-        "mwwwwwhw",
-        ".wmwmhw."
+        "....w.w.",
+        ".wwwwww.",
+        "wwwwwwww",
+        ".wwwwww."
       ]},
       {"id": "zzz", "name": "Sleep bubble", "hidden": true, "rows": [
         "........",
@@ -1422,63 +1422,63 @@ export default [
       ]},
       {"id": "cat_groom", "name": "Cat grooming", "hidden": true, "rows": [
         "........",
-        ".....e.e",
-        "m....wew",
-        "w....whw",
-        ".w..wwhh",
-        ".wmwmw.h",
-        ".wmwmw..",
+        ".....w.w",
+        "w....wew",
+        "w....www",
+        ".w..wwww",
+        ".wwwww.w",
+        ".wwwww..",
         "..w.w..."
       ]},
       {"id": "cat_stretch", "name": "Cat stretching", "hidden": true, "rows": [
         "........",
         "........",
-        "m.......",
-        ".w...e.e",
-        ".wmw.wew",
-        ".wmwmwh.",
-        ".w...whh",
-        "w......h"
+        "w.......",
+        ".w...w.w",
+        ".www.wew",
+        ".wwwwww.",
+        ".w...www",
+        "w......w"
       ]},
       {"id": "cat_loaf", "name": "Cat loafing", "hidden": true, "rows": [
         "........",
         "........",
-        ".....e.e",
+        ".....w.w",
         ".....wew",
-        "m.mwmwhw",
-        "wwmwmwhw",
-        ".wmwmwh.",
+        "w.wwwwww",
+        "wwwwwwww",
+        ".wwwwww.",
         "........"
       ]},
       {"id": "cat_crouch", "name": "Cat crouching", "hidden": true, "rows": [
         "........",
         "........",
         "........",
-        "m....e.e",
+        "w....w.w",
         ".w...wew",
-        ".wmwmwhw",
-        "wwmwmwhw",
-        ".w.w..hh"
+        ".wwwwwww",
+        "wwwwwwww",
+        ".w.w..ww"
       ]},
       {"id": "cat_pounce", "name": "Cat pouncing", "hidden": true, "rows": [
         "........",
-        "m.....e.",
+        "w.....w.",
         ".w....ww",
-        "..wmwmew",
-        ".wmwmwhw",
-        "w.....h.",
+        "..wwwwew",
+        ".wwwwwww",
+        "w.....w.",
         "........",
         "........"
       ]},
       {"id": "cat_roll", "name": "Cat rolling over", "hidden": true, "rows": [
         "........",
         "........",
-        ".h.h.e..",
         ".w.w.w..",
-        ".whhhhw.",
-        "wmwmwmww",
+        ".w.w.w..",
+        ".wwwwww.",
+        "wwwwwwww",
         ".wwwwemw",
-        "......m."
+        "......w."
       ]}
     ],
     "cat": {"sit":"cat","walk":["cat_walk1","cat_walk2"],"sleep":"cat_sleep","zzz":"zzz","groom":"cat_groom","stretch":"cat_stretch","loaf":"cat_loaf","crouch":"cat_crouch","pounce":"cat_pounce","roll":"cat_roll"},
@@ -1608,22 +1608,22 @@ export default [
           {
             "key": "w",
             "name": "Cat coat",
-            "hex": "#dbc9b4"
+            "hex": "#f1f6f0"
           },
           {
             "key": "m",
             "name": "Cat markings",
-            "hex": "#c3a79c"
+            "hex": "#c9cfc6"
           },
           {
             "key": "e",
             "name": "Cat eyes",
-            "hex": "#9d807e"
+            "hex": "#3d3333"
           },
           {
             "key": "h",
             "name": "Cat light",
-            "hex": "#fcecd1"
+            "hex": "#ffffff"
           }
         ]
       }

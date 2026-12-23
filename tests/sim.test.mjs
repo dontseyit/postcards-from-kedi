@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url';
 import { astar, route } from '../js/sim/nav.js';
 import { createSim } from '../js/sim/sim.js';
 import { fromJSON, normLife } from '../js/world/format.js';
-import { setCat } from '../js/world/cats.js';
 import { isOpen } from '../js/world/query.js';
 import { mulberry32 } from '../js/core/rng.js';
 import starters from '../js/content/starters.js';
@@ -107,7 +106,7 @@ const tests = [
     }
   }],
 
-  ['life(): assigning it back keeps the live record; a cat switch still loads the other cat', () => {
+  ['life(): assigning it back keeps the live record', () => {
     const w = world(0, { bond: 30, bowl: 0 }), sim = createSim(w, { now: () => NOON, random: mulberry32(5) });
     w.meta.life = sim.life();                       /* what the app does on save */
     assert.equal(sim.fillBowl(), 'filled');
@@ -117,11 +116,6 @@ const tests = [
     assert.equal(sim.cat.bond.value, bond, 'bond kept');
     assert.equal(sim.cat.bowl, 100, 'bowl kept');
     assert.equal(w.meta.life, sim.life(), 'life() is world.meta.life');
-    w.meta.cats = { tama: { name: 'Tama', life: normLife({ bond: 60 }) } };
-    sim.life(); setCat(w, 'tama'); sim.worldChanged();
-    assert.equal(sim.cat.catId, 'tama');
-    assert.equal(sim.cat.bond.value, 60, 'the other cat\'s life');
-    assert.equal(w.meta.cats.kedi.life.bond, bond, 'the leaving cat keeps its own');
   }],
 
   ['a feather pounce lunges onto the feather tile', () => {

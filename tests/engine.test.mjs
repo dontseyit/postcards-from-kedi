@@ -6,7 +6,7 @@ import { fromJSON, toJSON, everythingText, normLife, NEEDS_DEFAULT, MAX_SPRITES 
 import { generate } from '../js/world/generator.js';
 import { cellsFor, isOpen, poseSprite } from '../js/world/query.js';
 import { createHistory } from '../js/world/history.js';
-import { setCat } from '../js/world/cats.js';
+import { applyCoat, coatOf, redrawKedi, KEDI, COATS } from '../js/world/cats.js';
 import { roleOf, applyRole, checkWorld } from '../js/world/roles.js';
 import { resize, paintCell, fillAt, deleteSprite, regrow, addFrame, deleteFrame, flipH, shiftPixels, newSprite, addWalkStep } from '../js/world/edit.js';
 import { addSlot, removeSlot, duplicatePalette, deletePalette } from '../js/world/palette.js';
@@ -16,6 +16,8 @@ import { QR_LOOKS, qrPixels, closestLook } from '../js/share/qrlook.js';
 import { line } from '../js/content/lines.js';
 import { QR_EXPECTED, LOOK_EXPECTED } from './qr-expected.mjs';
 
+/** Hashes of the three looks as they ship (Kedi in every look), from the code at the time Kedi became the one cat. */
+const KEDI_LOOK_HASH = ["a00b7cb","ecd3455d","530e4f9b"];
 const fnv = (data) => { let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 
 /** A small world file for rule tests: W×H of ground, with the given sprites, map rows and zones. */
@@ -112,33 +114,42 @@ export default {
     assert.equal(w.meta.life.bond, 50);
   },
 
-  'history: undoing a cat switch keeps both cats\' lives'() {
-    const w = fromJSON(STARTERS[0]), h = createHistory();
-    w.meta.life.bond = 40;
-    h.push(w); setCat(w, 'tama');
-    w.meta.life.bond = 30;
-    h.undo(w);
+  'kedi: every world loads as Kedi; another cat keeps its drawing and bond, other cats\' records go'() {
+    const old = JSON.parse(JSON.stringify(STARTERS[0]));
+    old.meta.catId = 'milo'; old.meta.catName = 'Biscuit';
+    old.meta.life = { traits: { curious: 0.1, playful: 0.9, lazy: 0.1, affectionate: 0.1 }, bond: 51 };
+    old.meta.cats = { kedi: { name: 'Kedi', life: { bond: 20 } } };
+    old.sprites.find((s) => s.id === old.cat.sit).rows[0] = 'gggggggg';
+    const w = fromJSON(old);
+    assert.equal(w.meta.catName, 'Kedi');
     assert.equal(w.meta.catId, 'kedi');
-    assert.equal(w.meta.life.bond, 40);
-    assert.equal(w.meta.cats.tama.life.bond, 30);
-    h.redo(w);
-    assert.equal(w.meta.catId, 'tama');
-    assert.equal(w.meta.life.bond, 30);
-    assert.equal(w.meta.cats.kedi.life.bond, 40);
+    assert.deepEqual(w.meta.life.traits, KEDI.traits, 'the personality is always Kedi\'s');
+    assert.equal(w.meta.life.bond, 51, 'the bond stays');
+    assert.equal(w.byId.get(w.cat.sit).px[0], 'g', 'the drawing stays');
+    assert.equal(toJSON(w).meta.cats, undefined);
   },
 
-  'cats: a returning cat gets its own drawn poses, coat slots follow the cat'() {
+  'kedi: coats recolour every palette and are recognised; redrawing Kedi restores the poses'() {
     const w = fromJSON(STARTERS[0]);
+    assert.equal(coatOf(w), 'white');
+    assert.ok(applyCoat(w, 'ginger'));
+    assert.ok(w.palettes.every((p) => p.hex.w === COATS[2].coat.w));
+    assert.equal(coatOf(w), 'ginger');
+    assert.equal(applyCoat(w, 'tabby'), false);
+    w.palettes.forEach((p) => { p.hex.w = '#123456'; });
+    assert.equal(coatOf(w), null, 'colours of the player\'s own');
     w.byId.get(w.cat.sit).px[0] = 'g';
-    w.meta.life.bond = 33;
-    assert.ok(setCat(w, 'milo'));
-    assert.equal(w.palettes[0].hex.w, '#e8954a');
+    assert.ok(redrawKedi(w));
     assert.equal(w.byId.get(w.cat.sit).px[0], null);
-    assert.equal(w.meta.life.bond, 12);
-    assert.ok(setCat(w, 'kedi'));
-    assert.equal(w.byId.get(w.cat.sit).px[0], 'g');
-    assert.equal(w.meta.life.bond, 33);
-    assert.deepEqual(toJSON(fromJSON(toJSON(w))).meta.cats.milo.poses.sit.length, 8);
+    assert.equal(w.palettes[0].hex.w, '#123456', 'redrawing keeps the colours');
+  },
+
+  'kedi: every starter is Kedi in the white coat'() {
+    STARTERS.forEach((d) => {
+      const w = fromJSON(d);
+      assert.equal(coatOf(w), 'white', d.meta.name);
+      assert.deepEqual(w.byId.get(w.cat.sit).px, fromJSON(STARTERS[0]).byId.get(fromJSON(STARTERS[0]).cat.sit).px, d.meta.name);
+    });
   },
 
   'roles: read from old flags and tags, rewritten by applyRole'() {
@@ -321,21 +332,18 @@ export default {
     while (w.sprites.length < MAX_SPRITES) assert.ok(newSprite(w));
     assert.equal(newSprite(w), null);
     assert.equal(addFrame(w, 'rock'), null);
-    assert.equal(setCat(w, 'tama'), true, 'a library cat with no extra poses still fits');
+    assert.equal(redrawKedi(w), true, 'redrawing over the poses it has needs no new sprites');
     const v = fromJSON(STARTERS[0]);
-    v.meta.cats = { milo: { name: 'Milo', life: normLife({}), poses: { walk: Array(8).fill(Array(8).fill('wwwwwwww')) } } };
+    v.cat.groom = null;
     while (v.sprites.length < MAX_SPRITES) newSprite(v);
-    assert.equal(setCat(v, 'milo'), false, 'no room for its six more walk steps');
-    assert.equal(v.meta.catId, 'kedi');
+    assert.equal(redrawKedi(v), false, 'no room for a missing pose sprite');
   },
 
   'edit: resize moves favourite spots with the map'() {
     const w = fromJSON(STARTERS[0]);
     w.meta.life.favs = [{ x: 0, y: 0, s: 3 }, { x: 19, y: 19, s: 1 }];
-    w.meta.cats = { tama: { name: 'Tama', life: normLife({ favs: [{ x: 5, y: 5, s: 1 }] }) } };
     resize(w, 40);
     assert.deepEqual(w.meta.life.favs.map((f) => [f.x, f.y]), [[10, 10], [29, 29]]);
-    assert.deepEqual(w.meta.cats.tama.life.favs.map((f) => [f.x, f.y]), [[15, 15]]);
     w.meta.life.favs.push({ x: 39, y: 0, s: 1 });
     resize(w, 20);
     assert.deepEqual(w.meta.life.favs.map((f) => [f.x, f.y]), [[0, 0], [19, 19]], 'off the map is dropped');
@@ -352,10 +360,17 @@ export default {
 
   'qr: each garden look draws the same pixels as the old engine'() {
     const bytes = qrBytes('https://dontseyit.github.io/cat-in-a-garden/');
+    /* the old Bog and Shore starters had other cats (Milo, Tama); drawn with those, every pixel matches the old engine */
+    const pixels = (rows, coat) => rows.join('').split('').map((c) => (c === '.' ? null : [1, 3, 5].map((o) => parseInt(coat[c].slice(o, o + 2), 16))));
+    const OLD_CATS = [null,
+      pixels(['........', '.....w.w', '.....wew', '.....whw', 'm...mww.', 'w..mwwh.', '.wmwmwh.', '..h.h.h.'], { w: '#e8954a', m: '#b45a2c', e: '#3f2a22', h: '#f6ead4' }),
+      pixels(['........', '........', '........', '.e.e....', '.mmm.e..', '.mem..e.', '.whwm.e.', '.wmwme..'], { w: '#dbc9b4', m: '#c3a79c', e: '#9d807e', h: '#fcecd1' })];
     QR_LOOKS.forEach((look, i) => {
-      const q = qrPixels(bytes, look);
+      const q = qrPixels(bytes, look, OLD_CATS[i] ? { cat: OLD_CATS[i] } : {});
       assert.deepEqual({ name: look.name, w: q.w, cat: q.cat, hash: fnv(q.data) }, LOOK_EXPECTED[i]);
     });
+    /* as they ship now: Kedi in every look */
+    QR_LOOKS.forEach((look, i) => assert.equal(fnv(qrPixels(bytes, look).data), KEDI_LOOK_HASH[i], look.name));
     assert.equal(closestLook(fromJSON(STARTERS[2])).name, 'Shore');
     assert.equal(closestLook(fromJSON(STARTERS[1])).name, 'Bog');
   },

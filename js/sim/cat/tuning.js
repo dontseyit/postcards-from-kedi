@@ -121,7 +121,7 @@ export const TOUCH = {
   tolerance: { base: 0.85, affectionate: 0.25, perLevel: 0.05, max: 1.12 },  // thresholds × this
   irritation: { pat: 0.2, head: 0.05, back: 0.07, rearLiked: 0.07, rearDisliked: 0.18, belly: 0.3, bellyRolled: 0.03, brush: 0.03 },
   asleep: 0.5,           // irritation multiplier while it sleeps
-  rear: { milo: 1, kedi: 0, tama: -1 },  // how each cat feels about the base of its tail
+  rear: 0,                // how Kedi feels about the base of its tail: 1 likes it, 0 doesn't mind, -1 dislikes it
   afterRefuse: 0.55,     // irritation left after a refusal
   shyPat: 0.35,          // shy cats accept a pat with this + affectionate × 0.5
   shyBrush: 0.4,         // ... and the first brush stroke with this + affectionate × 0.5

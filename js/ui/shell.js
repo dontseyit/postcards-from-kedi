@@ -4,9 +4,7 @@
 
 import { bakePixels } from '../render/bake.js';
 import { activePalette } from '../world/format.js';
-import { renameCat } from '../world/edit.js';
 import { traitWords } from '../world/cats.js';
-import { line } from '../content/lines.js';
 import { glyphSvg } from './glyph.js';
 
 export const TOOLS = ['pet', 'treat', 'feather', 'ball', 'brush'];
@@ -169,7 +167,6 @@ export function createShell(app) {
     card.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', String(open));
     document.body.classList.toggle('has-card', open);
-    if (!open) { $('[data-rename-form]').hidden = true; }
     paintReadout();
   }
 
@@ -224,24 +221,13 @@ export function createShell(app) {
   toolBtns.forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
   toggle.addEventListener('click', () => toggleCard());
   $('[data-fill]').addEventListener('click', () => app.fillBowl());
-  $('[data-rename]').addEventListener('click', () => {
-    const form = $('[data-rename-form]'), input = $('#cat-name');
-    form.hidden = !form.hidden;
-    if (!form.hidden) { input.value = app.world.meta.catName; input.focus(); input.select(); }
-  });
-  $('[data-rename-form]').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = app.edit((w) => renameCat(w, $('#cat-name').value));
-    $('[data-rename-form]').hidden = true;
-    toast(line('rename', { name }));
-  });
   $('[data-build]').addEventListener('click', () => {
     if (isPhone()) toast('The builder needs a screen at least 720 px wide.');
     else app.setMode('build');
   });
 
   app.events.on('toast', toast);
-  app.events.on('world', () => { bondKey = giftKey = ''; $('[data-rename-form]').hidden = true; paintMark(); paintNames(); layout(); paintReadout(); canvasLabel(); });
+  app.events.on('world', () => { bondKey = giftKey = ''; paintMark(); paintNames(); layout(); paintReadout(); canvasLabel(); });
   app.events.on('changed', () => { paintMark(); paintNames(); layout(); canvasLabel(); });
   app.events.on('paused', (on) => { $('[data-paused]').hidden = !on; });
   app.onSim('say', ({ text }) => say(text));

@@ -35,7 +35,7 @@ QR code drawn as a tiny garden. No accounts, no links, no server: everything sta
 | Postcard/cat text | Lines the cat "says" are from a hand-written bank (ported from the old game). Nothing is generated at runtime. New behaviours show a short activity word ("Napping"), not invented prose. |
 | Builder on phones | The builder needs a viewport ≥ 720 px wide. Below that: play, change (presets), postcard, QR, worlds. The build entry says why it is unavailable. |
 | Undo | Covers edits only. The cat's life (bond, needs, gifts, favourite spots) is never rolled back. |
-| Switching cats | Custom-drawn cat poses are kept per cat and come back when that cat returns. |
+| One cat: Kedi (2026-12-23) | Kedi is the only cat and the brand. Name and personality are fixed; no picker, no rename. The look is the player's: coat presets (White, Cream, Ginger) in Change, poses and colours in the builder, "Draw Kedi as new" restores the first drawing. Worlds where Tama, Milo or a renamed cat lived load as Kedi and keep that drawing, colours and bond; records of earlier cats (`meta.cats`) are dropped. |
 | Bugs to fix on the way | Import message says 8 MB (the real cap). Unused `CAT_NEEDS` dropped. Zone colour `#b08cf0` (violet) replaced. |
 
 ## 3. Who it is for, and the journey
@@ -53,7 +53,7 @@ The journey, layer by layer. Each layer stays out of sight until the player reac
    tail flick, walking off) more than with words.
 3. **Read the cat.** Open the readout to see mood, needs, bond, personality and gifts.
 4. **Keep.** Make a postcard of this moment and download it. Make a garden QR for any text.
-5. **Change.** Swap the cat (Kedi, Tama, Milo), rename it, grow a new world from a preset (Garden,
+5. **Change.** Pick Kedi's coat, grow a new world from a preset (Garden,
    Bog, Shore), regrow this one, nudge how much water, trees and flowers there are, switch palettes,
    switch between your worlds.
 6. **Build.** The builder: paint the map, paint cat spots, draw sprites pixel by pixel with frames,
@@ -75,7 +75,6 @@ Engine numbers live in `docs/facts.md`; this list says what exists.
 - Collect a gift: click it (any tool).
 - Shoo a creature: click it.
 - Pause/resume: key `P` and a control in the menu.
-- Rename the cat.
 
 **Worlds**
 - Up to 60 worlds, one open. Switch, new (from a preset), copy, rename, delete (needs ≥ 2, confirm),
@@ -84,7 +83,7 @@ Engine numbers live in `docs/facts.md`; this list says what exists.
 - Each world in the list shows a small live preview crop around the cat and "edited … ago".
 
 **Change (presets and shortcuts)**
-- Cat: Kedi, Tama, Milo with portrait and two personality words; rename.
+- Kedi's coat: White, Cream, Ginger, each previewed on this world's drawing of Kedi.
 - Grow a new world from a preset: Garden, Bog, Shore (the three starters' recipe, sprites, palette).
 - Regrow this world (new seed, same recipe), with three plain knobs: Water, Trees, Flowers
   (each Less / As is / More, mapped onto recipe abundance), and Creatures (count).
@@ -240,7 +239,7 @@ The old simulation is ported, then extended. All numbers in one tuning table
   in the old code. Walk frames advance by distance travelled, not by tick.
 - **Touch zones:** a stroke is a drag over the cat's tile area. Split the cat's 8×8 box by its facing
   into head (front third), back (middle), rear (back third, tail base). Head strokes please most;
-  back is fine; rear depends on the cat (Milo likes it, Tama does not); belly only when it has rolled
+  back is fine; rear by one tuning value (Kedi doesn't mind); belly only when it has rolled
   over at bond ≥ Close, otherwise a sharp irritation jump. Each stroke adds irritation; it decays over
   time. **Warning signals before refusal:** above 0.6 irritation the readout says "Tail flicking"
   and a small tail-flick mark shows over the cat; above 0.85 it swats once (pounce pose toward the
@@ -368,7 +367,7 @@ exists (treat, feather, ball, brush, heart, bowl, gift kinds), scaled by whole n
 - Readout (bottom left, over paper, under the frame): cat name in Urbanist 20px, then one mono line
   `MOOD · ACTIVITY`. Click/tap or `R` expands it into the cat card: five thin gauges (energy, hunger,
   thirst, fun, love: 2px tracks, ink fill, label left, number right), bond with its level, two trait
-  words, gifts kept, the bowl level with "Fill the bowl" and "Rename". Collapsed by default.
+  words, gifts kept, the bowl level with "Fill the bowl". Collapsed by default.
 - Dock (bottom centre): five tool buttons (Pet, Treat, Feather, Ball, Brush) as 48×48 pixel glyphs
   with mono key numbers; the active one has an ink box and a 3px `--signal` bar under it; a tooltip
   label on hover/focus. A divider, then the Postcard button (glyph + "Postcard"). When the cat has a
@@ -443,7 +442,7 @@ Learn by doing; coach marks, not slides. A coach mark is a small ink card with o
    is full: "The bowl is full. Click it when it runs low." Next.
 4. **Postcard.** Ring on Postcard. "Make a postcard of this moment." Done when the sheet opens; a
    one-line tip inside the sheet about Download.
-5. **Change and build.** Ring on Change (phone: the menu). "Swap the cat, grow a new world or build
+5. **Change and build.** Ring on Change (phone: the menu). "Change Kedi's coat, grow a new world or build
    your own from here." Finish.
 
 Runs on first visit after the entrance; `prefs.tour` marks it done. Replay from the menu. Plus
@@ -493,7 +492,7 @@ js/world/palette.js        slots, palettes, freeKey, add/remove slot, switch, du
 js/world/generator.js      recipe model + generate + settleSpots (ported algorithm, deterministic)
 js/world/edit.js           paint, erase, fill, placeActor, zones, resize, regrow, clear, sprite CRUD, frames, poses
 js/world/history.js        undo/redo snapshots (edits only, never meta.life), UNDO_MAX 100
-js/world/cats.js           cat library, setCat (keeps per-cat poses), traitWords
+js/world/cats.js           Kedi: coats (applyCoat, coatOf), redrawKedi, traitWords
 js/world/store.js          localStorage repository (index, worlds, prefs), starters seeding, migrations, export/import
 js/content/starters.js     the three starter worlds (data)
 js/content/catlib.js       the cat library (data)

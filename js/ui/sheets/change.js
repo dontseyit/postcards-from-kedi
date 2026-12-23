@@ -1,47 +1,37 @@
-// The Change sheet: ready-made choices. Pick the cat (Kedi, Tama, Milo) and rename it; regrow this world with
-// three plain knobs and a creature count; grow a new world from a preset; switch palettes.
+// The Change sheet: ready-made choices. Pick Kedi's coat; regrow this world with three plain knobs and a
+// creature count; grow a new world from a preset; switch palettes.
 
-import { catChoices, setCat, CATS } from '../../world/cats.js';
-import { renameCat, regrow } from '../../world/edit.js';
+import { COATS, applyCoat, coatOf } from '../../world/cats.js';
+import { regrow } from '../../world/edit.js';
+import { poseSprite } from '../../world/query.js';
 import { nudgeRecipe, CREATURES_MAX } from '../../world/generator.js';
 import { usePalette } from '../../world/palette.js';
-import { line } from '../../content/lines.js';
 import { el, button, section, note, segmented, preview } from '../sheet.js';
 import { PRESETS } from './worlds.js';
 
 const KNOB = [{ value: '-1', label: 'Less' }, { value: '0', label: 'As is' }, { value: '1', label: 'More' }];
 
-/** The library portrait of a cat (sit pose in its coat), 6× a pixel. */
-function portrait(id) {
-  const c = CATS[id], S = 6, cv = el('canvas', { class: 'portrait', width: 8 * S, height: 8 * S, 'aria-hidden': 'true' });
-  const x = cv.getContext('2d');
-  c.poses.sit.forEach((row, ry) => [...row].forEach((ch, rx) => { if (c.coat[ch]) { x.fillStyle = c.coat[ch]; x.fillRect(rx * S, ry * S, S, S); } }));
+/** Kedi as drawn in this world (the sit pose), in a coat's colours, 6× a pixel. */
+function portrait(world, coat) {
+  const S = 6, cv = el('canvas', { class: 'portrait', width: 8 * S, height: 8 * S, 'aria-hidden': 'true' });
+  const x = cv.getContext('2d'), px = world.byId.get(poseSprite(world, 'sit'))?.px || [];
+  const hex = { ...(world.palettes.find((p) => p.id === world.activePalette)?.hex || {}), ...coat };
+  px.forEach((k, i) => { if (k && hex[k]) { x.fillStyle = hex[k]; x.fillRect((i % 8) * S, Math.floor(i / 8) * S, S, S); } });
   return cv;
 }
 
-function cats(app, rerender) {
-  return section('Cat',
-    el('div', { class: 'cats' }, catChoices(app.world).map((c) => el('button', {
-      type: 'button', class: 'cat-pick', 'aria-pressed': String(c.here),
+function coats(app, rerender) {
+  const w = app.world, worn = coatOf(w);
+  return section("Kedi's coat",
+    el('div', { class: 'cats' }, COATS.map((c) => el('button', {
+      type: 'button', class: 'cat-pick', 'aria-pressed': String(c.id === worn),
       onclick: () => {
-        if (c.here) return;
-        app.edit((w) => setCat(w, c.id));
-        app.toast(`${app.world.meta.catName} lives in ${app.world.meta.name} now.`);
+        if (c.id === worn) return;
+        app.edit((x) => applyCoat(x, c.id));
         rerender();
       },
-    }, portrait(c.id), el('span', { class: 'cat-pick__name', text: c.name }), el('span', { class: 'label', text: c.words.join(' · ') })))),
-    renameForm(app, rerender));
-}
-
-function renameForm(app, rerender) {
-  const field = el('input', { class: 'field', id: 'change-cat-name', maxlength: 24, value: app.world.meta.catName, autocomplete: 'off' });
-  return el('form', { class: 'rename', onsubmit: (e) => {
-    e.preventDefault();
-    const name = app.edit((w) => renameCat(w, field.value));
-    app.toast(line('rename', { name }));
-    rerender();
-  } }, el('label', { class: 'label', for: field.id, text: 'Name' }),
-  el('div', { class: 'row' }, field, el('button', { type: 'submit', class: 'btn btn--secondary btn--sm' }, 'Save the name')));
+    }, portrait(w, c.coat), el('span', { class: 'cat-pick__name', text: c.name })))),
+    note('Draw a look of your own for Kedi in the builder.'));
 }
 
 function regrowBlock(app) {
@@ -51,7 +41,7 @@ function regrowBlock(app) {
   const step = (d) => { creatures = Math.max(0, Math.min(CREATURES_MAX, creatures + d)); num.textContent = String(creatures); };
   const knob = (key, label) => segmented(label, KNOB, '0', (v) => { knobs[key] = Number(v); });
   return section('This world',
-    note('Grows new ground from the same recipe. The cat, its bond and its spots stay.'),
+    note('Grows new ground from the same recipe. Kedi, the bond and the spots stay.'),
     knob('water', 'Water'), knob('trees', 'Trees'), knob('flowers', 'Flowers'),
     el('div', { class: 'stepper', role: 'group', 'aria-label': 'Creatures' },
       el('span', { class: 'label seg__legend', text: 'Creatures' }),
@@ -91,7 +81,7 @@ export default {
   title: 'Change',
   build(app, ui) {
     const root = el('div', { class: 'sheet__stack' });
-    const render = () => root.replaceChildren(cats(app, render), regrowBlock(app), palettes(app, render), presets(app, ui));
+    const render = () => root.replaceChildren(coats(app, render), regrowBlock(app), palettes(app, render), presets(app, ui));
     render();
     return root;
   },

@@ -50,7 +50,7 @@ export function qrPixels(bytes, look, opt = {}) {
     return tint(col, yG - DROP * Math.min(1, Math.max(0, (yG - luma(col)) / (yG / 2))), CHROMA);
   });
   const wild = id => (id ? cells(id).map(c => (c === "." ? frame : rgb(c))) : Array(64).fill(frame));
-  const cat = opt.cat || cells("cat").map(c => (c === "." ? null : rgb(c)));  // the world's own cat, in its own colours: white Kedi, orange Milo, cream Tama
+  const cat = opt.cat || cells("cat").map(c => (c === "." ? null : rgb(c)));  // the look world's Kedi, in its own coat
   const m = qrMatrix(bytes), n = m.length, Q = 8, S = n + 2 * Q, w = S * T, tiles = {};
   const spoils = p => {  // the most bytes any one block loses if a p by p square in the middle is wrong, all of it
     const hit = new Set(), lost = {}, a = (n - p) / 2;

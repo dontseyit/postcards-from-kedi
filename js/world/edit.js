@@ -40,12 +40,6 @@ export function uniqueId(taken, base, sep = '_') {
 }
 const spriteNameTaken = (world, except) => (n) => world.sprites.some((s) => s !== except && s.name === n);
 
-/** Rename the cat: at most 24 characters, empty → "Kedi". */
-export function renameCat(world, name) {
-  world.meta.catName = String(name || '').trim().slice(0, 24) || 'Kedi';
-  return world.meta.catName;
-}
-
 /* ---------- the map: terrain and actors ---------- */
 
 const sp = (world, id) => (id ? world.byId.get(id) : null);
@@ -189,10 +183,9 @@ export function resize(world, n) {
     kept.push({ ...a, x, y });
   });
   world.actors = kept;
-  /* favourite spots follow the map (every cat's, the current one's included) */
-  const shiftFavs = (life) => { if (life?.favs) life.favs = life.favs.map((f) => ({ ...f, x: f.x + ox, y: f.y + oy })).filter((f) => inside(f.x, f.y)); };
-  shiftFavs(world.meta.life);
-  Object.values(world.meta.cats || {}).forEach((c) => shiftFavs(c.life));
+  /* Kedi's favourite spots follow the map */
+  const life = world.meta.life;
+  if (life?.favs) life.favs = life.favs.map((f) => ({ ...f, x: f.x + ox, y: f.y + oy })).filter((f) => inside(f.x, f.y));
   return { moved: [...new Set(moved)], shrink };
 }
 

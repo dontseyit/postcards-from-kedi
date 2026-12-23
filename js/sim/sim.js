@@ -63,7 +63,7 @@ export function createSim(world, { now = () => Date.now(), random = Math.random 
   let phase = 'day', light = lightOf('day'), lightAt = -Infinity;
   let lastSaid = '', pendingSay = '', lastSaidAt = -Infinity, calledAt = -Infinity, petLog = [], treatLog = [];
   let strokeAcc = 0, brushAcc = 0, brushStrokes = 0, lastActivity = '', lastAsleep = -Infinity, greetPending = false;
-  let L = world.meta.life = normLife(world.meta.life), lifeCat = world.meta.catId;
+  let L = world.meta.life = normLife(world.meta.life);
   const needs = { ...L.needs };
   let cat = null;
 
@@ -266,12 +266,6 @@ export function createSim(world, { now = () => Date.now(), random = Math.random 
 
   /* ---------- wishes ---------- */
 
-  function dropWish() {
-    if (!wish) return;
-    wish = null;
-    events.emit('wish', { kind: null });
-  }
-
   function fulfilWish() {
     const kind = wish.kind;
     wish = null; wishCool = t + WISH.coolDone;
@@ -458,7 +452,7 @@ export function createSim(world, { now = () => Date.now(), random = Math.random 
 
   /** How a touch on a zone feels: adds irritation, pushes emotion. Returns whether it was liked. */
   function touch(zone, kind) {
-    const c = cat, rolled = c.body.pose === 'roll', pref = TOUCH.rear[world.meta.catId] ?? 0, irr = TOUCH.irritation;
+    const c = cat, rolled = c.body.pose === 'roll', pref = TOUCH.rear, irr = TOUCH.irritation;
     const liked = zone === 'head' || zone === 'back' || (zone === 'rear' && pref >= 0) || (zone === 'belly' && rolled && level() >= 2);
     let add = zone === 'belly' ? (liked ? irr.bellyRolled : irr.belly) : zone === 'rear' ? (pref >= 0 ? irr.rearLiked : irr.rearDisliked) : irr[zone];
     if (kind === 'pat') add *= irr.pat / irr.back;
@@ -584,7 +578,7 @@ export function createSim(world, { now = () => Date.now(), random = Math.random 
       if (!cat) return null;
       const r = (v) => Math.round(v);
       return {
-        name: name(), catId: world.meta.catId,
+        name: name(),
         mood: moodView(), activity: activityView(),
         needs: { energy: r(needs.energy), hunger: r(needs.hunger), thirst: r(needs.thirst), fun: r(needs.fun), love: r(needs.love) },
         pins: { thirst: !targets.water.length, hunger: !targets.food.length && !items.treat },
@@ -734,10 +728,7 @@ export function createSim(world, { now = () => Date.now(), random = Math.random 
     /** Call after any edit: re-reads tags, habitats and actors; a curious cat goes to sniff what is new. */
     worldChanged() {
       const resized = world.width !== W || world.height !== H;
-      if (world.meta.catId !== lifeCat) {           /* another cat moved in (a switch, or undoing one): take up its life */
-        lifeCat = world.meta.catId;
-        L = world.meta.life = normLife(world.meta.life); Object.assign(needs, L.needs); dropWish();
-      } else world.meta.life = L;                   /* same cat: the live record stays the truth */
+      world.meta.life = L;                          /* the live record stays the truth */
       readWorld();
       const key = JSON.stringify(world.actors);
       if (resized || key !== actorsKey) {
@@ -762,7 +753,6 @@ export function createSim(world, { now = () => Date.now(), random = Math.random 
     /**
      * Bring the cat's life record up to date (needs, time) and return it. It is world.meta.life itself, updated
      * in place, so `world.meta.life = sim.life()` is harmless and toJSON(world) saves it; copy it before keeping it.
-     * worldChanged() tells a cat switch by world.meta.catId, not by this object.
      */
     life() {
       return Object.assign(L, lifeRecord(L, needs, now()));

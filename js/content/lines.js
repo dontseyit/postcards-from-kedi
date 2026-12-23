@@ -6,7 +6,7 @@
 // {total} a number · {level} a bond level name · {perk} the matching bond.perk.N line.
 //
 // Keys (one line or several variants each):
-//   look, noCat, rename
+//   look, noCat
 //   go.wander go.nap go.drink go.eat {thing="food"} go.treat go.play go.sit {thing="shade"} go.fav go.favBy {thing}
 //     go.fish go.sniff go.rub {thing="tree"} go.come go.visit go.askfood
 //   calm, sit, sit.by {thing}, sit.garden, sit.arrive {thing}, loaf, groom, zoomies, zoomies.end, sniff, watch {creature}
@@ -27,7 +27,6 @@
 //   wish.food / wish.play / wish.pets (short labels), wish.start.*, wish.done.*, wish.expire.*
 //   gift.found {gift}, gift.leave {gift}, gift.drop.you {gift}, gift.drop.home {gift, home}, gift.kept {gift, total}, gift.keptFirst {gift}
 //   bond.up {level, perk}, bond.perk.1, bond.perk.2, bond.perk.3
-//   cat.moveIn {name, world, was}, cat.back {name, world, was}
 
 /** Gift kind → the phrase the lines use. */
 export const GIFT_NAMES = { leaf: 'a leaf', feather: 'a feather', flower: 'a flower', pebble: 'a shiny pebble', stick: 'a little stick', shell: 'a snail shell' };
@@ -36,7 +35,6 @@ export const GIFT_NAMES = { leaf: 'a leaf', feather: 'a feather', flower: 'a flo
 export const LINES = {
   look: ['{name} is looking around.'],
   noCat: ['This garden has no cat yet. Place one in Build.'],
-  rename: ['{name} likes the new name.'],
 
   'go.wander': ['{name} is exploring.', "{name} wanders off to see what's around.", '{name} goes for a stroll.', '{name} trots off, tail up.'],
   'go.nap': ['{name} is sleepy and looks for a nap spot.'],
@@ -176,8 +174,6 @@ export const LINES = {
   'bond.perk.2': ['{name} may follow you around, roll over for belly rubs and bring you gifts.'],
   'bond.perk.3': ['{name} greets you, brings more gifts and naps near you.'],
 
-  'cat.moveIn': ['{name} moves into {world}. {was} keeps its bond here for when you switch back.'],
-  'cat.back': ['{name} is back in {world}. {was} keeps its bond here too.'],
 };
 
 /* the words the old code used when a slot had nothing to say */
