@@ -16,3 +16,6 @@ export function png(w, h, rgbAt) {
 }
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** FNV-1a of some bytes, for pinning a picture in a test. */
+export const fnv = (data) => { let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
