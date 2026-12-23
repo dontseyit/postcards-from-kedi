@@ -92,10 +92,10 @@ export function unpack(text) {
 }
 
 /** The link to send: opens the site with this cat visiting. */
-export const linkFor = (cat) => `${SITE}#${pack(cat, LINK)}`;
+export const linkFor = (cat, site = SITE) => `${site}#${pack(cat, LINK)}`;
 
 /** The same for a QR code, in the segments that make it smallest (see qr.js). */
-export const codeFor = (cat, kind = QR, life = null) => [['alpha', SITE.toUpperCase()], ['byte', '#'], ['digits', pack(cat, kind, life)]];
+export const codeFor = (cat, { kind = QR, life = null, site = SITE } = {}) => [['alpha', site.toUpperCase()], ['byte', '#'], ['digits', pack(cat, kind, life)]];
 
 /**
  * A name as it is stored: trimmed, 1 to 12 characters and at most 24 bytes, with no control or direction characters.

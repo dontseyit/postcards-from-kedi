@@ -128,7 +128,8 @@ async function codes() {
   const p = await browser.page({ width: 1440, height: 900, dpr: 1 });
   await p.go(`${browser.url}next/codes.html`);
   check('the page with the codes', (await p.until(`document.querySelectorAll('[data-code]').length`)) === SAMPLES.length);
-  check('its links are the cats\' own', (await p.evaluate(`[...document.querySelectorAll('.cat a')].map((a) => a.href).join()`)) === SAMPLES.map(linkFor).join());
+  check('its links are the cats\' own, at this address', (await p.evaluate(`[...document.querySelectorAll('.cat a')].map((a) => a.href).join()`)) === SAMPLES.map((cat) => linkFor(cat, browser.url)).join());
+  check('its codes open the address it is served from', (await p.evaluate(`document.querySelector('[data-site]').textContent`)).includes(browser.url));
   await sleep(500); await p.shot('shots/next-codes.png');
   check('the codes: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();

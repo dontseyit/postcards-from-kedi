@@ -49,6 +49,8 @@ export default [
     assert.deepEqual(SAMPLES.map((c) => pack(c)), PINNED);
     assert.equal(linkFor(SAMPLES[0]), 'https://postcardsfromkedi.com/#153217078801362675423038528747245331076930863799229879438499');
     assert.deepEqual(codeFor(SAMPLES[0]), [['alpha', 'HTTPS://POSTCARDSFROMKEDI.COM/'], ['byte', '#'], ['digits', PINNED[0]]]);
+    assert.deepEqual(codeFor(SAMPLES[0], { site: 'http://192.168.1.23:8000/' })[0], ['alpha', 'HTTP://192.168.1.23:8000/']);
+    assert.ok(linkFor(SAMPLES[0], 'http://192.168.1.23:8000/').startsWith('http://192.168.1.23:8000/#1532'));
   }],
   ['2,000 random cats survive the trip', () => {
     const rnd = mulberry32(11);

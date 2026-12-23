@@ -13,6 +13,7 @@
   canvas { image-rendering: pixelated; vertical-align: bottom; }
   a { color: inherit; overflow-wrap: anywhere; }
   .cats { display: flex; flex-wrap: wrap; gap: 32px; }
+  [data-site] { margin: 0 0 24px; }
   .cat { width: 320px; }
   .cat canvas { display: block; margin-bottom: 12px; }
   [data-code] { width: 320px; image-rendering: auto; }
@@ -22,12 +23,13 @@
     body { padding: 0; }
     .cats { gap: .8cm; }
     .cat { width: 5cm; break-inside: avoid; }
-    .cat > :not([data-code]), .rest { display: none; }
+    .cat > :not([data-code]), .rest, [data-site] { display: none; }
     [data-code] { width: 5cm; margin: 0; }
   }
 </style>
 </head>
 <body>
+<p data-site></p>
 <div class="cats"></div>
 <div class="rest"></div>
 <script type="module">
@@ -39,6 +41,8 @@ import { qrPixels, QR_LOOKS } from './js/travel/qrlook.js';
 import { FRAMES, catKeys, catHex, catSmall } from './js/travel/look.js';
 import { bakePixels } from '../js/render/bake.js';
 
+const site = `${location.origin}/`;   // the codes open the copy of the game this page came from
+document.querySelector('[data-site]').textContent = `These codes open ${site}`;
 const make = (tag, props, ...children) => { const el = Object.assign(document.createElement(tag), props); el.append(...children); return el; };
 function drawn(cat, frame, size, kitten) {
   const c = bakePixels(catKeys(cat, frame, kitten), catHex(cat));
@@ -46,7 +50,7 @@ function drawn(cat, frame, size, kitten) {
   return c;
 }
 function code(cat) {
-  const { w, data } = qrPixels(codeFor(cat), QR_LOOKS[cat.style], catSmall(cat)), scale = 4;   // sharp enough on paper
+  const { w, data } = qrPixels(codeFor(cat, { site }), QR_LOOKS[cat.style], catSmall(cat)), scale = 4;   // sharp enough on paper
   const one = make('canvas', { width: w, height: w }), big = make('canvas', { width: w * scale, height: w * scale }), ctx = big.getContext('2d');
   one.getContext('2d').putImageData(new ImageData(data, w, w), 0, 0);
   ctx.imageSmoothingEnabled = false; ctx.drawImage(one, 0, 0, big.width, big.height);
@@ -55,7 +59,7 @@ function code(cat) {
 }
 
 for (const cat of SAMPLES) {
-  const link = linkFor(cat);
+  const link = linkFor(cat, site);
   document.querySelector('.cats').append(make('section', { className: 'cat' }, make('h2', { textContent: cat.name }), drawn(cat, 'sit', 8), code(cat), make('a', { href: link, textContent: link })));
 }
 const rest = document.querySelector('.rest');
