@@ -35,11 +35,15 @@ export default [
     assert.ok(files.length <= 40, `${files.length} files`);
     assert.ok(size <= 120, `${size.toFixed(1)} KB`);
   }],
+  ['the styles and the code agree on where the strip hangs', () => {
+    const [, query] = read('next/js/ui/strip.js').match(/WIDE = '([^']+)'/);
+    assert.ok(read('next/css/strip.css').includes(`@media ${query} {`), query);
+  }],
   ['the preview stays out of search', () => {
     assert.match(read('next/index.html'), /<meta name="robots" content="noindex">/);
   }],
   ['a cat link at the root is passed on', () => {
-    const page = read('index.html'), found = page.match(/<script>\/(.+?)\/\.test\(location\.hash\)/);
+    const page = read('index.html'), found = page.match(/<script>.*?\/(.+?)\/\.test\(location\.hash\)/);
     assert.ok(found, 'the line is there');
     assert.ok(found.index < page.indexOf('<link'), 'before anything is loaded');
     const isCat = new RegExp(found[1]), digits = '103000264918269229312352213361583999748112020243517603337368';

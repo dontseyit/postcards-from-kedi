@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { tileFor, focusFor, cornerFor } from '../next/js/render/scene.js';
 
 const SMALL = { width: 20, height: 20 }, LARGE = { width: 64, height: 64 }, BARE = { top: 0, right: 0, bottom: 0, left: 0 };
-const STRIP = { ...BARE, bottom: 180 };
+const STRIP = { ...BARE, bottom: 200 }, SIDE = { ...BARE, right: 312 };   // as the page has them: upright, and held sideways
 /** What shows in the area the strip leaves free, in tiles. */
 function shown(focus, view, tile, world) {
   const { x, y } = cornerFor(focus, view, tile, world), { width, height, dpr, inset } = view;
@@ -33,8 +33,8 @@ export default [
     }
   }],
   ['turning the phone keeps both cats in sight', () => {
-    for (const [width, height] of [[390, 844], [844, 390], [360, 640]]) for (const zoom of ['home', 'arrival']) for (const [x, y] of [[0.5, 0.5], [16.5, 0.5], [8.5, 9.5], [0.5, 16.5], [16.5, 16.5]]) {
-      const view = { width, height, dpr: 3, inset: STRIP }, tile = tileFor({ ...view, world: SMALL, zoom }), cats = [{ x, y }, { x: x + 3, y: y + 3 }];
+    for (const [width, height, inset] of [[390, 844, STRIP], [852, 340, SIDE], [667, 331, SIDE], [360, 640, STRIP]]) for (const zoom of ['home', 'arrival']) for (const [x, y] of [[0.5, 0.5], [16.5, 0.5], [8.5, 9.5], [0.5, 16.5], [16.5, 16.5]]) {
+      const view = { width, height, dpr: 3, inset }, tile = tileFor({ ...view, world: SMALL, zoom }), cats = [{ x, y }, { x: x + 3, y: y + 3 }];
       const s = shown(focusFor(cats, view, tile), view, tile, SMALL);
       cats.forEach((c) => assert.ok(s.left <= c.x - 0.5 && s.right >= c.x + 0.5 && s.top <= c.y - 0.5 && s.bottom >= c.y + 0.5, `${width}×${height} ${zoom}, cat at ${c.x},${c.y}: ${JSON.stringify(s)}`));
     }

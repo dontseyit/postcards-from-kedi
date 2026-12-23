@@ -26,10 +26,13 @@ export function arrive({ hash, keep, rnd, now }) {
   return { mine: cats.find((c) => c.id === out) ?? cats[0] ?? kitten, guests, owner, news, saved: keep.saveVisits({ day, guests, kitten }) };
 }
 
-/** Keep the kitten: it becomes my cat and goes out. It leaves the visits only once it is safely stored. @returns {boolean} */
-export function keepKitten(keep) {
-  const { cats } = keep.me(), visits = keep.visits(), { kitten } = visits;
-  if (!kitten || !keep.saveMe({ cats: [...cats, kitten], out: kitten.id })) return false;
-  keep.saveVisits({ ...visits, kitten: null });
+/**
+ * Keep the kitten on the screen: it becomes my cat and goes out. It leaves the visits only once it is safely stored.
+ * @returns {boolean} whether it is stored, also when another tab did it
+ */
+export function keepKitten(keep, kitten) {
+  const { cats } = keep.me();
+  if (!cats.some((c) => c.id === kitten.id) && !keep.saveMe({ cats: [...cats, kitten], out: kitten.id })) return false;
+  keep.saveVisits({ ...keep.visits(), kitten: null });
   return true;
 }

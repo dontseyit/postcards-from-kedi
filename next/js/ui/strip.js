@@ -1,6 +1,6 @@
 // The strip of paper: a name, the time, a log that new lines feed into, and one button.
 
-const WIDE = '(min-width: 900px)', KEEP = { phone: 4, wide: 12 };
+const WIDE = '(min-width: 900px), (min-width: 640px) and (max-height: 500px)', KEEP = { phone: 4, wide: 12 };
 const clock = () => { const d = new Date(); return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'); };
 
 /** @param {HTMLElement} root the element with data-strip, as written in index.html */

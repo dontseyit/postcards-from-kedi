@@ -75,11 +75,22 @@ export default [
   ['my own cat comes home', () => {
     const { open, keep } = browser(), { mine } = open();
     assert.equal(open(link(mine)).news, 'home', 'before it is kept');
-    assert.equal(keepKitten(keep), true);
+    assert.equal(keepKitten(keep, mine), true);
     const home = open(link(mine));
     assert.deepEqual([home.news, home.guests, home.owner, home.mine], ['home', [], true, mine]);
     assert.deepEqual(keep.me(), { cats: [mine], out: mine.id });
-    assert.equal(keepKitten(keep), false, 'nothing left to keep');
+  }],
+  ['kept in two tabs', () => {
+    const { open, keep } = browser(), one = open(link(SAMPLES[1])), two = open(link(SAMPLES[1]));
+    assert.deepEqual([keepKitten(keep, two.mine), keepKitten(keep, one.mine)], [true, true]);
+    assert.deepEqual(keep.me(), { cats: [one.mine], out: one.mine.id });
+  }],
+  ['room again after a visit that was not stored', () => {
+    const { open, keep, storage } = browser(), write = storage.setItem;
+    storage.setItem = () => { throw new Error('QuotaExceededError'); };
+    const { mine, saved } = open(link(SAMPLES[1]));
+    storage.setItem = write;
+    assert.deepEqual([saved, keepKitten(keep, mine), keep.me().cats], [false, true, [mine]]);
   }],
   ['the next day', () => {
     const { open } = browser(), { mine } = open(link(SAMPLES[1])), next = open('', 1);
@@ -100,13 +111,13 @@ export default [
     for (const storage of [null, full]) {
       const { open, keep } = browser(storage), seen = open(link(SAMPLES[1]));
       assert.deepEqual([seen.guests, seen.mine.name, seen.saved], [[SAMPLES[1]], 'Kedi', false]);
-      assert.equal(keepKitten(keep), false);
+      assert.equal(keepKitten(keep, seen.mine), false);
     }
   }],
   ['a kitten is not lost when keeping it fails', () => {
     const { open, keep, storage } = browser(), { mine } = open(), write = storage.setItem;
     storage.setItem = () => { throw new Error('QuotaExceededError'); };
-    assert.equal(keepKitten(keep), false);
+    assert.equal(keepKitten(keep, mine), false);
     storage.setItem = write;
     assert.deepEqual(open().mine, mine);
   }],
@@ -117,14 +128,14 @@ export default [
       storage.setItem('next:kedi:me', text); storage.setItem('next:kedi:visits', text);
       const { open, keep } = browser(storage), { mine, owner, guests } = open();
       assert.deepEqual([mine.name, owner, guests], ['Kedi', false, []], text);
-      assert.equal(keepKitten(keep), true, text);
+      assert.equal(keepKitten(keep, mine), true, text);
       assert.deepEqual(keep.me(), { cats: [mine], out: mine.id }, text);
       if (text.includes(wrong)) assert.ok(storage.getItem('next:kedi:me').includes(wrong), 'the unreadable cat is still there');
     }
   }],
   ['the live game is untouched', () => {
     const { open, keep, storage } = browser();
-    open(link(SAMPLES[1])); keepKitten(keep); open('', 1);
+    keepKitten(keep, open(link(SAMPLES[1])).mine); open('', 1);
     assert.deepEqual([...storage._m.keys()].sort(), ['next:kedi:me', 'next:kedi:visits']);
   }],
 ];

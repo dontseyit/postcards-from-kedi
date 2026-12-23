@@ -178,7 +178,7 @@ The working mockup is `.claude/redesign/mockups/c.html` on the owner's machine. 
 | Red is used for | the main action, the prompt sign and the current choice; nothing else |
 | Type | Doto 900 at 24px for the cat's name and headings only; DM Mono 400 and 500 at 13px for everything else |
 | Phone | strip at the bottom, 12px from each side, torn at the top; at least 130px of garden always shows above it |
-| From 900px wide | strip 284px wide, hanging from the top, 28px from the right edge, torn at the bottom |
+| From 900px wide, and on a phone held sideways (from 640px wide, up to 500px high) | strip 284px wide, hanging from the top, 28px from the right edge, torn at the bottom |
 | Lines | 1px dashed rules, 1px dotted leaders |
 | Controls | 32 to 36px tall on phones, 24 to 26px with a mouse; the touch area grows to 44px where it doesn't overlap another |
 | Motion | new lines feed in over 240ms in five steps; press 90ms; underline 150ms; none under reduced motion |
@@ -318,7 +318,7 @@ During the preview the new keys start with `next:`, and worlds are copied before
 | | Limit | Today | Step 1 |
 |---|---|---|---|
 | Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 96 KB |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB |
 | One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms |
 | One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms |
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/^#\d{20}/.test(location.hash) && location.replace('next/' + location.hash)</script>
+<script>(onhashchange = () => /^#\d{20}/.test(location.hash) && location.replace('next/' + location.hash))()</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Postcards from Kedi: look after a pixel cat in a world you make</title>
 <meta name="description" content="A small browser game where you pet, feed and play with a pixel cat in a world you can change or build, then keep the moment as a postcard.">

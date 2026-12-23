@@ -28,7 +28,7 @@ let zoom = owner && !visitor ? 'home' : 'arrival';
 /* ---------- the strip ---------- */
 
 function keepIt() {
-  if (!keepKitten(keep)) { strip.print(NOT_KEPT); return; }
+  if (!keepKitten(keep, mine)) { strip.print(NOT_KEPT); return; }
   strip.name(mine.name); strip.action(null); strip.print('Kept');
   zoom = 'home'; fit();
 }
@@ -36,7 +36,7 @@ function keepIt() {
 strip.name((visitor ?? mine).name);
 strip.print(visitor ? `${visitor.name} is visiting` : line('look', { name: mine.name }));
 if (news === 'unread') strip.print(UNREAD);
-if (!saved) strip.print(NOT_KEPT);
+if (!saved && !owner) strip.print(NOT_KEPT);
 if (!owner) { if (visitor) sim.on('met', () => strip.action('Keep this kitten', keepIt)); else strip.action('Keep this kitten', keepIt); }
 let quietUntil = now + SAY_GAP;
 sim.on('say', ({ text }) => { if (Date.now() >= quietUntil) { quietUntil = Date.now() + SAY_GAP; strip.print(text); } });
@@ -47,14 +47,13 @@ function fit() {
   scene.resize({ width: garden.clientWidth, height: garden.clientHeight, dpr: devicePixelRatio, zoom, inset: strip.inset() });
   scene.draw(sim.state, 0);   // at once: a canvas that changes size is empty
 }
-let last = performance.now();
+let last = performance.now(), failed = false;
 function frame(at) {
+  requestAnimationFrame(frame);   // first, so one bad frame never stops the garden
   const dt = Math.max(0, at - last) / 1000;
   last = at;
-  sim.update(dt); scene.draw(sim.state, dt);
-  requestAnimationFrame(frame);
+  try { sim.update(dt); scene.draw(sim.state, dt); } catch (err) { if (!failed) { failed = true; console.error(err); } }
 }
-fit();
 requestAnimationFrame((at) => {
   frame(at);
   const fonts = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/fonts.css' });
@@ -68,3 +67,5 @@ requestAnimationFrame((at) => {
 if (saved && news) history.replaceState(null, '', location.pathname + location.search);   // the visit is stored; keep the link while it isn't
 addEventListener('hashchange', () => location.reload());
 if (new URLSearchParams(location.search).has('debug')) globalThis.kedi = { sim, scene, arrival };
+
+fit();   // the first picture; last, so everything else is in place if it fails
