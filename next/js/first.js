@@ -20,8 +20,8 @@ const visitor = news === 'home' ? null : guests.at(-1) ?? null;
 
 const world = fromJSON(STARTERS[mine.style]);
 const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))]);
-const canvas = document.querySelector('[data-world]'), paper = document.querySelector('[data-strip]');
-const scene = createScene(canvas, world, { day: dayOf(now), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+const garden = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
+const scene = createScene(garden.querySelector('canvas'), world, { day: dayOf(now), reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper);
 let zoom = owner && !visitor ? 'home' : 'arrival';
 
@@ -44,7 +44,7 @@ sim.on('say', ({ text }) => { if (Date.now() >= quietUntil) { quietUntil = Date.
 /* ---------- drawing ---------- */
 
 function fit() {
-  scene.resize({ width: canvas.clientWidth, height: canvas.clientHeight, dpr: devicePixelRatio, zoom, inset: strip.inset() });
+  scene.resize({ width: garden.clientWidth, height: garden.clientHeight, dpr: devicePixelRatio, zoom, inset: strip.inset() });
   scene.draw(sim.state, 0);   // at once: a canvas that changes size is empty
 }
 let last = performance.now();
@@ -60,7 +60,7 @@ requestAnimationFrame((at) => {
   const fonts = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/fonts.css' });
   document.head.append(fonts);
   const watch = new ResizeObserver(fit);
-  watch.observe(canvas); watch.observe(paper);
+  watch.observe(garden); watch.observe(paper);
 });
 
 /* ---------- the address ---------- */

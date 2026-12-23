@@ -315,14 +315,14 @@ During the preview the new keys start with `next:`, and worlds are copied before
 
 ### Budgets
 
-| | Limit | Today |
-|---|---|---|
-| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB |
-| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one |
-| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one |
+| | Limit | Today | Step 1 |
+|---|---|---|---|
+| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 96 KB |
+| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms |
+| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms |
 
-Terrain is drawn once to its own layer and redrawn only when it changes. Fonts load after the first frame.
+Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
 
 ### Page counts
 

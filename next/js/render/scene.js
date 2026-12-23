@@ -1,6 +1,8 @@
 // Draws the garden: the ground on a layer of its own, then creatures and cats by depth, their marks and the day's light,
-// through a camera that keeps the cats in sight. Pixels stay square: a tile is always a multiple of 16 device pixels.
-// Positions are in tiles and name the centre of a thing; corners and layers are in device pixels.
+// through a camera that keeps the cats in sight. The canvas holds one pixel for each pixel of the drawings, 16 to a tile,
+// and the browser enlarges it: a phone's whole screen is about 130 × 280 of them, so a frame costs next to nothing.
+// The enlarging is by a whole number of device pixels, so they stay square.
+// Positions are in tiles and name the centre of a thing; the camera's corner is in device pixels.
 
 import { createBaker, bakePixels, bakeIcon, makeCanvas } from '../../../js/render/bake.js';
 import { activePalette } from '../../../js/world/format.js';
@@ -43,7 +45,7 @@ export function cornerFor(focus, view, tile, world) {
 export function createScene(canvas, world, { day, reduced }) {
   const ctx = canvas.getContext('2d'), baker = createBaker(), W = world.width, H = world.height;
   const ground = makeCanvas(W * ART, H * ART), tops = new Set(bigBlocks(world)), baked = new Map();
-  let view = null, tile = ART, corner = null, painted = null;
+  let view = null, tile = ART, corner = null, left = 0, top = 0, painted = null;   // left, top: the drawing pixel in the canvas's corner
 
   /** ponytail: the whole ground again on every frame change; only the moving tiles if that is ever too slow. */
   function paintGround(tick) {
@@ -63,20 +65,21 @@ export function createScene(canvas, world, { day, reduced }) {
     return baked.get(key);
   }
 
-  /** A picture with its top left at a tile position, `size` device pixels wide, on the grid of the drawing. */
-  function blit(img, x, y, size = tile, flip = false) {
-    const left = Math.round(x * ART) * tile / ART - corner.x, top = Math.round(y * ART) * tile / ART - corner.y;
-    if (!flip) { ctx.drawImage(img, left, top, size, size); return; }
-    ctx.save(); ctx.translate(left + size, top); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, size, size); ctx.restore();
+  /** A picture with its top left at a tile position, `size` drawing pixels wide. */
+  function blit(img, x, y, size = ART, flip = false) {
+    const px = Math.round(x * ART) - left, py = Math.round(y * ART) - top;
+    if (!flip) { ctx.drawImage(img, px, py, size, size); return; }
+    ctx.save(); ctx.translate(px + size, py); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, size, size); ctx.restore();
   }
 
   function drawCat({ cat, x, y, face, pose, step, marks }, tick) {
+    const px = Math.round(x * ART) - left, py = Math.round(y * ART) - top;
     ctx.globalAlpha = 0.16; ctx.fillStyle = '#1c1b19';   // a soft shadow on the ground
-    ctx.beginPath(); ctx.ellipse(x * tile - corner.x, (y + 0.44) * tile - corner.y, tile * 0.34, tile * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(px - 6, py + 7, 12, 1); ctx.fillRect(px - 5, py + 8, 10, 1);
     ctx.globalAlpha = 1;
-    blit(catImage(cat, poseFrame(pose, step, reduced ? 0 : tick + cat.id % 7)), x - 0.5, y - 0.5, tile, face < 0);  // cats don't blink together
+    blit(catImage(cat, poseFrame(pose, step, reduced ? 0 : tick + cat.id % 7)), x - 0.5, y - 0.5, ART, face < 0);  // cats don't blink together
     if (marks.includes('zzz') && world.cat?.zzz && (reduced || tick % 4 !== 3)) blit(baker.get(world, world.cat.zzz), x - (face < 0 ? 0.85 : 0.15), y - 1.4);
-    if (marks.includes('fright')) blit(bakeIcon(ICONS.fright), x - 0.38, y - 1.45, Math.round(tile * 0.75 / 8) * 8);
+    if (marks.includes('fright')) blit(bakeIcon(ICONS.fright), x - 0.5, y - 1.5);
   }
 
   function follow(cats, dt) {
@@ -94,9 +97,11 @@ export function createScene(canvas, world, { day, reduced }) {
   return {
     /** @param {{width, height, dpr, zoom, inset:{top, right, bottom, left}}} next in CSS pixels; inset is what the paper covers */
     resize(next) {
-      const size = tileFor({ ...next, world }), w = Math.round(next.width * next.dpr), h = Math.round(next.height * next.dpr);
+      const size = tileFor({ ...next, world }), unit = size / ART;
+      const w = Math.ceil(next.width * next.dpr / unit) + 1, h = Math.ceil(next.height * next.dpr / unit) + 1;   // one more, for moving by less than a pixel
       if (canvas.width !== w || canvas.height !== h || size !== tile) corner = null;   // a new window or scale: no gliding there
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      canvas.style.width = `${w * unit / next.dpr}px`; canvas.style.height = `${h * unit / next.dpr}px`;
       view = next; tile = size;
     },
     draw(state, dt) {
@@ -104,14 +109,15 @@ export function createScene(canvas, world, { day, reduced }) {
       const cats = state.cats.map((c) => ({ ...c, x: whole(c.x), y: whole(c.y) }));
       if (painted !== tick) { paintGround(tick); painted = tick; }
       follow(cats, dt);
-      const exact = corner;
-      corner = { x: Math.round(exact.x), y: Math.round(exact.y) };
+      const unit = tile / ART, x = Math.round(corner.x), y = Math.round(corner.y);
+      left = Math.floor(x / unit); top = Math.floor(y / unit);
+      canvas.style.transform = `translate(${(left * unit - x) / view.dpr}px, ${(top * unit - y) / view.dpr}px)`;
       ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = activePalette(world).hex[world.background];
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(ground, -corner.x, -corner.y, W * tile, H * tile);
+      ctx.drawImage(ground, -left, -top);
       const bodies = [
-        ...state.creatures.map((c) => ({ y: c.y, draw: () => blit(baker.get(world, frameOf(world, world.byId.get(c.sprite), reduced ? 0 : c.frame)), whole(c.x) - 0.5, whole(c.y) - 0.5, tile, c.face < 0) })),
+        ...state.creatures.map((c) => ({ y: c.y, draw: () => blit(baker.get(world, frameOf(world, world.byId.get(c.sprite), reduced ? 0 : c.frame)), whole(c.x) - 0.5, whole(c.y) - 0.5, ART, c.face < 0) })),
         ...cats.map((c) => ({ y: c.y + 0.001, draw: () => drawCat(c, tick) })),
       ];
       bodies.sort((a, b) => a.y - b.y).forEach((b) => b.draw());
@@ -120,7 +126,6 @@ export function createScene(canvas, world, { day, reduced }) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.globalAlpha = 1;
       }
-      corner = exact;
     },
     /** After the world's drawings or colours changed. */
     invalidate() { baker.clear(); painted = null; },
