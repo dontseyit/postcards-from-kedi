@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Nothing here is built yet.
+23 December 2026. Status: approved by the owner on 23 December 2026. Step 1 is built and merged into local `main`; nothing is pushed, and pushing is the owner's alone.
 
 For the new app this document replaces `docs/product.md` wherever the two disagree. `product.md` still describes the live game until launch.
 
@@ -132,7 +132,7 @@ If anything fails, the page behaves as if there were no scan, and the strip says
 
 ### Who is this cat?
 
-- Same id, higher revision: update the stored copy. Same or lower: change nothing.
+- Same id, same or higher revision: update the stored copy. Lower: change nothing. (Same, because revisions stop at 255.)
 - One of my own cats: it has come home. Greet it; never add a copy. If the link is newer, offer "Use this version".
 - A passport asks "Is this your cat?" before anything is added.
 - Anyone can forge a cat. There is nothing to steal, so this is accepted.

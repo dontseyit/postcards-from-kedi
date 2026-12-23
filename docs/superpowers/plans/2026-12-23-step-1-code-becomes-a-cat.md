@@ -576,6 +576,8 @@ export function createScene(canvas, world, { day, reduced })     // → {resize(
 
 ### Task 10: On real phones
 
+> **Changed on 23 December 2026:** the owner merged step 1 into local `main` and wants nothing pushed. Phones test a copy served from this computer: `/next/codes.html` now makes codes for the address it is opened at. Step 2 below no longer applies.
+
 The codes hold the final address, so phones can only be tested once `next/` and the line in `index.html` are on `main`. **Ask the owner before merging or pushing.** The live game stays as it is for everyone without a cat link.
 
 - [ ] **Step 1: Full check.** `node tests/run.mjs`, `node tests/tools/codes.mjs`, `node tests/tools/page.mjs` and `node tests/tools/load.mjs` all pass on the branch.
