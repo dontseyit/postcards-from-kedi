@@ -3,13 +3,13 @@
 
 import assert from 'node:assert/strict';
 import { createKeep } from '../next/js/keep/store.js';
-import { ROOM, change, markSent, markSaved, markOffered, adopt, letOut, sendHome, forgetAll, offerPassport } from '../next/js/keep/mine.js';
+import { ROOM, leave, change, markSent, markSaved, markOffered, adopt, letOut, sendHome, forgetAll, offerPassport } from '../next/js/keep/mine.js';
 import { pack } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
 
 const [KEDI, BONCUK, DUMAN, ZEYTIN] = SAMPLES, ME = 'next:kedi:me', NO_GIFTS = [0, 0, 0, 0, 0, 0];
-const own = (cat, more = {}) => ({ cat, life: { bond: 0, gifts: NO_GIFTS }, sent: false, changed: false, saved: false, offered: null, ...more });
+const own = (cat, more = {}) => ({ cat, life: { bond: 0, gifts: NO_GIFTS }, sent: false, changed: false, saved: false, offered: null, rest: null, today: { day: 0, did: [] }, ...more });
 /** A browser that owns these cats, the first one out. */
 function home(...cats) {
   const storage = memoryStorage(), keep = createKeep(storage);
@@ -31,6 +31,18 @@ export default [
     Object.assign(text.cats[0], { sent: 'yes', changed: 1, saved: {}, offered: 'x' });
     storage.setItem(ME, JSON.stringify(text));
     assert.deepEqual(keep.me().cats, [own(KEDI)]);
+  }],
+  ['how it was when the page was left', () => {
+    const { storage, keep, of } = home(own(KEDI, { life: { bond: 9, gifts: [1, 0, 0, 0, 0, 0] }, sent: true }), BONCUK), text = () => JSON.parse(storage.getItem(ME));
+    const needs = { energy: 61.23456, hunger: 40, thirst: 30, fun: 55, love: 50 }, left = leave(keep, KEDI.id, { at: 1000, needs });
+    assert.deepEqual(left, own(KEDI, { life: { bond: 9, gifts: [1, 0, 0, 0, 0, 0] }, sent: true, rest: { at: 1000, needs: { ...needs, energy: 61.2 } } }));
+    assert.deepEqual([of(KEDI), of(BONCUK)], [left, own(BONCUK)]);
+    assert.equal(leave(keep, DUMAN.id, { at: 1000, needs }), null, 'not mine');
+    for (const rest of [5, { at: 'x', needs }, { at: 1000 }, { at: 1000, needs: { ...needs, fun: null } }, { at: 1000, needs: { ...needs, love: 400 } }]) {
+      const broken = text(); broken.cats[0].rest = rest; broken.cats[0].today = { day: 'x', did: 7 };
+      storage.setItem(ME, JSON.stringify(broken));
+      assert.deepEqual([of(KEDI).rest, of(KEDI).today], [null, { day: 0, did: [] }], JSON.stringify(rest));
+    }
   }],
   ['two tabs change one cat', () => {
     const { storage, of } = home(KEDI), a = createKeep(storage), b = createKeep(storage);

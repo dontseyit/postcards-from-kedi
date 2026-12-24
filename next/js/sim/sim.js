@@ -5,6 +5,7 @@
 import { createEmitter } from '../../../js/core/emitter.js';
 import { bfs, N4 } from '../../../js/core/grid.js';
 import { CAT_TAGS, cellsFor, catActor, sprite, spriteAt, isOpenIdx, inBounds, hasTag } from '../../../js/world/query.js';
+import { NEEDS_DEFAULT } from '../../../js/world/format.js';
 import { line } from '../../../js/content/lines.js';
 import { STEP, MAX_FRAME, EMOTION, MARK, SCARY, PAUSE } from '../../../js/sim/cat/tuning.js';
 import { phaseAt, lightOf } from '../../../js/sim/clock.js';
@@ -19,6 +20,7 @@ import { createThings } from './things.js';
 import { PARTS, behavioursFor, oldTraits, visitPlan } from '../mind/visit.js';
 import { MEETINGS } from '../mind/scenes.js';
 import { meet } from '../mind/meeting.js';
+import { comfortable } from '../mind/day.js';
 import { shownName } from '../travel/record.js';
 
 const AWAKE = 120;                     // seconds during which nobody naps, so that nobody sleeps through a visit
@@ -30,10 +32,11 @@ const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
 /**
  * @param {object} world from format.fromJSON
  * @param {{cat: import('../travel/record.js').Cat, role: 'mine'|'guest'}[]} residents mine first, the newest guest last
- * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[], meeting?: number|null}} [o]
+ * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[], meeting?: number|null, needs?: import('../mind/day.js').Needs}} [o]
+ *   needs: how mine is now.
  *   meeting: which meeting it is of mine and the newest guest; null when they have met today, and nothing is staged
  */
-export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: list = [], meeting = 1 } = {}) {
+export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: list = [], meeting = 1, needs = NEEDS_DEFAULT } = {}) {
   const W = world.width, H = world.height, events = createEmitter();
   const openGround = (i) => isOpenIdx(world, i), things = createThings(list, { w: W, h: H, open: openGround, time: () => t + acc });
   const openTile = (i) => openGround(i) && !things.closed(i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
@@ -55,7 +58,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       cat, role, traits, body, things, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0,
       floor: 0, lift: 0, pLift: 0, leaping: false, holds: null, holdsFor: null,   // the height it stands on, how high it is just now; what it carries, and during which run
       em: createEmotion(), brain: createBrain(behavioursFor(residents.length > 1 ? AWAKE : 0)),
-      needs: { energy: 85, hunger: 20, thirst: 25, fun: 70, love: 65 }, flags: {}, novel: [], items: {}, carry: null, wish: null,
+      needs: { ...(role === 'mine' ? needs : NEEDS_DEFAULT) }, flags: {}, novel: [], items: {}, carry: null, wish: null,
       w: W, h: H, world, creatures, rnd,
       get t() { return t; }, get phase() { return phase; },
       get life() { return { bowl: 100 }; },   // a new one each time: the bowl never empties
@@ -184,6 +187,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       asleep: !!run?.asleep, loafing: !!run?.loafing && c.body.pose === 'loaf', night: phase === 'night', traits: c.traits,
       effort: run?.play ? 'play' : c.moved > 0 ? 'walk' : 'idle', hasWater: cells.water.length > 0, hasFood: cells.food.length > 0,
     });
+    comfortable(c.needs);
     settle(c.em, STEP, phase);
     c.walking = false; c.moved = 0;
     if (c.leaping) c.move(STEP);         // first it lands
@@ -285,6 +289,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       acc += Math.min(dt, MAX_FRAME);
       while (acc >= STEP) { acc -= STEP; tick(); }
     },
+    /** Those of my cat. */
+    needs: () => ({ ...mine.needs }),
     get state() { return look(); },
   };
 }

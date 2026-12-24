@@ -34,6 +34,8 @@ export const change = (keep, id, patch) => put(keep, id, (own) => {
 
 export const markSent = (keep, id) => put(keep, id, (own) => ({ ...own, sent: true }));
 export const markSaved = (keep, id) => put(keep, id, (own) => ({ ...own, saved: true }));
+/** The page is left: how the cat is, to the tenth. @param {{at: number, needs: object}} rest */
+export const leave = (keep, id, { at, needs }) => put(keep, id, (own) => ({ ...own, rest: { at, needs: Object.fromEntries(Object.entries(needs).map(([need, v]) => [need, Math.round(v * 10) / 10])) } }));
 /** @param {number} day the day the passport was last offered */
 export const markOffered = (keep, id, day) => put(keep, id, (own) => ({ ...own, offered: day }));
 

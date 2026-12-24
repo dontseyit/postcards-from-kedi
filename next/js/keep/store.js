@@ -11,17 +11,22 @@ export function openStorage() {
 
 /**
  * One of my cats. sent: this version has been sent; changed: I made it mine; saved: it has a passport; offered: the day
- * a passport was last offered.
- * @typedef {{cat: import('../travel/record.js').Cat, life: {bond:number, gifts:number[]}, sent:boolean, changed:boolean, saved:boolean, offered:number|null}} Own
+ * a passport was last offered. rest: how it was when the page was last left; today: what we have done together that day.
+ * @typedef {{cat: import('../travel/record.js').Cat, life: {bond:number, gifts:number[]}, sent:boolean, changed:boolean, saved:boolean, offered:number|null,
+ *   rest: {at: number, needs: import('../mind/day.js').Needs}|null, today: {day: number, did: string[]}}} Own
  */
 /** @returns {Own} a cat that has just become mine */
-export const newOwn = (cat, life = { bond: 0, gifts: [0, 0, 0, 0, 0, 0] }) => ({ cat, life, sent: false, changed: false, saved: false, offered: null });
+export const newOwn = (cat, life = { bond: 0, gifts: [0, 0, 0, 0, 0, 0] }) => ({ cat, life, sent: false, changed: false, saved: false, offered: null, rest: null, today: { day: 0, did: [] } });
 
 const read = (code) => unpack(code)?.cat ?? null;
+const NEEDS = ['energy', 'hunger', 'thirst', 'fun', 'love'], list = (value) => (Array.isArray(value) ? value : []);
+const readRest = (rest) => (Number.isFinite(rest?.at) && NEEDS.every((need) => Number.isFinite(rest.needs?.[need]) && rest.needs[need] >= 0 && rest.needs[need] <= 100)
+  ? { at: rest.at, needs: Object.fromEntries(NEEDS.map((need) => [need, rest.needs[need]])) } : null);
+const readToday = (today) => (Number.isInteger(today?.day) ? { day: today.day, did: list(today.did).filter((act) => typeof act === 'string') } : { day: 0, did: [] });
 /** @returns {Own|null} */
 function readOwn(entry) {
   const found = unpack(entry?.code), is = (mark) => entry[mark] === true;
-  return found && { ...newOwn(found.cat, found.life ?? undefined), sent: is('sent'), changed: is('changed'), saved: is('saved'), offered: Number.isInteger(entry.offered) ? entry.offered : null };
+  return found && { ...newOwn(found.cat, found.life ?? undefined), sent: is('sent'), changed: is('changed'), saved: is('saved'), offered: Number.isInteger(entry.offered) ? entry.offered : null, rest: readRest(entry.rest), today: readToday(entry.today) };
 }
 /**
  * A cat that mine have met. first and last are days; met: by the id of my cat, how often, when last and how it went.
@@ -32,7 +37,6 @@ function readFriend(entry) {
   const cat = read(entry?.code), sound = ([id, m]) => /^\d+$/.test(id) && Number.isInteger(m?.times) && m.times > 0 && Number.isInteger(m.last) && typeof m.outcome === 'string';
   return cat && { cat, first: Number.isInteger(entry.first) ? entry.first : 0, met: Object.fromEntries(Object.entries(entry.met ?? {}).filter(sound)) };
 }
-const list = (value) => (Array.isArray(value) ? value : []);
 
 export function createKeep(storage, { prefix = 'next:' } = {}) {
   const load = (key) => { try { return JSON.parse(storage.getItem(prefix + key)) ?? {}; } catch { return {}; } };
