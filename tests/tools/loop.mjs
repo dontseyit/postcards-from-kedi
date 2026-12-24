@@ -234,8 +234,9 @@ const SAME_GARDEN = `(async () => {
 })()`;
 /** The picture of the meeting, through a share sheet that takes it, is closed, refuses, or isn't there. */
 async function postcard() {
-  const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}\n${FILES}` }), ahead = (what, seconds) => p.evaluate(`new Promise((done) => { let k = 0; kedi.sim.on('${what}', () => { k = 1e9; }); while (k++ < ${seconds * 10}) kedi.sim.update(0.1); done(); })`);
-  await p.go(`${next}#${pack(BONCUK)}`); await p.until(READY); await ahead('met', 15); await p.until(`${BUTTON} === 'Send yours back' && document.querySelector('link[href="css/pages.css"]')`, 3);
+  const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}\n${FILES}` }), ahead = (what, seconds) => p.evaluate(`new Promise((done) => { let k = 0; kedi.sim.on('${what}', () => { k = 1e9; }); while (k++ < ${seconds * 10}) kedi.step(0.1); done(); })`);
+  await p.go(`${next}#${pack(BONCUK)}`); await p.until(READY); await p.evaluate(`kedi.step = kedi.sim.update; kedi.sim.update = () => {}`);   // time passes only when this check says so
+  await ahead('met', 15); await p.until(`${BUTTON} === 'Send yours back' && document.querySelector('link[href="css/pages.css"]')`, 3);
   await word(p, 'Send'); await p.evaluate(`document.querySelector('[data-words] .go').click()`); await p.until(`!${OPEN}`, 2);
   check('Send, opened by its word: "Send yours back" has done its work', !(await p.evaluate(BUTTON)), await p.evaluate(BUTTON));
   await p.evaluate(`kedi.sim.on('moment', (state) => { globalThis.noted = state; })`);
@@ -364,6 +365,44 @@ async function things() {
   await p.close();
 }
 
+/** Calling and stroking, by touch and by word. */
+async function hand() {
+  const p = await browser.page({ before: `localStorage.getItem('next:kedi:me') ?? localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: KEDI.id, cats: [{ code: pack({ ...KEDI, traits: { ...KEDI.traits, friendly: 7 } }, PASSPORT, { bond: 74, gifts: [0, 0, 0, 0, 0, 0] }) }] })}')` }), me = `JSON.parse(localStorage.getItem('next:kedi:me')).cats[0]`;
+  /** Where a place in tiles is on the screen, as a share of the garden. */
+  const at = (place) => p.evaluate(`(() => { const [x, y] = (${place})(kedi.sim.state.cats[0]), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(x - a.x) / (b.x - a.x), (y - a.y) / (b.y - a.y)]; })()`);
+  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(1500);
+  await p.tap('[data-garden]', await at('(c) => [c.x, c.y]'));
+  check('a finger on the cat: a heart, and it is said', await p.until(`kedi.sim.state.cats[0].marks.includes('heart') && ${STATUS} !== ''`, 2), await p.evaluate(LOG));
+  await sleep(200); await p.shot('shots/hand-heart.png');
+  check('best friends: it is said', (await p.evaluate(LOG)).includes('Kedi: Best friends'), await p.evaluate(LOG));   // and they always come
+  check('the first stroke of the day counts', (await p.evaluate(`(({ today }) => today.did.join())(${me})`)) === 'stroke');
+  await type(p, 'stroke');
+  check('stroke, typed', await p.until(`${ANSWER} === 'Purring'`, 2), await p.evaluate(ANSWER));
+  await sleep(3500);
+  const from = await p.evaluate(`(({ x, y }) => [x, y])(kedi.sim.state.cats[0])`);
+  await p.tap('[data-garden]', await at('(c) => [c.x + (c.x > 8 ? -3 : 3), c.y]'));
+  check('a finger on the ground: it comes', await p.until(`(({ x, y }) => Math.hypot(x - ${from[0]}, y - ${from[1]}) > 1.2)(kedi.sim.state.cats[0])`, 6), await p.evaluate(LOG));
+  await type(p, 'call');
+  check('call, typed', await p.until(`['Coming', 'Not now'].includes(${ANSWER})`, 2), await p.evaluate(ANSWER));
+  const code = await p.evaluate(`${me}.code`);
+  await p.go(next); await p.until(READY);
+  check('a reload keeps the bond', unpack(code).life.bond >= 75 && (await p.evaluate(`${me}.code`)) === code && (await p.evaluate(`Number.isFinite(${me}.rest.at)`)));
+  await word(p, 'Cat');
+  check('the cat page says how close we are', (await p.evaluate(`${PAGE}.textContent`)).includes('With youBest friends'));
+  check('hand: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+/** A tab that slept for an hour starts a new visit. */
+async function slept() {
+  const p = await browser.page({ before: owning(KEDI) });
+  await p.go(next); await p.until(READY);
+  await p.evaluate(`globalThis.old = true; { const real = Date.now; Date.now = () => real() + 3600e3; }`);
+  check('a tab that slept starts again', await p.until(`!globalThis.old && ${READY} === 'Kedi'`, 8));
+  check('slept: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
 /** Every page at every size: nothing wider than the paper, and enough garden left. */
 /** Two cats meet, and remember it. The garden's time runs ahead; the day stays. */
 async function friends() {
@@ -422,5 +461,5 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), friends(), postcard().then(readCodes), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), hand(), slept(), friends(), postcard().then(readCodes), sizes()]); } finally { await browser.close(); }
 end();

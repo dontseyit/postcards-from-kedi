@@ -3,6 +3,7 @@
 
 import { pack } from '../travel/record.js';
 import { newOwn } from './store.js';
+import { levelOf } from '../mind/day.js';
 
 /** @typedef {import('./store.js').Own} Own */
 
@@ -36,6 +37,20 @@ export const markSent = (keep, id) => put(keep, id, (own) => ({ ...own, sent: tr
 export const markSaved = (keep, id) => put(keep, id, (own) => ({ ...own, saved: true }));
 /** The page is left: how the cat is, to the tenth. @param {{at: number, needs: object}} rest */
 export const leave = (keep, id, { at, needs }) => put(keep, id, (own) => ({ ...own, rest: { at, needs: Object.fromEntries(Object.entries(needs).map(([need, v]) => [need, Math.round(v * 10) / 10])) } }));
+/**
+ * We did something together: the bond grows by one, once a day for each kind. It never goes down.
+ * @param {'stroke'|'call'|'feed'|'play'|'gift'} act @returns {{own: Own, up: number}|null} up: the level just reached, or -1
+ */
+export function warm(keep, id, act, day) {
+  let up = -1;
+  const own = put(keep, id, (o) => {
+    const did = o.today.day === day ? o.today.did : [], bond = Math.min(100, o.life.bond + 1);
+    if (did.includes(act)) return o;
+    if (levelOf(bond) > levelOf(o.life.bond)) up = levelOf(bond);
+    return { ...o, life: { ...o.life, bond }, today: { day, did: [...did, act] } };
+  });
+  return own && { own, up };
+}
 /** @param {number} day the day the passport was last offered */
 export const markOffered = (keep, id, day) => put(keep, id, (own) => ({ ...own, offered: day }));
 

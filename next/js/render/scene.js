@@ -12,6 +12,7 @@ import { THINGS } from '../mind/things.js';
 import { catKeys, catHex, poseFrame, isKitten } from '../travel/look.js';
 
 const ART = 16, FRAME_S = 0.4, GLIDE_S = 0.5;           // pixels in a tile's drawing, seconds per frame, how lazily the camera follows
+const HEART = { ...ICONS.heart, colors: { p: '#c23a2e' } };
 const SCALE = { home: 32, arrival: 48 };                 // CSS pixels per tile, before rounding to device pixels
 
 /** Device pixels per tile. A garden smaller than the window in both directions is drawn at the larger scale. */
@@ -88,6 +89,7 @@ export function createScene(canvas, world, { day, reduced }) {
     if (holds) drawThing(holds, x - 0.5 + face * 0.35, y - 0.6);
     if (marks.includes('zzz') && world.cat?.zzz && (reduced || tick % 4 !== 3)) blit(baker.get(world, world.cat.zzz), x - (face < 0 ? 0.85 : 0.15), y - 1.4);
     if (marks.includes('fright')) blit(bakeIcon(ICONS.fright), x - 0.5, y - 1.5);
+    if (marks.includes('heart')) blit(bakeIcon(HEART), x - 0.25, y - 1.1, ART / 2);
   }
 
   function follow(cats, dt) {

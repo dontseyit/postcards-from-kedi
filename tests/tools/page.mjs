@@ -2,7 +2,7 @@
 
 import fs from 'node:fs';
 import { open, sleep } from './browser.mjs';
-import { pack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
+import { pack, unpack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 import { READY, BUTTON, LOG, PAGE, STATUS, WORDS, FOCUS, NOT_KEPT, NO_STORAGE, owning, checks } from './strip.mjs';
 
@@ -133,10 +133,10 @@ async function passports() {
   await a.shot('shots/next-passport.png');
   await a.tap('[data-act] button');
   check('yes: the cat is mine and the address clean', await a.until(`location.hash === '' && globalThis.kedi?.arrival.owner && ${READY} === '${cat.name}' && ${WORDS}`, 5), await a.evaluate('location.href'));
-  const before = await b.evaluate(stored);
+  const cats = async () => JSON.parse(await b.evaluate(stored)).cats.map(({ code }) => pack(unpack(code).cat)).join(), before = await cats();
   await b.tap('[data-act] .quiet');
   check('no: an ordinary visit', await b.until(`location.hash === '' && globalThis.kedi?.arrival.news === 'visit' && ${READY} === '${cat.name}'`, 5), await b.evaluate('location.href'));
-  check('no: my cats are as they were', (await b.evaluate(stored)) === before);
+  check('no: my cats are as they were', (await cats()) === before);
   const full = await browser.page({ before: NO_STORAGE });
   await full.go(link); await full.until(READY); await full.tap('[data-act] button');
   check('yes, but nothing can be stored: it says so and the buttons stay', await full.until(`${LOG}.includes(${JSON.stringify(NOT_KEPT)}) && ${BUTTON} === 'Yes, this is my cat'`, 3), await full.evaluate(LOG));

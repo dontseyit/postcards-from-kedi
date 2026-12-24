@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { createKeep } from '../next/js/keep/store.js';
-import { ROOM, leave, change, markSent, markSaved, markOffered, adopt, letOut, sendHome, forgetAll, offerPassport } from '../next/js/keep/mine.js';
+import { ROOM, leave, warm, change, markSent, markSaved, markOffered, adopt, letOut, sendHome, forgetAll, offerPassport } from '../next/js/keep/mine.js';
 import { pack } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
@@ -43,6 +43,14 @@ export default [
       storage.setItem(ME, JSON.stringify(broken));
       assert.deepEqual([of(KEDI).rest, of(KEDI).today], [null, { day: 0, did: [] }], JSON.stringify(rest));
     }
+  }],
+  ['the bond grows by one for each kind, once a day', () => {
+    const { keep, of } = home(own(KEDI, { life: { bond: 18, gifts: NO_GIFTS } }), BONCUK), did = (act, day) => { const { up } = warm(keep, KEDI.id, act, day); return [of(KEDI).life.bond, up]; };
+    assert.deepEqual([did('stroke', 5), did('stroke', 5), did('call', 5), did('stroke', 5)], [[19, -1], [19, -1], [20, 1], [20, -1]]);
+    assert.deepEqual([did('stroke', 6), of(KEDI).today, of(BONCUK).life.bond], [[21, -1], { day: 6, did: ['stroke'] }, 0]);
+    adopt(keep, { cat: KEDI, life: { bond: 100, gifts: NO_GIFTS } });
+    assert.deepEqual(did('feed', 6), [100, -1]);
+    assert.equal(warm(keep, DUMAN.id, 'stroke', 6), null);
   }],
   ['two tabs change one cat', () => {
     const { storage, of } = home(KEDI), a = createKeep(storage), b = createKeep(storage);

@@ -156,8 +156,24 @@ const uses = Object.keys(USES).map((name) => ({
   step: (ctx, run, dt) => (play(ctx, run, dt, run.other) ? 'running' : 'done'),
 }));
 
+/** What a cat does because of you. It never starts by itself: brain.force(id, data, ctx). Only a fright cuts it short. */
+const because = (id, label, scenes) => ({
+  id, label, score: () => 0, interruptible: false,
+  start(ctx, run) { run.only = ['flee', 'scared']; run.scenes = scenes(ctx, run.data); },
+  step: (ctx, run, dt) => (play(ctx, run, dt) ? 'running' : 'done'),
+});
+const answers = [
+  because('come', 'Coming', ({ cat }, { to }) => [
+    walk(() => to, 'trot', cat.traits.friendly >= 5 ? 'tailup' : 'walk'),
+    then((ctx) => { if (ctx.cell() === to) { ctx.fond(4); ctx.warm('call'); ctx.say('come.arrive', {}, true); } }), hold('sit', 8),
+  ]),
+  because('stroked', 'Purring', (ctx, { roll }) => [hold(roll ? 'roll' : 'sit', 3)]),
+  because('shy', 'Stepping back', () => [hold('crouch', 0.6), walk(aside(1), 'walk'), hold('sit', 2)]),
+  because('off', 'Walking off', () => [walk(aside(3), 'walk'), hold('sit', 3)]),
+];
+
 /** The list for createBrain. @param {number} awakeFor seconds without a nap, so nobody sleeps through a visit */
 export function behavioursFor(awakeFor = 0) {
   const list = BEHAVIOURS.filter((b) => USED.has(b.id)).map((b) => (b.id === 'nap' ? { ...b, score: (ctx) => (ctx.t < awakeFor ? 0 : b.score(ctx)) } : b));
-  return [...list, visit, nature, habit, ...uses];
+  return [...list, visit, nature, habit, ...uses, ...answers];
 }

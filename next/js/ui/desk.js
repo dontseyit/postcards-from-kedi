@@ -31,6 +31,8 @@ export const WORDS = {
 export const ACTS = {
   feed: ({ sim }) => ({ here: 'Here is a fish', already: 'There is a fish already', nowhere: NO_ROOM })[sim.feed()],
   play: ({ sim }) => ({ here: 'Here is the yarn', already: 'The yarn is there already', nowhere: NO_ROOM })[sim.play()],
+  call: ({ sim }) => ({ yes: 'Coming', no: 'Not now', busy: 'Busy' })[sim.call()],
+  stroke: ({ sim }) => ({ yes: 'Purring', no: 'Not now', busy: 'Busy' })[sim.stroke()],
   tidy({ sim }) { sim.tidy(); return 'Everything is in its place'; },
 };
 

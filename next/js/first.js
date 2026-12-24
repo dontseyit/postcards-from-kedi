@@ -5,10 +5,11 @@ import STARTERS from '../../js/content/starters.js';
 import { line } from '../../js/content/lines.js';
 import { fromJSON } from '../../js/world/format.js';
 import { cellsFor } from '../../js/world/query.js';
+import { BOND } from '../../js/sim/cat/tuning.js';
 import { dayOf, pack } from './travel/record.js';
 import { openStorage, createKeep } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
-import { adopt, story, befriend, isHere, leave, ROOM } from './keep/mine.js';
+import { adopt, story, befriend, isHere, leave, warm, ROOM } from './keep/mine.js';
 import { needsNow, MISSED } from './mind/day.js';
 import { thingsOf } from './mind/things.js';
 import { createSim } from './sim/sim.js';
@@ -28,7 +29,8 @@ const meeting = staged && (news === 'visit' || !owner);                   // the
 
 const world = fromJSON(STARTERS[mine.style]), has = (tag) => cellsFor(world, tag).length > 0;
 const own = keep.me().cats.find(({ cat }) => cat.id === mine.id), needs = needsNow(mine, own?.rest ?? null, now, { hasWater: has('water'), hasFood: has('food') });
-const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, things: thingsOf(mine.style), meeting: staged ? past.n : null });
+let bond = own?.life.bond ?? 0;
+const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, bond: () => bond, things: thingsOf(mine.style), meeting: staged ? past.n : null });
 let height = null;                                       // the last meeting at its best, for the picture
 sim.on('moment', (state) => { height = { state, other: visitor, date: new Date() }; });
 const moment = () => height ?? { state: sim.state, other: guests.at(-1) ?? null, date: new Date() };
@@ -91,7 +93,13 @@ function greet() {
 let quietUntil = now + SAY_GAP;
 sim.on('say', ({ text, loud }) => { if (loud || Date.now() >= quietUntil) { quietUntil = Date.now() + SAY_GAP; strip.print(text, loud); } });
 
-garden.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.tap(x, y); });
+sim.on('warm', ({ act }) => {
+  const grown = warm(keep, mine.id, act, day);
+  if (!grown) return;                                    // a kitten nobody has kept yet
+  bond = grown.own.life.bond;
+  if (grown.up >= 0) strip.print(`${mine.name}: ${BOND[grown.up].label}`, true);
+});
+garden.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.touch(x, y); });
 
 /* ---------- leaving ---------- */
 

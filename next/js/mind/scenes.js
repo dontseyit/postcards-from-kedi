@@ -132,9 +132,9 @@ const EFFECT = {
   fall: (ctx, thing) => ctx.things.fall(thing),
   roll(ctx, thing) {
     const away = [Math.sign(thing.x - ctx.cx()), Math.sign(thing.y - ctx.cy())], n = 1 + Math.floor(ctx.rnd() * 3);
-    [away, ...N4].some(([dx, dy]) => ctx.things.roll(thing, dx, dy, n));
+    [away, ...N4].some(([dx, dy]) => ctx.things.roll(thing, dx, dy, n)); ctx.warm('play');
   },
-  eaten(ctx, thing) { ctx.things.take(thing); ctx.needs.hunger = Math.max(0, ctx.needs.hunger - 40); },
+  eaten(ctx, thing) { ctx.things.take(thing); ctx.warm('feed'); ctx.needs.hunger = Math.max(0, ctx.needs.hunger - 40); },
   /** Away with it, and down with it somewhere else. */
   take(ctx, thing) {
     thing.stolen = true; ctx.hold(thing);

@@ -101,13 +101,12 @@ export default [
       let now = NIGHT;
       const g = garden([], { world: fromJSON(STARTERS[style]), mine: pusher, now: () => now }), before = structuredClone(g.sim.state.things), pot = find(g, 'pot');
       assert.equal(pot.level, 1);
-      assert.equal(g.sim.tap(pot.x + 0.5, pot.y + 0.5), false, 'nothing to put back');
       for (let k = 0; k < 60 && !find(g, 'fallen'); k++) g.run(10);
       g.run(1);
       const down = find(g, 'fallen');
       assert.ok(down && !find(g, 'pot') && down.level === 0, `garden ${style}: ${kinds(g)}`);
       assert.ok(Math.abs(down.x - pot.x) + Math.abs(down.y - pot.y) <= 2 && isOpenIdx(g.world, down.y * g.world.width + down.x) && !before.some((t) => t.x === down.x && t.y === down.y), JSON.stringify(down));
-      if (how === 'tap') { assert.equal(g.sim.tap(down.x + 2.6, down.y + 0.5), false, 'too far off'); assert.equal(g.sim.tap(down.x + 1.4, down.y + 0.5), true); }
+      if (how === 'tap') { g.sim.touch(down.x + 2.6, down.y + 0.5); assert.ok(find(g, 'fallen'), 'too far off'); g.sim.touch(down.x + 1.4, down.y + 0.5); }
       if (how === 'tidy') { assert.equal(g.sim.tidy(), true); assert.equal(g.sim.tidy(), false); }
       if (how === 'morning') now = NIGHT + 11 * 3600e3;
       if (how === 'a day later') now = NIGHT + 24 * 3600e3;   // the same hour: a tab that slept through the morning

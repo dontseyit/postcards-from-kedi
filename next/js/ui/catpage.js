@@ -2,6 +2,8 @@
 
 import { cleanName } from '../travel/record.js';
 import { TRAITS, HABITS } from '../travel/tables.js';
+import { BOND } from '../../../js/sim/cat/tuning.js';
+import { levelOf } from '../mind/day.js';
 import { el, act, button, codeCanvas } from './kit.js';
 
 const MOST = 7;
@@ -49,7 +51,7 @@ export function catPage({ mine, strip }, desk) {
   redraw();
   return [
     el('div', { className: 'id' }, code, el('div', { className: 'fields' }, el('label', { className: 'field' }, el('span', { textContent: 'Name' }), name), el('div', { className: 'field' }, el('span', { textContent: 'Born' }), el('span', { textContent: bornOn(mine.born) })))),
-    el('div', {}, el('label', { className: 'line' }, 'Habit', el('i'), habit), ...traits),
+    el('div', {}, el('label', { className: 'line' }, 'Habit', el('i'), habit), ...traits, el('div', { className: 'line' }, 'With you', el('i'), el('span', { textContent: BOND[levelOf(own.life.bond)].label }))),
     send,
   ];
 }

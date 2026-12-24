@@ -2,7 +2,7 @@
 // while you were away both read it, so they agree, and none of it is stored. Below it, how a cat is when you come back.
 // Coming back late never costs it anything.
 
-import { AWAY } from '../../../js/sim/cat/tuning.js';
+import { AWAY, BOND } from '../../../js/sim/cat/tuning.js';
 import { catchUp } from '../../../js/sim/cat/needs.js';
 import { NEEDS_DEFAULT } from '../../../js/world/format.js';
 import { oldTraits } from './visit.js';
@@ -77,6 +77,9 @@ export function comfortable(needs) {
   needs.fun = Math.max(FLOOR, needs.fun); needs.love = Math.max(FLOOR, needs.love);
   return needs;
 }
+
+/** How close the two of you are, by the bond: 0 to 3, the entries of BOND. */
+export const levelOf = (bond) => BOND.findLastIndex(({ at }) => bond >= at);
 
 /** The four needs as the page shows them, in steps from 2 to 7. */
 export function shown({ energy, hunger, thirst, fun, love }) {
