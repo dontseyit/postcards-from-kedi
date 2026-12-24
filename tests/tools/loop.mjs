@@ -16,8 +16,9 @@ import { MEETINGS } from '../../next/js/mind/scenes.js';
 const [KEDI, BONCUK, DUMAN] = SAMPLES;
 /** The clipboard and the share sheet, noted instead of used. globalThis.sheet decides what the person does with the sheet. */
 const HANDS = `Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { globalThis.copied = text; } } });
-  Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => { globalThis.shared = data.url ?? data.files?.map((f) => f.name).join(); if (globalThis.sheet) throw Object.assign(new Error(), { name: globalThis.sheet }); } });`;
+  Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => { globalThis.shared = data.url ?? data.files?.map((f) => f.name).join(); globalThis.sharedFile = data.files?.[0]; if (globalThis.sheet) throw Object.assign(new Error(), { name: globalThis.sheet }); } });`;
 const FULL_LATER = `try { if (localStorage.getItem('full')) { ${NO_STORAGE} } } catch {}`;
+const [LINK, PICTURE, COPY] = [1, 2, 3].map((n) => `.three .act:nth-child(${n}) button`);
 const STORED = `JSON.parse(localStorage.getItem('next:kedi:me')).cats`;
 const { check, end } = checks(), browser = await open(), next = `${browser.url}next/?debug`;
 fs.mkdirSync('shots', { recursive: true });
@@ -65,18 +66,18 @@ async function twoPhones() {
   await one.tap('.page .act button');
   check('Send opens from Cat', await one.until(`${OPEN} === 'send'`, 5));
   await sleep(300); await photo(one, 'shots/loop-send.png', await stored(one));
-  await one.tap('.two .act:nth-child(2) button');
+  await one.tap(COPY);
   check('the link is copied, and says so', await one.until(`${ANSWER} === 'Copied' && ${STATUS} === 'Copied'`, 2), await one.evaluate(ANSWER));
   const link = await one.evaluate('globalThis.copied');
   check('the link is my cat', link === linkFor(await stored(one), browser.url), link);
-  await one.tap('.two .act button');
+  await one.tap(LINK);
   check('Send link opens the share sheet with the link alone', await one.until(`globalThis.shared === '${link}'`, 2));
 
   await two.go(link); await two.until(`document.querySelector('[data-name]')?.textContent === 'Simit'`);
   check('the other phone: Simit is visiting', (await two.evaluate(LOG)).includes('Simit is visiting') && (await two.evaluate('location.pathname')) === '/next/', await two.evaluate(LOG));
 
   await word(one, 'Cat'); await write(one, '.field input', 'Poğaça'); await one.press('Enter');
-  await word(one, 'Send'); await one.tap('.two .act:nth-child(2) button'); await one.until(`globalThis.copied !== '${link}'`, 2);
+  await word(one, 'Send'); await one.tap(COPY); await one.until(`globalThis.copied !== '${link}'`, 2);
   const after = await stored(one);
   check('a change after sending makes a new version', after.name === 'Poğaça' && after.rev === 1, `${after.name} ${after.rev}`);
   await two.go(`${next}${(await one.evaluate('globalThis.copied')).replace(/^.*#/, '#')}`); await two.until(READY);
@@ -102,11 +103,11 @@ async function trouble() {
   check('a black cat is a name', (await stored(p)).name === '🐈‍⬛', (await stored(p)).name);
 
   await word(p, 'Send');
-  await p.evaluate(`globalThis.sheet = 'AbortError'; globalThis.copied = null`); await p.tap('.two .act button'); await sleep(200);
+  await p.evaluate(`globalThis.sheet = 'AbortError'; globalThis.copied = null`); await p.tap(LINK); await sleep(200);
   check('closing the share sheet is not an error', (await p.evaluate(ANSWER)) !== 'Copied' && (await p.evaluate('globalThis.copied')) === null, await p.evaluate(ANSWER));
-  await p.evaluate(`globalThis.sheet = 'NotAllowedError'`); await p.tap('.two .act button');
+  await p.evaluate(`globalThis.sheet = 'NotAllowedError'`); await p.tap(LINK);
   check('a refused share copies the link', await p.until(`${ANSWER} === 'Copied' && globalThis.copied.includes('#')`, 2));
-  await p.evaluate(`navigator.clipboard.writeText = async () => { throw new Error('no'); }`); await p.tap('.two .act:nth-child(2) button');
+  await p.evaluate(`navigator.clipboard.writeText = async () => { throw new Error('no'); }`); await p.tap(COPY);
   check('a refused copy shows the link, selected', await p.until(`document.activeElement.className === 'link' && document.activeElement.selectionEnd > 60 && ${ANSWER} === 'Copy it from here'`, 2));
   await sleep(200); await p.shot('shots/loop-copy.png');
 
@@ -120,7 +121,7 @@ async function trouble() {
 
   const plain = await browser.page({ before: `${owning(KEDI)}\nfor (const what of ['share', 'clipboard']) Object.defineProperty(navigator, what, { value: undefined });` });
   await plain.go(next); await plain.until(READY); await word(plain, 'Send');
-  check('no share sheet: one button', (await plain.evaluate(`[...${PAGE}.querySelectorAll('button')].map((b) => b.textContent).join()`)) === 'Copy link');
+  check('no share sheet: the link to copy, and a picture to save', (await plain.evaluate(`[...${PAGE}.querySelectorAll('button')].map((b) => b.textContent).join()`)) === 'Copy link,Save picture');
   await plain.tap('.page .act button');
   check('no clipboard: the link to copy by hand', await plain.until(`document.activeElement.className === 'link' && document.activeElement.value.includes('#')`, 2));
   check('plain http: no page error', !plain.errors.length, plain.errors.join('\n'));
@@ -185,7 +186,7 @@ async function drawing() {
   await p.tap('.page .side .undo'); await p.tap('.pad input:nth-child(1)');
   check('one tap on a pixel is one change', (await stored(p)).mark.pixels[0] === '0', (await stored(p)).mark.pixels);
 
-  await word(p, 'Send'); await p.tap('.two .act:nth-child(2) button'); await p.until('globalThis.copied', 2);
+  await word(p, 'Send'); await p.tap(COPY); await p.until('globalThis.copied', 2);
   await two.go(`${next}${(await p.evaluate('globalThis.copied')).replace(/^.*#/, '#')}`); await two.until(READY);
   check('the other phone draws the same cat', looks(await two.evaluate(`kedi.arrival.guests[0]`)) === looks(await stored(p)));
 
@@ -221,13 +222,40 @@ async function otherTab() {
   await p.close();
 }
 
+/** Downloads, noted instead of done. */
+const FILES = `globalThis.canDownload = []; HTMLAnchorElement.prototype.click = function () { if (this.download) globalThis.canDownload.push(this.download); };`;
+/** The picture of the meeting, through a share sheet that takes it, is closed, refuses, or isn't there. */
+async function postcard() {
+  const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}\n${FILES}` }), ahead = (what, seconds) => p.evaluate(`new Promise((done) => { let k = 0; kedi.sim.on('${what}', () => { k = 1e9; }); while (k++ < ${seconds * 10}) kedi.sim.update(0.1); done(); })`);
+  await p.go(`${next}#${pack(BONCUK)}`); await p.until(READY); await ahead('met', 15); await p.until(`${BUTTON} === 'Send yours back' && document.querySelector('link[href="css/pages.css"]')`, 3);
+  await word(p, 'Send'); await p.evaluate(`document.querySelector('[data-words] .go').click()`); await p.until(`!${OPEN}`, 2);
+  check('Send, opened by its word: "Send yours back" has done its work', !(await p.evaluate(BUTTON)), await p.evaluate(BUTTON));
+  await ahead('moment', 20); await word(p, 'Send'); await sleep(300); await p.shot('shots/loop-picture.png');
+  await p.tap(PICTURE); check('Send picture shares the picture alone', await p.until(`globalThis.shared === 'postcard-Kedi.png' && sharedFile.type === 'image/png'`, 5), await p.evaluate('globalThis.shared'));
+  fs.writeFileSync('shots/postcard.png', Buffer.from(await p.evaluate(`(async () => btoa([...new Uint8Array(await sharedFile.arrayBuffer())].map((b) => String.fromCharCode(b)).join('')))()`), 'base64')); pictures.push({ file: 'shots/postcard.png', cat: await stored(p) });
+  await p.evaluate(`globalThis.shared = ''; globalThis.sheet = 'AbortError'`); await p.tap(PICTURE); await p.until('globalThis.shared', 2); await sleep(100);
+  check('closing the share sheet is not an error, and nothing is downloaded', !(await p.evaluate(ANSWER)) && !(await p.evaluate(`canDownload.length || document.querySelector('.big img')`)), await p.evaluate(ANSWER));
+  await p.evaluate(`globalThis.sheet = 'NotAllowedError'`); await p.tap(PICTURE);
+  check('a refused share: a download is tried, and the picture is there to hold', await p.until(`canDownload.join() === 'postcard-Kedi.png' && ${ANSWER} === 'Not saved? Hold the picture' && document.querySelector('.big img')?.naturalHeight === 1350`, 3), await p.evaluate(ANSWER));
+  await sleep(200); await photo(p, 'shots/loop-hold-picture.png', await stored(p));
+  check('postcard: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+
+  const desk = await browser.page({ width: 1440, height: 900, dpr: 1, before: `${owning(DUMAN)}\n${FILES}\nObject.defineProperty(navigator, 'share', { value: undefined });` });
+  await desk.go(next); await desk.until(READY); await word(desk, 'Send'); await desk.tap('.two .act:nth-child(2) button');
+  check('a computer: it is downloaded', await desk.until(`canDownload.join() === 'postcard-Duman.png' && ${ANSWER} === 'Look in your downloads'`, 5), await desk.evaluate(ANSWER));
+  await desk.evaluate(`HTMLCanvasElement.prototype.toBlob = function (done) { done(null); }`); await desk.press('Escape'); await word(desk, 'Send'); await desk.tap('.two .act:nth-child(2) button');
+  check('no room for a picture: it says so', await desk.until(`${ANSWER} === 'The picture could not be made'`, 5), await desk.evaluate(ANSWER));
+  check('postcard on a computer: no page error', !desk.errors.length, desk.errors.join('\n'));
+  await desk.close();
+}
+
 const cleared = `location.hash === '' && globalThis.kedi`;
 /** Save a passport, lose everything, and bring the cat back. The live game's things stay. */
 async function lostAndFound() {
   const simit = { ...SAMPLES[3], name: 'Simit', traits: { curious: 0, lively: 7, bold: 3, friendly: 5, bossy: 1 }, rev: 0 }, life = { bond: 40, gifts: [3, 0, 1, 0, 2, 0] };
-  const TOUCH = `globalThis.canDownload = []; HTMLAnchorElement.prototype.click = function () { if (this.download) globalThis.canDownload.push(this.download); };`;
   const me = `try { if (!localStorage.getItem('was')) { localStorage.setItem('was', '1'); localStorage.setItem('garden-cat:index', 'mine'); localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: simit.id, cats: [{ code: pack(simit, PASSPORT, life) }, { code: pack(DUMAN) }] })}'); } } catch {}`;
-  const [p, two] = await Promise.all([browser.page({ before: `${me}\n${HANDS}\n${TOUCH}` }), browser.page({ before: owning(KEDI) })]);
+  const [p, two] = await Promise.all([browser.page({ before: `${me}\n${HANDS}\n${FILES}` }), browser.page({ before: owning(KEDI) })]);
   await p.go(next); await p.until(READY);
   await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(300);
   check('a cat that was never changed: no passport is offered', !(await p.evaluate(BUTTON)));
@@ -249,7 +277,7 @@ async function lostAndFound() {
   check('shared: saved', await p.until(`${ANSWER} === 'Saved'`, 2) && (await marks()).saved, await p.evaluate(ANSWER));
   await p.press('Escape'); await sleep(100);
   check('a saved cat: no more offers', !(await p.evaluate(BUTTON)));
-  const desk = await browser.page({ width: 1440, height: 900, dpr: 1, before: `${owning(DUMAN)}\n${TOUCH}` });
+  const desk = await browser.page({ width: 1440, height: 900, dpr: 1, before: `${owning(DUMAN)}\n${FILES}` });
   await desk.go(next); await desk.until(READY); await type(desk, 'save'); await desk.until(`document.querySelector('.card')?.naturalWidth`, 5); await desk.tap('.page .act button');
   check('a computer: it is downloaded', await desk.until(`globalThis.canDownload.join() === 'passport-Duman.png' && ${ANSWER} === 'Look in your downloads' && ${STORED}[0].saved`, 2), await desk.evaluate(ANSWER));
   await desk.close();
@@ -348,7 +376,7 @@ async function friends() {
 
 async function sizes() {
   await Promise.all([[390, 844, 3], [360, 640, 3], [852, 340, 3], [1440, 900, 1]].map(async ([width, height, dpr]) => {
-    const p = await browser.page({ width, height, dpr, before: owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN) });
+    const p = await browser.page({ width, height, dpr, before: `${owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN)}\n${HANDS}` });
     await p.go(next); await p.until(READY);
     const row = await p.evaluate(`(() => { const all = [...document.querySelectorAll('[data-words] button')].map((b) => b.getBoundingClientRect()), paper = document.querySelector('.paper').getBoundingClientRect(); return [all.length, new Set(all.map((r) => Math.round(r.top))).size, Math.min(...all.slice(1).map((r, i) => r.left - all[i].right)), paper.right - all.at(-1).right]; })()`);
     check(`the words at ${width}×${height}: five in one row`, row[0] === 5 && row[1] === 1 && row[2] >= 9 && row[3] > 0, row.join());
@@ -362,6 +390,7 @@ async function sizes() {
       if (label === 'Send') {
         const hidden = await p.evaluate(`(() => { const c = document.querySelector('.big canvas').getBoundingClientRect(), g = ${PAGE}.getBoundingClientRect(); return [g.top - c.top, c.bottom - g.bottom, 170 - c.width]; })()`);
         check(`Send at ${width}×${height}: the whole code is in sight, 170px or more`, hidden.every((v) => v <= 0), hidden.join());
+        if (height > 500) check(`Send at ${width}×${height}: and every button`, await p.evaluate(`document.querySelector('.three').getBoundingClientRect().bottom <= ${PAGE}.getBoundingClientRect().bottom + 0.5`));
       }
       await p.shot(`shots/loop-${label.toLowerCase().split(' ')[0]}-${width}.png`);
     }
@@ -369,5 +398,5 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), friends(), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), friends(), postcard().then(readCodes), sizes()]); } finally { await browser.close(); }
 end();

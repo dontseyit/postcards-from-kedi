@@ -1,7 +1,8 @@
-// Send: the code large for a friend's camera, and the link. Save: the passport, a picture that brings the cat back.
+// Send: the code large for a friend's camera, the link, and a picture of the last meeting. Save: the passport, a picture that brings the cat back.
 
 import { download } from '../../../js/core/download.js';
 import { linkFor, PASSPORT } from '../travel/record.js';
+import { picture } from '../render/picture.js';
 import { markSent, markSaved } from '../keep/mine.js';
 import { el, act, codeCanvas } from './kit.js';
 
@@ -11,20 +12,52 @@ export async function share(data, nav = navigator) {
   try { await nav.share(data); return 'shared'; } catch (err) { return err.name === 'AbortError' ? 'cancelled' : 'missing'; }
 }
 
+const onPhone = () => matchMedia('(pointer: coarse)').matches;
+
+/** A PNG with a name. Nothing is said about one that can't be made until it is asked for. */
+function pngFile(name, making) {
+  const file = making.then((blob) => new File([blob], `${name.replace(/[\\/:*?"<>|]/g, '')}.png`, { type: 'image/png' }));
+  file.catch(() => {});
+  return file;
+}
+
+/**
+ * A picture leaves the page, by a phone's share sheet or as a download, and the strip says so.
+ * @param {Promise<File>} made
+ * @returns {Promise<'shared'|'cancelled'|'saved'|'unsure'>} unsure: a phone's download, which an app's own browser may drop
+ */
+async function handOver(made, strip) {
+  const file = await made.catch(() => null);
+  if (!file) { strip.answer('The picture could not be made'); return 'unsure'; }
+  const sheet = onPhone() ? await share({ files: [file] }) : 'missing';
+  if (sheet !== 'missing') return sheet;
+  const { ok, message } = await download(file.name, file);   // ok: it was tried. No page hears whether a file arrived
+  if (ok) strip.answer(onPhone() ? 'Not saved? Hold the picture' : 'Look in your downloads'); else if (message) strip.answer(message);
+  return ok && !onPhone() ? 'saved' : 'unsure';
+}
+
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
-export function sendPage({ keep, mine, strip }, desk) {
-  const own = desk.own(), url = linkFor(mine, desk.site), canShare = !!navigator.share;
+export function sendPage({ keep, mine, strip, world, day, moment }, desk) {
+  const own = desk.own(), url = linkFor(mine, desk.site), canShare = !!navigator.share, code = codeCanvas(own, desk);
   markSent(keep, mine.id);                             // the next change makes a new version
-  const field = el('input', { className: 'link', value: url, readOnly: true, hidden: true, 'aria-label': 'The link' });
+  const field = el('input', { className: 'link', value: url, readOnly: true, hidden: true, 'aria-label': 'The link' }), big = el('div', { className: 'big' }, code);
   async function copy() {
     try { await navigator.clipboard.writeText(url); strip.answer('Copied'); } catch {   // refused, or missing: browsers keep it for https
       field.hidden = false; field.focus(); field.select(); strip.answer('Copy it from here');
     }
   }
-  const sendLink = act('Send link', async () => { if (await share({ url }) === 'missing') copy(); });
+  /* made as soon as the page is seen: a share sheet opens only right after a tap */
+  const file = pngFile(`postcard-${mine.name}`, new Promise((seen) => { setTimeout(seen, 50); }).then(() => picture({ ...moment(), world, cat: mine, day, code, site: desk.site })));
+  async function sendPicture() {
+    if (await handOver(file, strip) !== 'unsure') return;
+    const made = await file.catch(() => null);
+    if (made) big.replaceChildren(el('img', { src: URL.createObjectURL(made), alt: `${mine.name}, and its code` }));   // to hold a finger on
+  }
+  const asPicture = act(canShare && onPhone() ? 'Send picture' : 'Save picture', sendPicture, 'plain');
   return [
-    el('div', { className: 'big' }, codeCanvas(own, desk)),
-    canShare ? el('div', { className: 'two' }, sendLink, act('Copy link', copy, 'plain')) : act('Copy link', copy),
+    big,
+    canShare ? el('div', { className: 'three' }, act('Send link', async () => { if (await share({ url }) === 'missing') copy(); }), asPicture, act('Copy link', copy, 'plain'))
+      : el('div', { className: 'two' }, act('Copy link', copy), asPicture),
     field,
   ];
 }
@@ -47,19 +80,13 @@ async function passport(own, site) {
 
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
 export function savePage({ keep, mine, strip }, desk) {
-  const picture = el('img', { className: 'card', alt: `The passport of ${mine.name}` });   // a picture, so holding a finger on it saves it too
-  const file = passport(desk.own(), desk.site).then((blob) => {
-    picture.src = URL.createObjectURL(blob);
-    return new File([blob], `passport-${mine.name.replace(/[\\/:*?"<>|]/g, '')}.png`, { type: 'image/png' });
-  });
-  const saved = (text) => { markSaved(keep, mine.id); strip.answer(text); };
+  const card = el('img', { className: 'card', alt: `The passport of ${mine.name}` });   // a picture, so holding a finger on it saves it too
+  const file = pngFile(`passport-${mine.name}`, passport(desk.own(), desk.site));
+  file.then((made) => { card.src = URL.createObjectURL(made); }, () => {});
   async function save() {
-    const data = { files: [await file] }, touch = matchMedia('(pointer: coarse)').matches, sheet = touch ? await share(data) : 'missing';
-    if (sheet === 'shared') saved('Saved');
-    if (sheet !== 'missing') return;
-    const { ok, message } = await download(data.files[0].name, data.files[0]);   // ok: it was tried. No page hears whether a file arrived
-    if (!ok) { if (message) strip.answer(message); } else if (touch) strip.answer('Not saved? Hold the picture');   // an app's own browser may drop it
-    else saved('Look in your downloads');
+    const end = await handOver(file, strip);
+    if (end === 'shared') strip.answer('Saved');
+    if (end === 'shared' || end === 'saved') markSaved(keep, mine.id);
   }
-  return [picture, act('Save picture', save), el('p', { className: 'note', textContent: `Scan it to bring ${mine.name} back on any phone.` })];
+  return [card, act('Save picture', save), el('p', { className: 'note', textContent: `Scan it to bring ${mine.name} back on any phone.` })];
 }

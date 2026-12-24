@@ -10,7 +10,8 @@
 .page .drawn { image-rendering: pixelated; }
 .page .act { margin: 0; }
 .act button.plain, .act button.plain:hover { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.two, .three { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.three .act:first-child { grid-column: 1 / -1; }
 
 /* a line of a form: a word, dots, and the value */
 .line { position: relative; display: flex; align-items: center; height: 28px; }
@@ -73,7 +74,8 @@
 .stack .places { grid-template-columns: 1fr 1fr; gap: 0 10px; }
 
 /* send: the whole code in sight, also on a phone held sideways */
-.big canvas { width: min(100%, 100dvh - 290px); margin: 0 auto; }
+.big canvas { width: min(100%, 100dvh - 356px); margin: 0 auto; }
+.big img { display: block; height: min(100dvh - 356px, 440px); margin: 0 auto; }
 .link { width: 100%; height: 32px; padding: 0 8px; background: none; box-shadow: inset 0 0 0 1px var(--ink); text-overflow: ellipsis; }
 
 /* save */
@@ -111,6 +113,9 @@
   .palette label { height: 20px; }
   .tags button { height: 28px; }
   .big canvas { width: min(100%, 100dvh - 166px); }
+  .big img { height: calc(100dvh - 166px); }
+  .three { grid-template-columns: repeat(3, auto); }
+  .three .act:first-child { grid-column: auto; }
   .card { width: max(120px, min(100%, 100dvh - 266px)); }
   .rows li, .rows li > button:not(.tag) { min-height: 36px; }
   .page .tag { height: 28px; }

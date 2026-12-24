@@ -46,7 +46,10 @@ export function noWord(text) {
   return `No word “${letters.slice(0, 12).join('')}${letters.length > 12 ? '…' : ''}”. Try help`;
 }
 
-/** @param {{keep, storage, strip, sim, mine: import('../travel/record.js').Cat, day: number, changed: () => void}} app changed: call it when mine has new values */
+/**
+ * @param {{keep, storage, strip, sim, world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
+ *   changed: call it when mine has new values. sending: call it when Send opens. moment: the height of the last meeting, or else the garden as it is
+ */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
   const take = (cat) => { if (pack(cat) !== pack(mine)) { Object.assign(mine, cat); app.changed(); } };
@@ -66,7 +69,7 @@ export function createDesk(app) {
     run(text) {
       const { word } = parse(text);
       if (ACTS[word]) { desk.run('today'); strip.answer(ACTS[word](app)); }
-      else if (word) { strip.show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
+      else if (word) { if (word === 'send') app.sending(); strip.show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
       else if (text.trim()) strip.answer(noWord(text));
     },
     /** My cat as it is stored now: another tab may have changed it. @returns {import('../keep/store.js').Own} */

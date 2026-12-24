@@ -25,6 +25,9 @@ const meeting = staged && (news === 'visit' || !owner);                   // the
 
 const world = fromJSON(STARTERS[mine.style]);
 const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { things: furniture(mine.style), meeting: staged ? past.n : null });
+let height = null;                                       // the last meeting at its best, for the picture
+sim.on('moment', (state) => { height = { state, other: visitor, date: new Date() }; });
+const moment = () => height ?? { state: sim.state, other: guests.at(-1) ?? null, date: new Date() };
 sim.on('over', ({ outcome }) => befriend(keep, mine.id, visitor, outcome, day));
 const garden = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(garden.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -60,6 +63,9 @@ function takeIn(sent) {
   else { cleanAddress(); location.reload(); }
 }
 
+let sendBack = false;                                    // whether that button is under the log
+function sending() { if (sendBack) strip.actions([]); sendBack = false; }
+
 function greet() {
   if (asked) {
     strip.name(asked.cat.name); strip.print('Is this your cat?', true);
@@ -72,7 +78,7 @@ function greet() {
   if (news === 'unread') strip.print(UNREAD, true);
   if (!saved && !owner) strip.print(NOT_KEPT, true);
   const next = owner
-    ? () => { begin(); if (meeting) strip.actions([{ label: 'Send yours back', fn: () => { strip.actions([]); run('send'); } }]); }
+    ? () => { begin(); if (meeting) { sendBack = true; strip.actions([{ label: 'Send yours back', fn: () => run('send') }]); } }
     : () => strip.actions([{ label: 'Keep this kitten', fn: keepIt }, { label: 'Already have a cat? Bring it here', fn: () => run('bring'), quiet: true }]);
   if (meeting) sim.on('met', () => { next(); fit(); }); else next();
   if (newer) strip.actions([{ label: `Use this version of ${known.name}`, fn: () => takeIn(newer) }]);
@@ -102,7 +108,7 @@ const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at);
   styles('css/fonts.css');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, mine, day, changed })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, world, mine, day, changed, sending, moment })));
   const watch = new ResizeObserver(fit);
   watch.observe(garden); watch.observe(paper);
 });
