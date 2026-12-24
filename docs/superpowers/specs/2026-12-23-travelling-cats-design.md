@@ -81,7 +81,7 @@ A cat is drawn as a kitten until three days after it was born, then full size. T
 | Habit | one of 16, of which 8 are used at first |
 | Parents | up to two |
 
-Parts, patterns and marks show in every pose. That needs a part map for each frame of cat art: today's 18 frames plus four new poses (tail up, puffed, swat, hop).
+Parts, patterns and marks show in every pose. That needs a part map for each frame of cat art: today's 18 frames plus three new poses (tail up, puffed, swat). An ordinary walk is drawn with the tail low, so that a tail held up means something. A leap onto something is today's `pounce`.
 
 **The eight habits at launch, in the order they are numbered:** pushes things off, takes the highest seat, brings gifts, follows people, sleeps in odd places, goes fishing, dashes in the evening, stares at one spot. A habit raises one action's score strongly.
 

@@ -1,26 +1,26 @@
-// A cat's record turned into pixels. The drawing comes from content/catlib.js, the body parts from parts.js; the record
-// says how to colour them. Pixels come out as keys (coat w, markings m, light h, outline e, eyes i, accessory a), so one
-// frame is worked out once and painted with the cat's colours. Pure: no DOM.
+// A cat's record turned into pixels. The drawings come from content/catlib.js and parts.js, the body parts from parts.js;
+// the record says how to colour them. Pixels come out as keys (coat w, markings m, light h, outline e, eyes i,
+// accessory a), so one frame is worked out once and painted with the cat's colours. Pure: no DOM.
 
 import { KEDI } from '../../../js/content/catlib.js';
 import { COLOURS, PARTS } from './tables.js';
-import { MAPS, CUT } from './parts.js';
+import { MAPS, CUT, POSES } from './parts.js';
 
 const N = 16;
+const STEPS = ['walk', 'tailup'];             // poses whose frames follow the steps, not the time
 
 /** Frame name → its pose and its drawing. */
 const ART = {};
-for (const [pose, rows] of Object.entries(KEDI.poses)) {
-  if (pose === 'walk') rows.forEach((r, i) => { ART[pose + i] = { pose, rows: r }; });
-  else ART[pose] = { pose, rows };
-  KEDI.idle[pose]?.draw.forEach((r, i) => { ART[pose + (i + 1)] = { pose, rows: r }; });
+for (const pose of Object.keys({ ...KEDI.poses, ...POSES })) {
+  const frames = POSES[pose] ?? [KEDI.poses[pose], ...KEDI.idle[pose]?.draw ?? []];
+  frames.forEach((rows, i) => { ART[pose + (STEPS.includes(pose) ? i : i || '')] = { pose, rows }; });
 }
 export const FRAMES = Object.keys(ART);
 
 /** The frame a pose shows: walking by step, held poses by their idle loop. An unknown pose sits. */
 export function poseFrame(pose, step = 0, tick = 0) {
-  if (pose === 'walk') return `walk${step % KEDI.poses.walk.length}`;
-  const play = KEDI.idle[pose]?.play, n = play ? play[tick % play.length] : 0;
+  if (STEPS.includes(pose)) return pose + step % POSES[pose].length;
+  const play = pose === 'puff' ? [0, 1] : KEDI.idle[pose]?.play, n = play ? play[tick % play.length] : 0;
   return ART[pose] ? pose + (n || '') : 'sit';
 }
 

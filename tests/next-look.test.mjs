@@ -3,24 +3,25 @@
 
 import assert from 'node:assert/strict';
 import { FRAMES, poseFrame, catKeys, catHex, catSmall, isKitten, partAt } from '../next/js/travel/look.js';
-import { MAPS } from '../next/js/travel/parts.js';
+import { MAPS, POSES } from '../next/js/travel/parts.js';
 import { PATTERNS, ACCESSORIES, COATS, PARTS } from '../next/js/travel/tables.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { KEDI } from '../js/content/catlib.js';
 import { fnv } from './tools/png.mjs';
 
 const [KEDI_CAT, BONCUK, , ZEYTIN] = SAMPLES;
-const NAMES = 'sit sit1 sit2 walk0 walk1 walk2 sleep sleep1 groom groom1 stretch loaf loaf1 crouch crouch1 pounce roll roll1'.split(' ');
+const NAMES = 'sit sit1 sit2 walk0 walk1 walk2 sleep sleep1 groom groom1 stretch loaf loaf1 crouch crouch1 pounce roll roll1 tailup0 tailup1 tailup2 puff puff1 swat'.split(' ');
 /** Where the eyes are in the art, found by looking for outline colour enclosed by the coat. */
 const EYES = {
   sit: '9,5 12,5', sit1: '9,5 12,5', walk1: '9,5 12,5', walk2: '9,5 12,5', pounce: '9,5 12,5', walk0: '9,6 12,6',
   sit2: '8,5 9,5 12,5 13,5', groom: '8,5 9,5 12,5 13,5', groom1: '8,5 9,5 12,5 13,5', loaf: '9,7 12,7', loaf1: '8,7 9,7 12,7 13,7',
   crouch: '9,10 12,10', crouch1: '9,10 12,10', stretch: '9,11 12,11', sleep: '9,11 10,11 12,11 13,11', sleep1: '9,11 10,11 12,11 13,11', roll: '11,11 13,11', roll1: '11,11 13,11',
+  tailup0: '9,6 12,6', tailup1: '9,5 12,5', tailup2: '9,5 12,5', puff: '9,8 12,8 9,9 12,9', puff1: '9,8 12,8 9,9 12,9', swat: '9,5 12,5',
 };
-/** The drawing behind a frame name, straight from the library. */
+/** The drawing behind a frame name, straight from the library or from the poses added to it. */
 const artOf = (name) => {
   const [, pose, n] = name.match(/^([a-z]+)(\d?)$/);
-  return pose === 'walk' ? KEDI.poses.walk[Number(n)] : n ? KEDI.idle[pose].draw[Number(n) - 1] : KEDI.poses[pose];
+  return POSES[pose] ? POSES[pose][Number(n)] : n ? KEDI.idle[pose].draw[Number(n) - 1] : KEDI.poses[pose];
 };
 const GINGER = { ...SAMPLES[0], ...COATS.find((c) => c.name === 'Ginger'), pattern: 0, accessoryColour: 42 };
 const differ = (a, b) => a.filter((k, i) => k !== b[i]).length;
@@ -57,7 +58,15 @@ export default [
     assert.deepEqual([0, 1, 2, 3].map((s) => poseFrame('walk', s, 9)), ['walk0', 'walk1', 'walk2', 'walk0']);
     assert.equal(poseFrame('stretch', 0, 7), 'stretch');
     assert.equal(poseFrame('dance', 0, 0), 'sit');
+    assert.deepEqual([0, 4, 5].map((s) => poseFrame('tailup', s, 0)), ['tailup0', 'tailup1', 'tailup2']);
+    assert.deepEqual([0, 1, 2].map((tick) => poseFrame('puff', 0, tick)), ['puff', 'puff1', 'puff']);
+    assert.equal(poseFrame('swat', 3, 9), 'swat');
   }],
+  ['a tail held up says something: a walking cat keeps it low', () => [0, 1, 2].forEach((i) => {
+    const top = (name) => Math.floor(cellsOf(name, 't')[0] / 16), low = `walk${i}`, high = `tailup${i}`;
+    assert.ok(differ(catKeys(KEDI_CAT, low), catKeys(KEDI_CAT, high)) >= 8, low);
+    assert.ok(top(low) - top(high) >= 4, `${high}: row ${top(high)}, ${low}: row ${top(low)}`);
+  })],
   ['a kitten is smaller and keeps its eyes', () => each((name) => {
     const big = catKeys(KEDI_CAT, name), small = catKeys(KEDI_CAT, name, true), top = (l) => Math.floor(l.findIndex(Boolean) / 16);
     assert.equal(count(small, 'i'), count(big, 'i'), `${name} eyes`);
