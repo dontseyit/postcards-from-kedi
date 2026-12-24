@@ -59,7 +59,7 @@ export async function open() {
     const mobile = width < 900 || height < 500;
     await s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile });
     await s('Emulation.setTouchEmulationEnabled', { enabled: mobile });
-    if (reduced) await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });   // or this computer's own setting decides
     if (cpu > 1) await s('Emulation.setCPUThrottlingRate', { rate: cpu });
     if (net) await s('Network.emulateNetworkConditions', { offline: false, latency: net.rtt, downloadThroughput: net.down * 125000, uploadThroughput: net.up * 125000 });
     if (before) await s('Page.addScriptToEvaluateOnNewDocument', { source: before });

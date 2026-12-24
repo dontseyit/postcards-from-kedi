@@ -1,10 +1,14 @@
-// The pages about the garden: all of them, out as a file, and in again. Loaded when one is opened, with the old editor.
+// The pages about the garden: building in it, its map, all of them, out as a file, and in again. Loaded when one is
+// opened, with the old editor.
 
-import { exportName, fileStem } from '../../../js/world/format.js';
+import { exportName, fileStem, activePalette } from '../../../js/world/format.js';
+import { sprite, inBounds, hasTag, isBig } from '../../../js/world/query.js';
+import { bakePixels } from '../../../js/render/bake.js';
 import { tooBig } from '../../../js/world/store.js';
 import { download } from '../../../js/core/download.js';
-import { openGardens } from '../keep/garden.js';
-import { el, act, button } from './kit.js';
+import { openGardens, goods, place, copyOf, putBack } from '../keep/garden.js';
+import { THINGS } from '../mind/things.js';
+import { el, act, button, thing, radios, capital } from './kit.js';
 import { again, note } from './lists.js';
 import { share, onPhone } from './sendpage.js';
 
@@ -13,6 +17,75 @@ const KINDS = ['Garden', 'Bog', 'Shore'];
 const report = () => el('p', { className: 'note', role: 'status' });
 /** Change what is stored. It throws a sentence when that doesn't work. */
 function attempt(change, said, then) { try { then(change()); } catch (err) { said.textContent = err.message; } }
+
+/** What there is to build with: choose one, and tap where it goes. Every change is saved at once. */
+export function buildPage({ keep, storage, strip, sim, mine, garden, world, hold, changed }, desk, rest) {
+  const gardens = openGardens(storage, keep, mine.style), all = goods(world), W = world.width;
+  /** The garden's own word where it has one: a willow is no pine. */
+  const nameOf = ({ word, tile }) => capital(tile ? sprite(world, tile).name.split(' ').at(-1) : word);
+  const asked = all.findIndex((good) => [good.word, nameOf(good).toLowerCase()].some((word) => rest.endsWith(word)));
+  desk.good = all[asked]?.word ?? desk.good ?? all[0].word;
+  function picture({ word, tile }) {
+    if (!tile) return word === 'clear' ? el('i', { className: 'empty' }) : thing(word, { scale: 2, up: 6 });
+    const canvas = bakePixels(sprite(world, tile).px, activePalette(world).hex);
+    canvas.className = 'drawn'; canvas.style.width = canvas.style.height = '32px';
+    return canvas;
+  }
+  const back = button('Undo', () => {
+    const step = desk.built.pop(), done = putBack(garden, step, sim.taken());
+    if (done === true) save(); else { desk.built.push(step); strip.answer(done); }
+  }, 'undo');
+  back.disabled = !desk.built.size;
+
+  function save() {
+    back.disabled = !desk.built.size;
+    sim.survey(garden.things); changed();
+    const done = gardens.saveOpen(garden);
+    if (done === 'full') strip.answer('This change was not saved');
+    if (done === 'changed') {
+      desk.run('today'); strip.print('This garden was changed in another tab', true);
+      strip.actions([{ label: 'Open it again', fn: () => location.reload() }]);
+    }
+  }
+  function build(x, y) {
+    if (!inBounds(world, x, y)) return;
+    const tapped = y * W + x, i = desk.good === 'clear' ? sim.clear(tapped) : tapped;
+    if (i === null) return;
+    const before = copyOf(garden), done = place(garden, desk.good, i % W, Math.floor(i / W), sim.taken());
+    if (done !== true) strip.answer(done);
+    else if (desk.good === 'fish') { if (sim.feed(i) === 'already') strip.answer('There is a fish already'); }
+    else { desk.built.push(before); save(); }
+  }
+
+  const choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: all.findIndex(({ word }) => word === desk.good), pick(i) { desk.good = all[i].word; },
+    options: all.map((good) => ({ name: nameOf(good), looks: [picture(good), el('span', { textContent: nameOf(good) })] })) });
+  hold(choice, build);
+  strip.answer('Tap where it goes');
+  return [choice, el('div', { className: 'row' }, back, button('Done', () => desk.run('today'), 'tag'))];
+}
+
+const INK = { land: '#fbfbf8', wet: '#4b8aa2', tall: '#4d7a5d', line: '#1d1d1b' }, MAP = 240;   // the map's colours, and its CSS pixels at most
+/** The whole garden, small. A finger on it looks there. */
+export function mapPage({ sim, scene, garden, world, hold }) {
+  const { width: w, height: h } = world, k = Math.max(4, Math.floor(MAP / Math.max(w, h))), half = Math.ceil(k / 2);
+  const look = (e) => { if (e.buttons) { const r = canvas.getBoundingClientRect(); scene.look({ x: (e.clientX - r.left) / r.width * w, y: (e.clientY - r.top) / r.height * h }); } };
+  const canvas = el('canvas', { width: w * k, height: h * k, className: 'drawn', role: 'img', 'aria-label': 'Map of the garden', onpointerdown: look, onpointermove: look }), g = canvas.getContext('2d');
+  function draw() {
+    const box = (colour, x, y, bw, bh) => { g.fillStyle = colour; g.fillRect(x, y, bw, bh); }, small = (x, y) => box(INK.tall, x * k + (half >> 1), y * k + (half >> 1), half, half);
+    box(INK.land, 0, 0, canvas.width, canvas.height);
+    world.map.forEach((id, i) => {
+      const s = sprite(world, id), x = i % w, y = Math.floor(i / w), wet = hasTag(s, 'water');
+      if (wet || isBig(s)) box(wet ? INK.wet : INK.tall, x * k, y * k, k, k); else if (s?.solid) small(x, y);
+    });
+    garden.things.filter(({ kind }) => THINGS[kind].level).forEach(({ x, y }) => small(x, y));
+    for (const { x, y } of sim.state.cats) { const [cx, cy] = [Math.round(x * k), Math.round(y * k)]; box(INK.land, cx - 4, cy - 4, 8, 8); box(INK.line, cx - 3, cy - 3, 6, 6); }
+    const seen = scene.seen(), [left, top] = [seen.x, seen.y].map((v) => Math.max(0, Math.round(v * k))), right = Math.min(canvas.width, Math.round((seen.x + seen.w) * k)), bottom = Math.min(canvas.height, Math.round((seen.y + seen.h) * k));
+    g.strokeStyle = INK.line; g.lineWidth = 1; g.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
+  }
+  hold(canvas); draw();
+  const timer = setInterval(() => { if (canvas.isConnected) draw(); else clearInterval(timer); }, 200);
+  return [el('div', { className: 'big map' }, canvas)];
+}
 
 /** My gardens: tap one to go there. The open one can get another name, or go. */
 export function worldsPage({ keep, storage, strip, mine }, desk) {

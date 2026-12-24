@@ -100,8 +100,8 @@ async function words() {
   check('and a screen reader says so', await p.until(`${STATUS} === 'No word “buidl<b>”. Try help'`, 2), await p.evaluate(STATUS));
   check('the answer goes away', await p.until(`document.querySelector('[data-answer]').hidden && !document.querySelector('[data-prompt]').hidden`, 4));
   await p.evaluate(`document.querySelector('[data-name]').focus()`);
-  const order = []; for (let i = 0; i < 6; i++) { await p.press('Tab'); order.push(await p.evaluate(FOCUS)); }
-  check('Tab goes through the prompt and the words', order.join() === 'Type a word, or help,Feed,Play,Cat,Draw,Send', order.join());
+  const order = []; for (let i = 0; i < 7; i++) { await p.press('Tab'); order.push(await p.evaluate(FOCUS)); }
+  check('Tab goes through the prompt and the words', order.join() === 'Type a word, or help,Feed,Play,Build,Cat,Draw,Send', order.join());
   check('words: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
 }
@@ -139,6 +139,31 @@ async function today() {
   await p.go(next); await p.until(BUTTON); await sleep(500);
   check('a kitten nobody has kept: no needs yet', await p.evaluate(`${TODAY}.hidden`));
   await p.close();
+}
+
+/** Build and the map at every size, one garden after the other: the garden stays in sight, and every good can be reached. */
+async function build() {
+  await Promise.all([[320, 568, 2], [360, 780, 3], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
+    const p = await browser.page({ width, height, dpr, before: owning({ ...SAMPLES[0], style: n % 3 }) }), at = `build at ${width}×${height}`;
+    await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`);
+    await p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === 'Build').click()`);
+    check(`${at}: ten goods, one chosen`, await p.until(`document.querySelectorAll('.goods label').length === 10 && document.querySelectorAll('.goods :checked').length === 1`, 5));
+    await sleep(500);
+    const seen = await p.evaluate(`(() => {
+      const box = (e) => e.getBoundingClientRect(), strip = box(document.querySelector('[data-strip]')), page = box(${PAGE}), goods = [...document.querySelectorAll('.goods label')].map(box), all = [...document.querySelectorAll('.goods label, .page .row button, [data-words] button')].map(box);
+      return { sky: Math.max(strip.top, strip.left), small: goods.filter((r) => r.width < 44 || r.height < 44).length, away: goods.filter((r) => r.top < page.top - 1 || r.bottom > page.bottom + 1 || r.left < page.left - 1 || r.right > page.right + 1).length,
+        out: all.filter((r) => r.left < strip.left || r.right > strip.right || r.bottom > innerHeight).length, cut: [...document.querySelectorAll('.goods span')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent).join() };
+    })()`);
+    check(`${at}: at least 130px of garden`, seen.sky >= 130, seen.sky);
+    check(`${at}: every good is in sight, 44px to touch`, !seen.small && !seen.away && !seen.out, JSON.stringify(seen));
+    check(`${at}: every name in full`, !seen.cut, seen.cut);
+    await p.shot(`shots/build-${width}.png`);
+    await p.evaluate(`document.querySelector('#word').focus()`); await p.type('map'); await p.press('Enter');
+    check(`${at}: the map too`, await p.until(`(() => { const c = document.querySelector('.map canvas')?.getBoundingClientRect(), g = ${PAGE}.getBoundingClientRect(); return c && c.width >= 120 && Math.abs(c.width - c.height) < 1 && c.bottom <= g.bottom + 1 && Math.max(g.top, g.left) >= 130; })()`, 5), await p.evaluate(`JSON.stringify(document.querySelector('.map canvas')?.getBoundingClientRect())`));
+    await sleep(300); await p.shot(`shots/map-${width}.png`);
+    check(`${at}: no page error`, !p.errors.length, p.errors.join('\n'));
+    await p.close();
+  }));
 }
 
 async function ownerVisited() {
@@ -258,6 +283,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, ownerVisited, passports, keyboard, badFrames, still, others, root, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, build, ownerVisited, passports, keyboard, badFrames, still, others, root, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

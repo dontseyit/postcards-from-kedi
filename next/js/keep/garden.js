@@ -1,12 +1,77 @@
-// The gardens of this browser, to change: another one, a new one, a name, away, out as a file and in again. They are the
-// worlds of the old game, kept by its own store; the things in them are kept beside. Each change opens the store anew,
-// with what is stored now. Loaded only with the pages that need it.
+// The gardens of this browser, to change: what stands in the open one, and another one, a new one, a name, away, out as a
+// file and in again. They are the worlds of the old game, kept by its own store; the things in them are kept beside. Each
+// change opens the store anew, with what is stored now. Loaded only with the pages that need it.
 
 import STARTERS from '../../../js/content/starters.js';
 import { fromJSON, toJSON, worldsIn, FORMAT, FILE_VERSION, APP_NAME, APP_VERSION } from '../../../js/world/format.js';
 import { createStore, NO_ROOM } from '../../../js/world/store.js';
-import { growPreset } from '../../../js/world/edit.js';
+import { growPreset, paintCell, eraseCell } from '../../../js/world/edit.js';
+import { roleIds } from '../../../js/world/recipe.js';
+import { sprite, hasTag, isBig, inBounds } from '../../../js/world/query.js';
+import { settle, suits, MOST } from '../mind/things.js';
 import { WORLD, STARTER, readBeside } from './store.js';
+
+/* ---------- building ---------- */
+
+/** What the ground can be, and its role in the garden's own recipe; and what lies on it. */
+const LAND = { water: 'water', pine: 'edge', tree: 'grove', flower: 'flower' }, LAID = ['fish', 'yarn', 'rock', 'stump', 'pot'];
+const CAT_HERE = 'A cat is here', FIRST_CLEAR = 'Clear this first', SAME = 'It is here already';
+
+/** What there is to build with: each garden has its own water, trees and flowers. @returns {{word: string, tile: string|null}[]} */
+export function goods(world) {
+  const land = Object.entries(LAND).map(([word, role]) => ({ word, tile: roleIds(world, role).find((id) => !isBig(sprite(world, id))) }));
+  return [...land.filter(({ tile }) => tile), ...[...LAID, 'clear'].map((word) => ({ word, tile: null }))];
+}
+
+/**
+ * Change one tile of an open garden. A fish is only looked at: it comes and goes, and no garden keeps it.
+ * @param {ReturnType<ReturnType<import('./store.js').createKeep>['garden']>} garden @param {string} word one of the goods
+ * @param {number[]} taken tiles of the cats @returns {true|string} or why not
+ */
+export function place(garden, word, x, y, taken) {
+  const { world } = garden, good = goods(world).find((g) => g.word === word), i = y * world.width + x;
+  if (!good || !inBounds(world, x, y)) return 'Not here';
+  if (taken.includes(i)) return CAT_HERE;
+  const here = garden.things.filter((t) => t.x === x && t.y === y), firm = here.filter((t) => t.kind !== 'yarn'), ground = sprite(world, world.map[i]);
+  if (word === 'clear') {
+    if (here.length) garden.things = garden.things.filter((t) => !here.includes(t));
+    else if (!erase(world, x, y)) return 'Nothing is here';
+    return true;
+  }
+  const onStump = word === 'pot' && firm.length === 1 && firm[0].kind === 'stump';
+  if ((firm.length && !onStump) || hasTag(ground, 'home') || hasTag(ground, 'food') || (!good.tile && !suits(world, i))) return FIRST_CLEAR;
+  if (word === 'fish') return true;
+  let { things } = garden;
+  if (good.tile) { if (!paintCell(world, x, y, good.tile)) return SAME; }
+  else {
+    if (word === 'yarn') { if (here.length) return SAME; things = things.filter((t) => t.kind !== 'yarn'); }
+    const kinds = word === 'pot' && !onStump ? ['stump', 'pot'] : [word];
+    if (things.length + kinds.length > MOST) return `No more than ${MOST} things`;
+    things = [...kinds.map((kind) => ({ kind, x, y })), ...things];   // first, so that the yarn makes room for it
+  }
+  garden.things = settle(things, world);
+  return true;
+}
+/** The ground alone: the old game would take whoever stands there first. */
+function erase(world, x, y) {
+  const { actors } = world;
+  world.actors = [];
+  const done = eraseCell(world, x, y);
+  world.actors = actors;
+  return done;
+}
+
+/** What building changes, for a step back. */
+export const copyOf = ({ world, things }) => ({ map: [...world.map], things });
+/** @returns {true|string} or why not */
+export function putBack(garden, { map, things }, taken) {
+  const { world } = garden, on = (list, i) => list.filter((t) => t.y * world.width + t.x === i).map((t) => t.kind).join();
+  if (taken.some((i) => map[i] !== world.map[i] || on(things, i) !== on(garden.things, i))) return CAT_HERE;
+  world.map = map; garden.things = things;
+  return true;
+}
+
+/* ---------- all of them ---------- */
 
 const readable = (file) => { try { return fromJSON(file); } catch { return null; } };
 

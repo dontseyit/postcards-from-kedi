@@ -8,7 +8,7 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-.garden { position: fixed; inset: 0; overflow: hidden; }
+.garden { position: fixed; inset: 0; overflow: hidden; touch-action: pinch-zoom; }   /* one finger is ours */
 .garden canvas { display: block; image-rendering: pixelated; transform-origin: 0 0; }   /* its size is set in scene.js */
 :focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 
@@ -49,9 +49,9 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
 .prompt input { grid-area: 1 / 2; width: 100%; height: 34px; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--red); font: 500 13px/1 var(--text); }
 .prompt input::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }
 .answer { grid-area: 1 / 2; align-self: stretch; display: flex; align-items: center; background: var(--paper); white-space: nowrap; overflow: hidden; pointer-events: none; }
-.words { flex: none; display: flex; gap: 18px; margin-bottom: -10px; }
+.words { flex: none; display: flex; gap: clamp(12px, 4.2vw, 18px); margin-bottom: -10px; }
 .words button { position: relative; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 500 13px/1 var(--text); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.words button::before { content: ""; position: absolute; inset: -4px -9px; }   /* 44px to touch */
+.words button::before { content: ""; position: absolute; inset: -4px -6px; }   /* 44px to touch */
 .words button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; }
 .words button[aria-pressed=true]::after { transform: none; }
 .words .go { margin-left: auto; color: var(--red); }
@@ -64,7 +64,7 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
 @media (prefers-reduced-motion: no-preference) {
   .act button { transition: transform .09s cubic-bezier(.2, .8, .2, 1); }
   .words button::after { transition: transform .15s; }
-  .log li { animation: feed .24s steps(5) both; }
+  .log li { animation: feed .24s steps(5); }   /* and nothing stays of it, or the log could be scrolled too far */
   @keyframes feed { from { transform: translateY(12px); } }
 }
 
@@ -72,6 +72,7 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
 @media (min-width: 900px), (min-width: 640px) and (max-height: 500px) {
   .strip { left: auto; right: max(28px, env(safe-area-inset-right)); top: 0; bottom: auto; width: 284px; }
   .paper { --tear: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%; max-height: calc(100vh - 24px - var(--keyboard, 0px)); max-height: calc(100dvh - 24px - var(--keyboard, 0px)); padding: 16px 16px 18px; }
+  .words { gap: 12px; }
   .words button { height: 28px; }
   .words button::after { bottom: 4px; }
 }

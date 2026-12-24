@@ -50,7 +50,7 @@ const run = (text) => desk.then(({ run: act }) => act(text), () => strip.answer(
 
 /** The words at the foot of the strip, and my cat's name at its head: from here on the page is mine. */
 function begin() {
-  strip.name(mine.name); strip.begin(['Feed', 'Play', 'Cat', 'Draw', 'Send'], run);
+  strip.name(mine.name); strip.begin(['Feed', 'Play', 'Build', 'Cat', 'Draw', 'Send'], run);
   zoom = 'home';
 }
 
@@ -113,7 +113,30 @@ sim.on('gift', ({ kind, name }) => {
 });
 sim.on('took', () => take(keep));
 sim.on('spots', (spots) => { garden.spots = spots; keep.saveBeside(garden.beside, { spots }); });
-ground.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.touch(x, y); });
+
+/* ---------- fingers in the garden ---------- */
+
+let hand = null;                                         // the page that has the garden in hand, and what a tap is for
+/** Until that page closes the view stays where it is, and a drag moves it. */
+function hold(page, tap = null) { hand = { page, tap }; if (tap) scene.drag(0, 0); }
+function letGo() { if (hand && !hand.page.isConnected) { hand = null; scene.look(null); } }
+
+const SLOP = 6;                                          // CSS pixels a finger may move and still tap
+let from = null, dragged = false;
+ground.addEventListener('pointerdown', (e) => { letGo(); from = hand && [e.clientX, e.clientY]; dragged = false; });
+ground.addEventListener('pointermove', (e) => {
+  if (!from || !e.buttons) return;
+  const dx = e.clientX - from[0], dy = e.clientY - from[1];
+  if (!dragged && Math.hypot(dx, dy) < SLOP) return;
+  if (!dragged) { dragged = true; ground.setPointerCapture(e.pointerId); }
+  scene.drag(dx, dy); from = [e.clientX, e.clientY];
+});
+ground.addEventListener('click', (e) => {
+  if (dragged) return;
+  letGo();
+  const { x, y } = scene.tileAt(e.clientX, e.clientY);
+  if (hand?.tap) hand.tap(Math.floor(x), Math.floor(y)); else sim.touch(x, y);
+});
 
 /* ---------- leaving ---------- */
 
@@ -129,13 +152,20 @@ function fit() {
   scene.resize({ width: ground.clientWidth, height: ground.clientHeight, dpr: devicePixelRatio, zoom, inset: strip.inset() });
   scene.draw(sim.state, 0);   // at once: a canvas that changes size is empty
 }
+const ZOOMS = ['far', 'home', 'near'];
+/** Closer or further away. @returns {boolean} false at the end: some steps look the same */
+function zoomBy(step) {
+  const was = scene.tile;
+  for (let k = ZOOMS.indexOf(zoom) + step; ZOOMS[k] && scene.tile === was; k += step) { zoom = ZOOMS[k]; fit(); }
+  return scene.tile !== was;
+}
 let last = performance.now(), failed = false;
 function frame(at) {
   if (clock() - seen > MISSED) { left(); location.reload(); return; }   // a tab that slept: a new visit begins
   seen = clock();
   requestAnimationFrame(frame);   // before the rest, so one bad frame never stops the garden
   const dt = Math.max(0, at - last) / 1000;
-  last = at;
+  last = at; letGo();
   try { sim.update(dt); scene.draw(sim.state, dt); } catch (err) { if (!failed) { failed = true; console.error(err); } }
 }
 /** Loaded or not: a page without its styles is still better than none. */
@@ -144,7 +174,7 @@ const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at);
   styles('css/fonts.css');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, clock, garden, world, mine, day, changed, sending, moment })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, hold, zoomBy, moment })));
   const watch = new ResizeObserver(fit);
   watch.observe(ground); watch.observe(paper);
 });

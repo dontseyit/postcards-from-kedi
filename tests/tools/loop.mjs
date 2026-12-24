@@ -480,6 +480,56 @@ async function gardens() {
   await p.close();
 }
 
+/** A rock by touch, a drag, a step back, the map, closer and further, time standing still, and a second tab. */
+async function building() {
+  const p = await browser.page({ before: owning({ ...KEDI, habit: 7, traits: { curious: 7, lively: 0, bold: 7, friendly: 4, bossy: 0 } }) }), W = 'kedi.garden.world.width', count = 'kedi.garden.things.length';
+  const corner = `(({ x, y }) => [x, y])(kedi.scene.tileAt(0, 0))`, share = (x, y) => p.evaluate(`(() => { const a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(${x} + 0.5 - a.x) / (b.x - a.x), (${y} + 0.5 - a.y) / (b.y - a.y)]; })()`);
+  /** A bare tile in sight, some steps from the cat, from its other side on. */
+  const bare = () => p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))]; for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 2; y++) for (let x = Math.ceil(s.x) + 2; x < s.x + s.w - 2; x++) if (kedi.garden.world.map[y * w + x] === null && !busy.some((i) => Math.abs(i % w - x) + Math.abs(Math.floor(i / w) - y) < 3)) return [x, y]; })()`);
+  const rockAt = ([x, y]) => p.evaluate(`kedi.garden.things.some((t) => t.kind === 'rock' && t.x === ${x} && t.y === ${y}) && kedi.sim.state.things.some((t) => t.kind === 'rock' && t.x === ${x} && t.y === ${y})`);
+  const choose = (name) => p.tap(`.goods label[title=${name}]`), start = async () => { await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(1200); };
+  await p.go(next); await start(); await word(p, 'Build'); await choose('Rock'); await sleep(900);
+  const before = await p.evaluate(count), one = await bare(); await p.tap('[data-garden]', await share(...one));
+  check('build: a finger puts a rock there', await rockAt(one) && (await p.evaluate(count)) === before + 1, await p.evaluate(`JSON.stringify(kedi.garden.things)`));
+  await sleep(300); await p.shot('shots/building-rock.png');
+  await sleep(2500); const still = await p.evaluate(corner); await sleep(1500); const later = await p.evaluate(corner);   // first it glides up from under the paper
+  check('build: the view does not follow the cat', Math.hypot(later[0] - still[0], later[1] - still[1]) < 0.05, `${still} ${later}`);
+  await p.drag([[200, 200], [180, 190], [140, 170], [100, 140]]); const moved = await p.evaluate(corner), down = Math.min(60 / 32, 20 - (await p.evaluate('kedi.scene.seen().h')) - still[1]);   // the garden's edge may be nearer
+  check('build: a drag moves the view as far as the finger went, and builds nothing', Math.abs(moved[0] - still[0] - 100 / 32) < 0.2 && Math.abs(moved[1] - still[1] - down) < 0.2 && (await p.evaluate(count)) === before + 1, `${still} ${moved}`);
+  const two = await bare(); await p.tap('[data-garden]', await share(...two)); check('build: and a second rock over there', await rockAt(two));
+  await p.tap('.page .undo'); check('undo: it is gone again', !(await rockAt(two)) && await rockAt(one));
+  await p.evaluate(`document.querySelector('.page .row .tag').click()`);
+  check('done: the view goes back to the cat', await p.until(`(() => { const c = kedi.sim.state.cats[0], s = kedi.scene.seen(); return ${PAGE}.hidden && c.x > s.x && c.x < s.x + s.w && c.y > s.y && c.y < s.y + s.h; })()`, 5));
+  await type(p, 'build tree'); check('build tree: the tree is chosen', await p.until(`${OPEN} === 'build' && document.querySelector('.goods :checked').getAttribute('aria-label') === 'Tree'`, 5));
+  await p.go(next); await start(); check('after a reload the rock is there', await rockAt(one));
+  const up = await p.evaluate(`(() => { for (let k = 0; k < 20000; k++) { kedi.sim.update(0.1); const c = kedi.sim.state.cats[0]; if (c.level === 1 && Math.floor(c.x) === ${one[0]} && Math.floor(c.y) === ${one[1]}) return k / 10; } return 0; })()`);
+  check('and the cat climbs it', up > 0, up); await sleep(1500); await p.shot('shots/building-climb.png');
+
+  await type(p, 'map'); await p.until(`${OPEN} === 'map'`, 5); await sleep(300);
+  for (const at of [[0.05, 0.05], [0.95, 0.95]]) { await p.tap('.map canvas', at); await sleep(2500); check(`map: a finger looks there (${at})`, await p.evaluate(`(() => { const s = kedi.scene.seen(); return ${at[0] < 0.5 ? 's.x < 1 && s.y < 1' : `s.x + s.w > ${W} - 1 && s.y + s.h > ${W} - 1`}; })()`), await p.evaluate('JSON.stringify(kedi.scene.seen())')); }
+  await p.press('Escape');
+  const tile = () => p.evaluate('kedi.scene.tile / devicePixelRatio'), sizes = [await tile()];
+  for (const [words, answer] of [['zoom out', 'Further away'], ['zoom out', 'No further than this'], ['zoom in', 'Closer'], ['zoom in', 'Closer'], ['zoom in', 'No closer than this']]) { await type(p, words); check(`${words}: ${answer}`, await p.until(`${ANSWER} === '${answer}'`, 2), await p.evaluate(ANSWER)); sizes.push(await tile()); }
+  check('zoom: three sizes', sizes.join() === '32,16,16,32,48,48', sizes.join());
+  await type(p, 'pause'); check('pause: Go on is there', await p.until(`${BUTTON} === 'Go on' && ${ANSWER} === 'Paused'`, 2)); await sleep(200);
+  const t = await p.evaluate('kedi.sim.state.t'); await type(p, 'today'); await sleep(500);
+  check('pause: time stands still, and the button stays', (await p.evaluate('kedi.sim.state.t')) === t && (await p.evaluate(BUTTON)) === 'Go on'); await p.tap('[data-act] button');
+  check('go on: it goes on', await p.until(`kedi.sim.state.t > ${t} && ${BUTTON} !== 'Go on'`, 3));
+
+  await word(p, 'Build'); await choose('Rock'); await sleep(900);
+  const stored = await p.evaluate(`(() => { const key = Object.keys(localStorage).find((k) => localStorage.getItem(k) === kedi.garden.text), other = JSON.parse(kedi.garden.text); other.meta.note = 'another tab'; localStorage.setItem(key, JSON.stringify(other)); return key; })()`);
+  await p.tap('[data-garden]', await share(...await bare()));
+  check('another tab changed the garden: it says so, and saves nothing', await p.until(`${BUTTON} === 'Open it again' && ${LOG}.includes('another tab')`, 3) && (await p.evaluate(`localStorage.getItem('${stored}')`)).includes('another tab'), await p.evaluate(LOG));
+  await p.shot('shots/building-changed.png'); await p.tap('[data-act] button');
+  check('opened again: as the other tab left it', await p.until(`${READY} && kedi.garden.world.meta.note === 'another tab'`, 5));
+  check('building: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+  const calm = await browser.page({ before: owning(KEDI), reduced: true });
+  await calm.go(next); await calm.until(READY); await calm.until(`document.querySelector('link[href="css/pages.css"]')`); await type(calm, 'map'); await calm.until(`${OPEN} === 'map'`, 5);
+  for (const at of [[0.5, 0.5], [0.4, 0.5], [0.6, 0.6]]) { await calm.tap('.map canvas', at); await sleep(150); const s = await calm.evaluate(`(({ x, y, w, h }) => [x + w / 2, y + h / 2])(kedi.scene.seen())`); check(`reduced motion: looking at ${at} goes there at once`, Math.hypot(s[0] - at[0] * 20, s[1] - at[1] * 20) < 0.3, s.join()); }
+  await calm.close();
+}
+
 /** A tab that slept for an hour starts a new visit. */
 async function slept() {
   const p = await browser.page({ before: owning(KEDI) });
@@ -529,7 +579,7 @@ async function sizes() {
     const p = await browser.page({ width, height, dpr, before: `${owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN)}\n${HANDS}` });
     await p.go(next); await p.until(READY);
     const row = await p.evaluate(`(() => { const all = [...document.querySelectorAll('[data-words] button')].map((b) => b.getBoundingClientRect()), paper = document.querySelector('.paper').getBoundingClientRect(); return [all.length, new Set(all.map((r) => Math.round(r.top))).size, Math.min(...all.slice(1).map((r, i) => r.left - all[i].right)), paper.right - all.at(-1).right]; })()`);
-    check(`the words at ${width}×${height}: five in one row`, row[0] === 5 && row[1] === 1 && row[2] >= 9 && row[3] > 0, row.join());
+    check(`the words at ${width}×${height}: six in one row`, row[0] === 6 && row[1] === 1 && row[2] >= 9 && row[3] > 0, row.join());
     for (const label of ['Cat', 'Draw', 'Send', 'Save', 'Cats', 'Worlds', 'Export', 'Import', 'Bring', 'Forget everything', 'Help']) {
       if (['Cat', 'Draw', 'Send'].includes(label)) await word(p, label); else { await type(p, label); await p.until(`${OPEN} === '${label.toLowerCase()}'`, 5); }
       await sleep(250);
@@ -548,6 +598,6 @@ async function sizes() {
   }));
 }
 
-const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, lostAndFound, things, hand, slept, comeBack, gardens, friends, postcard, sizes].filter((part) => !only || part.name === only);
+const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, lostAndFound, things, hand, slept, comeBack, gardens, building, friends, postcard, sizes].filter((part) => !only || part.name === only);
 try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();

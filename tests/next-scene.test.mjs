@@ -18,6 +18,18 @@ export default [
     assert.deepEqual(both(412, 915, 2.625, SMALL), [80, 128]);
     assert.deepEqual(both(1440, 900, 1, SMALL), [48, 48]);
     assert.deepEqual(both(1440, 900, 1, LARGE), [32, 48]);
+    const all = (width, height, dpr, world) => ['far', 'home', 'near'].map((zoom) => tileFor({ width, height, dpr, world, zoom }) / dpr);
+    assert.deepEqual(all(390, 844, 3, SMALL), [16, 32, 48]); assert.deepEqual(all(1440, 900, 1, LARGE), [16, 32, 48]); assert.deepEqual(all(1440, 900, 1, SMALL), [16, 48, 48]);
+  }],
+  ['looking somewhere else stays inside the garden', () => {
+    const cats = [{ x: 3.5, y: 3.5 }];
+    for (const zoom of ['far', 'home', 'near']) for (const world of [SMALL, LARGE]) for (const at of [{ x: -9, y: 99 }, { x: 0, y: 0 }, { x: 19, y: 10 }]) {
+      const view = { width: 390, height: 844, dpr: 3, inset: STRIP }, tile = tileFor({ ...view, world, zoom }), focus = focusFor(cats, view, tile, at), s = shown(focus, view, tile, world);
+      if (world.width * tile >= 390 * 3) assert.ok(s.left >= -0.01 && s.right <= world.width + 0.01, JSON.stringify(s));
+      if (world.height * tile >= 644 * 3) assert.ok(s.top >= -0.01 && s.bottom <= world.height + 0.01, JSON.stringify(s));
+      assert.deepEqual([focus.x, focus.y], [at.x, at.y]);
+      assert.deepEqual(focusFor(cats, view, tile, null), focusFor(cats, view, tile), 'back to the cats');
+    }
   }],
   ['the view stays inside the world', () => {
     for (const inset of [BARE, STRIP]) for (const x of [0.5, 19.5]) for (const y of [0.5, 19.5]) {

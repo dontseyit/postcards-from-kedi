@@ -11,14 +11,16 @@ import { catsPage, visitorsPage, bringPage, forgetPage, helpPage } from './lists
 
 const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Try again later';
 /** The pages about the garden, with the old game's editor: most visits don't need them. */
-const late = (page) => (app, desk) => import('./gardenpages.js').then((pages) => pages[page](app, desk));
+const late = (page) => (...all) => import('./gardenpages.js').then((pages) => pages[page](...all));
 
 /**
- * Every word and the page it opens. A page is made anew each time: (app, desk) → its nodes, or a promise of them, or null to show the log.
- * @type {Record<string, (app: object, desk: ReturnType<typeof createDesk>) => Node[]|Promise<Node[]>|null>}
+ * Every word and the page it opens. A page is made anew each time: (app, desk, what followed the word) → its nodes, or a promise of them, or null to show the log.
+ * @type {Record<string, (app: object, desk: ReturnType<typeof createDesk>, rest: string) => Node[]|Promise<Node[]>|null>}
  */
 export const WORDS = {
   today: () => null,
+  build: late('buildPage'),
+  map: late('mapPage'),
   cat: catPage,
   draw: drawPage,
   send: sendPage,
@@ -40,6 +42,13 @@ export const ACTS = {
   call: ({ sim }) => ({ yes: 'Coming', no: 'Not now', busy: 'Busy' })[sim.call()],
   stroke: ({ sim }) => ({ yes: 'Purring', no: 'Not now', busy: 'Busy' })[sim.stroke()],
   tidy({ sim }) { sim.tidy(); return 'Everything is in its place'; },
+  'zoom in': ({ zoomBy }) => (zoomBy(1) ? 'Closer' : 'No closer than this'),
+  'zoom out': ({ zoomBy }) => (zoomBy(-1) ? 'Further away' : 'No further than this'),
+  pause({ sim, strip, sending }) {
+    sending(); sim.pause(true);
+    strip.actions([{ label: 'Go on', fn() { sim.pause(false); strip.actions([]); } }]);
+    return 'Paused';
+  },
 };
 
 /** What was typed, as a word of ours and what follows it. @returns {{word:string|null, rest:string}} */
@@ -64,8 +73,8 @@ export function lateShow(show, fail) {
 }
 
 /**
- * @param {{keep, storage, strip, sim, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
- *   changed: call it when mine has new values. sending: call it when Send opens. moment: the height of the last meeting, or else the garden as it is
+ * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
+ *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is
  */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
@@ -74,7 +83,7 @@ export function createDesk(app) {
   let offered = false;                                 // whether the button under the log is this one
   /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. */
   function offer() {
-    if (!offered && !strip.free()) return;
+    if (app.sim.paused || (!offered && !strip.free())) return;
     const wanted = offerPassport(desk.own(), day);
     if (wanted) { strip.actions([{ label: `Save a passport for ${mine.name}`, fn: () => desk.run('save'), quiet: true }]); markOffered(keep, mine.id, day); }
     else if (offered) strip.actions([]);
@@ -84,10 +93,12 @@ export function createDesk(app) {
     /** Where codes and links lead: the copy of the game this page came from. */
     site: `${location.origin}/`,
     undo: createUndo(),
+    /** What was built, and with what. */
+    built: createUndo(), good: null,
     run(text) {
-      const { word } = parse(text);
+      const { word, rest } = parse(text);
       if (ACTS[word]) { desk.run('today'); strip.answer(ACTS[word](app)); }
-      else if (word) { if (word === 'send') app.sending(); show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
+      else if (word) { if (word === 'send') app.sending(); show(WORDS[word](app, desk, rest), word); if (word === 'today') offer(); }
       else if (text.trim()) strip.answer(noWord(text));
     },
     /** My cat as it is stored now: another tab may have changed it. @returns {import('../keep/store.js').Own} */

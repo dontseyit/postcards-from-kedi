@@ -13,6 +13,7 @@ export default [
   ['words', () => {
     assert.deepEqual(parse('  HELP '), { word: 'help', rest: '' });
     assert.deepEqual(parse('help  Me  Now'), { word: 'help', rest: 'me now' });
+    assert.deepEqual([parse('Build Pine'), parse('zoom  in')], [{ word: 'build', rest: 'pine' }, { word: 'zoom in', rest: '' }]);
     for (const text of ['', '   ', 'helpme', 'constructor', '__proto__', 'toString', 'buidl']) assert.equal(parse(text).word, null, text);
   }],
   ['help lists every other word', () => {

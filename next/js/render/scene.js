@@ -13,20 +13,21 @@ import { catKeys, catHex, poseFrame, isKitten } from '../travel/look.js';
 
 const ART = 16, FRAME_S = 0.4, GLIDE_S = 0.5;           // pixels in a tile's drawing, seconds per frame, how lazily the camera follows
 const HEART = { ...ICONS.heart, colors: { p: '#c23a2e' } };
-const SCALE = { home: 32, arrival: 48 };                 // CSS pixels per tile, before rounding to device pixels
+const SCALE = { far: 16, home: 32, near: 48, arrival: 48 };   // CSS pixels per tile, before rounding to device pixels
 
-/** Device pixels per tile. A garden smaller than the window in both directions is drawn at the larger scale. */
+/** Device pixels per tile. At home a garden smaller than the window in both directions is drawn at the larger scale. */
 export function tileFor({ width, height, dpr, world, zoom }) {
   const tile = (css) => Math.max(1, Math.round(css * dpr / ART)) * ART, home = tile(SCALE.home);
   const roomy = world.width * home < width * dpr && world.height * home < height * dpr;
-  return zoom === 'arrival' || roomy ? tile(SCALE.arrival) : home;
+  return tile(zoom === 'home' && roomy ? SCALE.near : SCALE[zoom]);
 }
 
 /** The part of the view the paper leaves free, in device pixels. */
 const freeArea = ({ width, height, dpr, inset }) => ({ x: inset.left * dpr, y: inset.top * dpr, w: (width - inset.left - inset.right) * dpr, h: (height - inset.top - inset.bottom) * dpr });
 
-/** What the camera keeps in sight: all the cats when they fit, else mine, the first. @returns {{x, y, w, h}} centre and size in tiles */
-export function focusFor(cats, view, tile) {
+/** What the camera keeps in sight: a place that is looked at, or all the cats when they fit, else mine, the first. @returns {{x, y, w, h}} centre and size in tiles */
+export function focusFor(cats, view, tile, at = null) {
+  if (at) return { ...at, w: 1, h: 1 };
   const xs = cats.map((c) => c.x), ys = cats.map((c) => c.y), { w, h } = freeArea(view);
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   if (cats.length > 1 && ((right - left + 1) * tile > w || (bottom - top + 1) * tile > h)) return focusFor([cats[0]], view, tile);
@@ -46,8 +47,9 @@ export function cornerFor(focus, view, tile, world) {
  */
 export function createScene(canvas, world, { day, reduced }) {
   const ctx = canvas.getContext('2d'), baker = createBaker(), W = world.width, H = world.height;
-  const ground = makeCanvas(W * ART, H * ART), tops = new Set(bigBlocks(world)), baked = new Map();
-  let view = null, tile = ART, corner = null, left = 0, top = 0, painted = null;   // left, top: the drawing pixel in the canvas's corner
+  const ground = makeCanvas(W * ART, H * ART), baked = new Map();
+  let view = null, tile = ART, corner = null, left = 0, top = 0, painted = null, tops = new Set(bigBlocks(world));   // left, top: the drawing pixel in the canvas's corner
+  let held = null;                                       // the place that is looked at instead of the cats
 
   /** ponytail: the whole ground again on every frame change; only the moving tiles if that is ever too slow. */
   function paintGround(tick) {
@@ -93,8 +95,8 @@ export function createScene(canvas, world, { day, reduced }) {
   }
 
   function follow(cats, dt) {
-    const focus = focusFor(cats, view, tile), to = cornerFor(focus, view, tile, world);
-    if (!corner) corner = to;
+    const focus = focusFor(cats, view, tile, held), to = cornerFor(focus, view, tile, world);
+    if (!corner || (reduced && held)) corner = to;
     else if (reduced) {
       const free = freeArea(view), hidden = (at, size, from, length) => (at - size / 2) * tile < from || (at + size / 2) * tile > from + length;
       if (hidden(focus.x, focus.w, corner.x + free.x, free.w) || hidden(focus.y, focus.h, corner.y + free.y, free.h)) corner = to;
@@ -138,12 +140,23 @@ export function createScene(canvas, world, { day, reduced }) {
         ctx.globalAlpha = 1;
       }
     },
+    /** Look at a place, in tiles, and stay there; null follows the cats again. */
+    look(at) { held = at; },
+    /** Move the view by so many CSS pixels, as a finger does, and stay there. */
+    drag(dx, dy) {
+      const free = freeArea(view), at = (v, start, size, by) => (v + start + size / 2 - by * view.dpr) / tile;
+      held = { x: at(corner.x, free.x, free.w, dx), y: at(corner.y, free.y, free.h, dy) };
+      if (dx || dy) corner = cornerFor(focusFor([], view, tile, held), view, tile, world);
+    },
+    /** What the paper leaves in sight, in tiles. */
+    seen() { const free = freeArea(view); return { x: (corner.x + free.x) / tile, y: (corner.y + free.y) / tile, w: free.w / tile, h: free.h / tile }; },
+    get tile() { return tile; },
     /** The place in the garden under a point of the window, in tiles. */
     tileAt(clientX, clientY) {
       const r = canvas.getBoundingClientRect(), pixel = r.width / canvas.width;
       return { x: ((clientX - r.left) / pixel + left) / ART, y: ((clientY - r.top) / pixel + top) / ART };
     },
-    /** After the look of a cat, or the world's drawings or colours changed. */
-    invalidate() { baker.clear(); baked.clear(); painted = null; },
+    /** After a change to the look of a cat or to the world. */
+    invalidate() { baker.clear(); baked.clear(); painted = null; tops = new Set(bigBlocks(world)); },
   };
 }

@@ -15,7 +15,7 @@ import { createEmotion, push, settle } from '../../../js/sim/cat/emotion.js';
 import { createBody, setRoute, stop, advance, stepOf } from '../../../js/sim/cat/body.js';
 import { createBrain } from '../../../js/sim/cat/brain.js';
 import { route } from './nav.js';
-import { createCreatures, habitatFields, stepCreatures } from './creatures.js';
+import { createCreatures, habitatFields, stepCreatures, moveOut } from './creatures.js';
 import { createThings } from './things.js';
 import { PARTS, behavioursFor, oldTraits, visitPlan } from '../mind/visit.js';
 import { MEETINGS } from '../mind/scenes.js';
@@ -46,13 +46,19 @@ const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
  */
 export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: list = [], meeting = 1, needs = NEEDS_DEFAULT, bond = () => 0, greets = false, waits = null, spots: favourites = [] } = {}) {
   const W = world.width, H = world.height, events = createEmitter();
+  let t = 0, acc = 0, paused = false;
   const openGround = (i) => isOpenIdx(world, i), things = createThings(list, { w: W, h: H, open: openGround, time: () => t + acc });
   const openTile = (i) => openGround(i) && !things.closed(i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
-  const cells = Object.fromEntries([...CAT_TAGS, 'home'].map((tag) => [tag, cellsFor(world, tag)]));
-  const hab = habitatFields(world), creatures = createCreatures(world, rnd);
+  const flat = (i) => openTile(i) && !things.level(i), creatures = createCreatures(world, rnd), cells = {};
+  let hab, shore, dry;                   // how far the creatures' places are; the tiles beside water; where a creature could walk when the garden was last looked at
+  function measure() {
+    for (const tag of [...CAT_TAGS, 'home']) cells[tag] = cellsFor(world, tag);
+    hab = habitatFields(world); shore = new Set(cells.water); dry = world.map.map((_, i) => flat(i));
+  }
+  measure();
   const behaviours = behavioursFor(residents.length > 1 ? AWAKE : 0);
   /** The ground as one cat sees it: the less curious, the wider its way around water. */
-  const shore = new Set(cells.water), groundFor = (c) => ({ w: W, h: H, open: c.open, level: things.level, cost: (i) => (things.level(i) ? UP : shore.has(i) ? 1 + SHORE * (1 - c.cat.traits.curious / 7) : 1) });
+  const groundFor = (c) => ({ w: W, h: H, open: c.open, level: things.level, cost: (i) => (things.level(i) ? UP : shore.has(i) ? 1 + SHORE * (1 - c.cat.traits.curious / 7) : 1) });
   /** My cat and I were together here: one of its favourite spots from now on, the newest first. */
   function like(i) {
     if (favourites.some((j) => cheb(xOf(i), yOf(i), xOf(j), yOf(j)) <= CLOSE)) return;
@@ -62,7 +68,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   /** Which day it is, when a day begins at dawn. A tab may sleep through the dawn itself. */
   const dayFromDawn = () => new Date(now() - 6 * 3600e3).toDateString();
   let invited = 0;                       // until when playing is playing with you
-  let t = 0, acc = 0, phase = phaseAt(now()), morning = dayFromDawn();
+  let phase = phaseAt(now()), morning = dayFromDawn();
 
   /* ---------- a cat, as its behaviours see it ---------- */
 
@@ -91,7 +97,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       dist: () => c.flow().dist, reachable: () => c.flow().order,
       safe: (i) => !wary || t > wary.until || cheb(wary.x, wary.y, xOf(i), yOf(i)) > SCARY.sees + 1,
       targets(tag) { const ok = cells[tag].filter(c.safe); return ok.length || tag === 'toy' || tag === 'hide' ? ok : cells[tag]; },
-      favCells: () => (role === 'mine' ? favourites.filter((i) => openTile(i) && !things.level(i)) : []),
+      favCells: () => (role === 'mine' ? favourites.filter(flat) : []),
       around: (x, y) => N4.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => inBounds(world, a, b) && c.open(b * W + a)).map(([a, b]) => b * W + a),
       thingAt: (i) => called(sprite(world, world.map[i])),
       besideName: (i, tag) => called(N4.map(([dx, dy]) => spriteAt(world, xOf(i) + dx, yOf(i) + dy)).find((s) => hasTag(s, tag))),
@@ -130,6 +136,16 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
         const points = route(groundFor(c), body.x, body.y, to);
         if (points) setRoute(body, points, gait);
         return !!points;
+      },
+      /** The garden has changed: another way to the same place, or something else to do. */
+      replan() {
+        flow = null;
+        const way = body.route;
+        if (!way.length || (c.leaping && way.length === 1)) return;
+        const points = c.leaping ? null : route(groundFor(c), body.x, body.y, c.place());
+        if (points) { body.route = points; return; }
+        if (c.leaping) body.route = [way[0]]; else stop(body);   // first it lands
+        if (c.brain.current?.id !== 'visit') c.brain.interrupt(c);
       },
       /** Along its way. To a point at another height it leaps, and rises or sinks as it goes. */
       move(dt) {
@@ -184,8 +200,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   /* ---------- the start: mine where the garden puts it, guests a few steps away and in view ---------- */
 
   function places() {
-    const a = catActor(world), wanted = a && inBounds(world, a.x, a.y) ? a.y * W + a.x : 0, free = (i) => openTile(i) && !things.level(i);
-    const mine = bfs(W, H, wanted, () => true).order.find(free) ?? wanted, { dist, order } = bfs(W, H, mine, free), taken = [mine];
+    const a = catActor(world), wanted = a && inBounds(world, a.x, a.y) ? a.y * W + a.x : 0;
+    const mine = bfs(W, H, wanted, () => true).order.find(flat) ?? wanted, { dist, order } = bfs(W, H, mine, flat), taken = [mine];
     const inView = (i) => { const dx = Math.abs(xOf(i) - xOf(mine)); return dist[i] >= 3 && dist[i] <= 6 && dx >= 1 && dx <= 3 && Math.abs(yOf(i) - yOf(mine)) <= 3; };
     for (let k = 1; k < residents.length; k++) {
       const free = order.filter((i) => !taken.includes(i)), seen = free.filter(inView);
@@ -230,7 +246,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       cr.px = cr.x; cr.py = cr.y;
       const from = (c) => Math.hypot(c.body.x - 0.5 - cr.x, c.body.y - 0.5 - cr.y), c = cats.reduce((a, b) => (from(b) < from(a) ? b : a));
       // during a visit creatures leave the cats alone: nothing may cut it short
-      stepCreatures({ world, rnd, hab, open: (i) => openTile(i) && !things.level(i), cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
+      stepCreatures({ world, rnd, hab, open: flat, cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
     }
     for (const c of cats) { c.px = c.body.x; c.py = c.body.y; c.pLift = c.lift; stepCat(c); }
     if (story.height <= t) showMoment();
@@ -331,12 +347,11 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   /** Into your hand. */
   function pickUp(gift) { things.take(gift); mine.warm('gift'); events.emit('gift', { kind: gift.kind, name: shownName(gift.by ?? mine.cat, mine.cat) }); }
 
-  return {
+  const actions = {
     on: events.on,
-    /** A fish near my cat. @returns {'here'|'already'|'nowhere'} */
-    feed() {
+    /** A fish near my cat, or on a tile. @returns {'here'|'already'|'nowhere'} */
+    feed(i = spot()) {
       if (kept('fish') || held('fish')) return 'already';
-      const i = spot();
       if (i < 0) return 'nowhere';
       things.add('fish', i); call('eat');
       return 'here';
@@ -369,8 +384,34 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     stroke: () => stroke(mine),
     /** To a place in tiles, or to the front. */
     call: (x = mine.body.x, y = mine.body.y + 3) => comeTo(x, y),
+    /** Tiles to leave alone while building: where a cat is, where it is going, and where it is about to land. */
+    taken: () => [...new Set(cats.flatMap(({ cell, place, body }) => [cell(), place(), ...body.route.slice(0, 1).map(([x, y]) => Math.floor(y) * W + Math.floor(x))]))],
+    /** The world has changed, or the things that belong to it. @param {import('../mind/things.js').Thing[]} list all of them now */
+    survey(list) {
+      const was = dry, busy = actions.taken();
+      for (const c of cats) c.layDown();
+      things.renew(list); measure();
+      for (const cr of [...creatures]) {
+        const i = cr.cy * W + cr.cx;
+        if (cr.moves !== 'fly' && was[i] && !flat(i) && !moveOut({ world, hab, open: (j) => flat(j) && !busy.includes(j) }, cr)) creatures.splice(creatures.indexOf(cr), 1);
+      }
+      for (const c of cats) c.replan();
+    },
+    /** Out of the way what only lies on tile i for now: eaten, in your hand, or back on its stump. @returns {number|null} the tile where the rest belongs, null when that was all */
+    clear(i) {
+      const thing = things.list.findLast((one) => things.tile(one) === i);
+      if (!thing) return i;
+      if (thing.own && thing.kind !== 'fallen') return thing.home;
+      if (thing.kind === 'fallen') things.putBack(thing); else if (GIFT_KINDS.includes(thing.kind)) pickUp(thing); else things.take(thing);
+      settled();
+      return null;
+    },
+    /** Time stands still, or goes on. */
+    pause(on) { paused = on; },
+    get paused() { return paused; },
     /** Advance by seconds, at most MAX_FRAME: time in a background tab is dropped, not caught up. */
     update(dt) {
+      if (paused) return;
       acc += Math.min(dt, MAX_FRAME);
       while (acc >= STEP) { acc -= STEP; tick(); }
     },
@@ -385,4 +426,5 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     needs: () => ({ ...mine.needs }),
     get state() { return look(); },
   };
+  return actions;
 }

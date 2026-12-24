@@ -6,12 +6,11 @@ import { THINGS } from '../mind/things.js';
 
 const GLIDE = 0.35;                                      // seconds a thing takes to fall or roll
 
-/** @param {import('../mind/things.js').Thing[]} list @param {{w:number, h:number, open:(i:number) => boolean, time:() => number}} garden open: nothing solid is there */
+/** @param {import('../mind/things.js').Thing[]} list the garden's own @param {{w:number, h:number, open:(i:number) => boolean, time:() => number}} garden open: nothing solid is there */
 export function createThings(list, { w, h, open, time }) {
-  const tile = ({ x, y }) => y * w + x, levels = new Uint8Array(w * h);
-  for (const t of list) levels[tile(t)] = Math.max(levels[tile(t)], THINGS[t.kind].level);
-  const all = list.map((t) => ({ ...t, home: tile(t), level: THINGS[t.kind].level ? 0 : levels[tile(t)] }));
-  const closed = new Set(all.filter((t) => t.kind === 'pot').map(tile));   // also while it is down, so that nobody stands there when it comes back
+  const tile = ({ x, y }) => y * w + x, levels = new Uint8Array(w * h), all = [];
+  let closed;                                            // where the pots belong; also while one is down, so that nobody stands there when it comes back
+  const flat = (i) => open(i) && !levels[i] && !closed.has(i);
   const things = {
     get list() { return all; },
     tile,
@@ -20,7 +19,17 @@ export function createThings(list, { w, h, open, time }) {
     closed: (i) => closed.has(i),
     has: (thing) => all.includes(thing),
     /** Room to put something down: flat and empty. */
-    free: (i) => open(i) && !levels[i] && !closed.has(i) && !all.some((t) => tile(t) === i),
+    free: (i) => flat(i) && !all.some((t) => tile(t) === i),
+    /** The garden or its own things have changed: what is new comes, what is gone goes, and the rest stays where it is by now. Nobody may hold anything. */
+    renew(list) {
+      const key = (kind, i) => `${kind === 'fallen' ? 'pot' : kind} ${i}`, wanted = new Map(list.map((t) => [key(t.kind, tile(t)), t]));
+      levels.fill(0);
+      for (const t of list) levels[tile(t)] = Math.max(levels[tile(t)], THINGS[t.kind].level);
+      closed = new Set(list.filter((t) => t.kind === 'pot').map(tile));
+      for (const t of [...all]) if (t.own ? !wanted.delete(key(t.kind, t.home)) : t.kind === 'yarn' && list.some((o) => o.kind === 'yarn')) things.take(t);
+      for (const t of wanted.values()) all.push({ ...t, own: true, home: tile(t), level: THINGS[t.kind].level ? 0 : levels[tile(t)] });
+      for (const t of all) if (!THINGS[t.kind].level && t.kind !== 'pot' && !flat(tile(t))) { const i = nearestFree(tile(t)); if (i >= 0) put(t, i); }
+    },
 
     /** Off the stump, onto the nearest free tile. */
     fall(pot) { const i = nearestFree(tile(pot)); if (i >= 0) { put(pot, i); pot.kind = 'fallen'; } },
@@ -51,6 +60,7 @@ export function createThings(list, { w, h, open, time }) {
     }),
   };
   const nearestFree = (i) => bfs(w, h, i, () => true).order.find(things.free) ?? -1;
+  things.renew(list);
   function put(thing, i, glide = GLIDE) {
     const { x, y, level } = thing;
     return Object.assign(thing, { from: glide ? { x, y, level } : null, since: time(), x: i % w, y: Math.floor(i / w), level: 0 });

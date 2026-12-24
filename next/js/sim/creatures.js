@@ -37,6 +37,15 @@ export function createCreatures(world, rnd) {
   });
 }
 
+/** Its tile is taken now: on to the nearest one that suits it, which is its post from then on. @returns {boolean} false when there is none */
+export function moveOut(host, c) {
+  const { width: w, height: h } = host.world, near = c.hab && host.hab[c.hab];
+  const to = bfs(w, h, c.cy * w + c.cx, () => true).order.find((i) => host.open(i) && !(near && near[i] > CREATURE.habitat));
+  if (to === undefined) return false;
+  c.cx = c.hx = to % w; c.cy = c.hy = Math.floor(to / w);
+  return true;
+}
+
 /**
  * Advance creatures.
  * @param {object} host { world, rnd, hab, open(i):boolean, cat: {x,y}|null (cell), catScared():boolean, scare(c), say(key, vars) }
