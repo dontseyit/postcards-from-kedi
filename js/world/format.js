@@ -3,7 +3,7 @@
 // Pure: no DOM. Errors are thrown as plain sentences the UI can show as they are.
 
 import { KEDI, KEDI_8, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
-import { normRecipe, starterRecipe } from './generator.js';
+import { normRecipe, starterRecipe } from './recipe.js';
 import { bigBlocks, isBig, hasTag } from './query.js';
 import STARTERS, { HOMES_8 } from '../content/starters.js';
 

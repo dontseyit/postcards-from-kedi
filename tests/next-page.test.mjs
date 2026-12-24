@@ -35,6 +35,10 @@ export default [
     assert.ok(files.length <= 40, `${files.length} files`);
     assert.ok(size <= 120, `${size.toFixed(1)} KB`);
   }],
+  ['the old editor and generator are not needed for the first frame', () => {
+    const early = reach('next/js/first.js');
+    assert.deepEqual(['generator', 'edit', 'store', 'roles', '../core/rng'].map((f) => path.join('js/world', `${f}.js`)).filter((f) => early.has(f)), []);
+  }],
   ['the pages wait until after the first frame', () => {
     const early = [...reach('next/js/first.js'), ...linked('modulepreload'), ...linked('stylesheet')], late = ['next/js/ui/desk.js', 'next/js/ui/kit.js', 'next/js/ui/lists.js', 'next/css/pages.css'];
     for (const file of late) assert.ok(fs.existsSync(path.join(ROOT, file)) && !early.includes(file), file);

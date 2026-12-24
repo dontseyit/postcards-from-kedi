@@ -4,7 +4,7 @@
 
 import { N4, N8, bfs, pathFrom } from '../../../js/core/grid.js';
 import { sprite, hasTag, moveOf, habitatOf, isScary, inBounds } from '../../../js/world/query.js';
-import { roleIds } from '../../../js/world/generator.js';
+import { roleIds } from '../../../js/world/recipe.js';
 import { BEAT, SCARY, CREATURE } from '../../../js/sim/cat/tuning.js';
 
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
