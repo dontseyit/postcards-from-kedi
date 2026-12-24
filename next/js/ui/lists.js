@@ -2,7 +2,7 @@
 // changes who is in the garden is stored first, and then the page starts again.
 
 import { unpack, shownName } from '../travel/record.js';
-import { letOut, sendHome, forgetAll } from '../keep/mine.js';
+import { letOut, sendHome, forget, forgetAll } from '../keep/mine.js';
 import { el, act, button, drawn } from './kit.js';
 
 /** Start again with what is stored now, or say that it wasn't. */
@@ -26,7 +26,13 @@ export function visitorsPage({ keep, strip, mine }) {
   return [el('ul', { className: 'rows' }, ...guests.map((cat) => {
     const name = shownName(cat, mine), home = button('Send home', () => again(sendHome(keep, cat.id), strip), 'tag');
     home.setAttribute('aria-label', `Send ${name} home`);
-    return el('li', {}, ...row(cat, name, home));
+    let sure = false;
+    const gone = button('Forget', () => {
+      if (sure) { again(forget(keep, cat.id), strip); return; }
+      sure = home.hidden = true; gone.textContent = 'Forget for good?'; gone.setAttribute('aria-label', `Forget ${name} for good?`);
+    }, 'tag');
+    gone.setAttribute('aria-label', `Forget ${name}`);
+    return el('li', {}, ...row(cat, name, el('div', { className: 'pair' }, home, gone)));
   }))];
 }
 

@@ -109,12 +109,12 @@ async function ownerVisited() {
   // on a slow computer the two have met before anyone can look, so the page notes what the strip showed
   const NOTES = `globalThis.seen = []; new MutationObserver(() => { if (document.querySelector('[data-status]') && document.querySelector('[data-name]').textContent) seen.push({ name: document.querySelector('[data-name]').textContent, words: ${WORDS}, status: ${STATUS} }); }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });`;
   const p = await browser.page({ before: `${owning(SAMPLES[0])}\n${NOTES}` });
-  await p.go(`${next}#${pack(SAMPLES[1])}`); await p.until(READY); await p.until(`${STATUS} === 'Send yours back'`, 15);
+  await p.go(`${next}#${pack(SAMPLES[1])}`); await p.until(READY); await p.until(`${STATUS}.endsWith('Send yours back')`, 15);
   const seen = await p.evaluate('seen'), said = seen.find((s) => s.status);
   check('an owner with a visitor: its name, and no words yet', seen[0].name === SAMPLES[1].name && !seen[0].words, JSON.stringify(seen[0]));
   check('a screen reader hears who came', said.status === `${SAMPLES[1].name} is visiting` && !said.words, JSON.stringify(said));
   check('once they have met: my cat, the words, "Send yours back"', await p.until(`${BUTTON} === 'Send yours back' && ${WORDS} && ${READY} === '${SAMPLES[0].name}'`, 15));
-  check('a screen reader hears that the button came', await p.until(`${STATUS} === 'Send yours back'`, 2), await p.evaluate(STATUS));
+  check('a screen reader hears how they get on, and that the button came', await p.until(`/^Boncuk and Kedi: .*[.] Send yours back$/.test(${STATUS})`, 2), await p.evaluate(STATUS));
   await sleep(400); await p.shot('shots/next-back.png');
   await p.reload(); await p.until(READY);
   check('opened again the same day: the words at once', (await p.evaluate(READY)) === SAMPLES[0].name && await p.evaluate(WORDS) && (await p.evaluate(LOG)).includes(`${SAMPLES[1].name} is visiting`), await p.evaluate(LOG));

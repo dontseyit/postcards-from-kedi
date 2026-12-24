@@ -1,6 +1,6 @@
-// What this browser remembers: my cats, and who is visiting today. Cats are stored as the same digits a link carries, my own
-// as passports, which also hold their life with me. The same decoder reads them, so storage gets the same checks. While the new game lives beside the old one its keys start
-// with "next:". Nothing here throws: a save says whether it worked.
+// What this browser remembers: my cats, who is visiting today, and whom they have met. Cats are stored as the same digits a
+// link carries, my own as passports, which also hold their life with me. The same decoder reads them, so storage gets the
+// same checks. While the new game lives beside the old one its keys start with "next:". Nothing here throws: a save says whether it worked.
 
 import { pack, unpack, PASSPORT } from '../travel/record.js';
 
@@ -23,6 +23,15 @@ function readOwn(entry) {
   const found = unpack(entry?.code), is = (mark) => entry[mark] === true;
   return found && { ...newOwn(found.cat, found.life ?? undefined), sent: is('sent'), changed: is('changed'), saved: is('saved'), offered: Number.isInteger(entry.offered) ? entry.offered : null };
 }
+/**
+ * A cat that mine have met. first and last are days; met: by the id of my cat, how often, when last and how it went.
+ * @typedef {{cat: import('../travel/record.js').Cat, first: number, met: Record<string, {times: number, last: number, outcome: string}>}} Friend
+ */
+/** @returns {Friend|null} */
+function readFriend(entry) {
+  const cat = read(entry?.code), sound = ([id, m]) => /^\d+$/.test(id) && Number.isInteger(m?.times) && m.times > 0 && Number.isInteger(m.last) && typeof m.outcome === 'string';
+  return cat && { cat, first: Number.isInteger(entry.first) ? entry.first : 0, met: Object.fromEntries(Object.entries(entry.met ?? {}).filter(sound)) };
+}
 const list = (value) => (Array.isArray(value) ? value : []);
 
 export function createKeep(storage, { prefix = 'next:' } = {}) {
@@ -43,6 +52,13 @@ export function createKeep(storage, { prefix = 'next:' } = {}) {
     visits() {
       const { day, guests, kitten } = load('kedi:visits');
       return { day: Number.isInteger(day) ? day : 0, guests: list(guests).map(read).filter(Boolean), kitten: read(kitten) };
+    },
+    /** @returns {Friend[]} */
+    friends: () => list(load('kedi:friends').list).map(readFriend).filter(Boolean),
+    /** As with my cats: friends this page can't read stay in the text. @param {Friend[]} friends */
+    saveFriends(friends) {
+      const unread = list(load('kedi:friends').list).filter((entry) => entry?.code && !readFriend(entry));
+      return save('kedi:friends', { v: 1, list: [...friends.map(({ cat, ...more }) => ({ code: pack(cat), ...more })), ...unread] });
     },
     saveVisits: ({ day, guests, kitten }) => save('kedi:visits', { v: 1, day, guests: guests.map((c) => pack(c)), kitten: kitten && pack(kitten) }),
   };

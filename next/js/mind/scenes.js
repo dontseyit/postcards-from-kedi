@@ -143,7 +143,7 @@ const EFFECT = {
 };
 
 /** Go to a thing and use it, `times` over. Skipped as soon as the thing is gone or out of reach. */
-export function using(name, thing, { sec = USES[name].sec, gait = 'walk', times = USES[name].times ?? 1 } = {}) {
+function using(name, thing, { sec = USES[name].sec, gait = 'walk', times = USES[name].times ?? 1 } = {}) {
   const use = USES[name], ready = (ctx) => ctx.things.has(thing) && placesFor(ctx, use, thing).includes(ctx.cell());
   const once = (first) => [walk((ctx) => (ctx.things.has(thing) ? nearestPlace(ctx, use, thing) : -1), gait), then((ctx) => {
     if (!ready(ctx)) return [];
@@ -166,11 +166,11 @@ export const climb = (ctx, within, sec) => soon(ctx, 'perch', within, { sec }, (
 /* ---------- signs between two cats in a story ---------- */
 
 /** Both have begun the same part. */
-export const inPart = (ctx, other) => other.brain.run?.part === ctx.brain.run.part;
+const inPart = (ctx, other) => other.brain.run?.part === ctx.brain.run.part;
 export const rests = (ctx, other) => !!other.brain.run?.rests;
 /** Tell the other cat to go on: signed is what it waits for. Two that walk at once end up in one tile. */
 export const sign = then((ctx) => { ctx.brain.run.signed = ctx.brain.run.part; });
-export const signed = (ctx, other) => other.brain.run?.signed === ctx.brain.run.part;
+const signed = (ctx, other) => other.brain.run?.signed === ctx.brain.run.part;
 const near = (steps) => (ctx, other) => Math.abs(ctx.cx() - other.cx()) + Math.abs(ctx.cy() - other.cy()) <= steps;
 /** Another cat stands before it, low, sitting or with its paw out, and won't go away. */
 export const pressed = (ctx, other) => inPart(ctx, other) && near(1)(ctx, other) && ['swat', 'sit'].includes(other.body.pose);

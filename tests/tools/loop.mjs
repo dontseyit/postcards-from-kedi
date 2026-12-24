@@ -10,6 +10,8 @@ import { READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, WORDS, NO_STORAGE, owni
 import { pack, unpack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 import { catKeys, catHex } from '../../next/js/travel/look.js';
+import { meet } from '../../next/js/mind/meeting.js';
+import { MEETINGS } from '../../next/js/mind/scenes.js';
 
 const [KEDI, BONCUK, DUMAN] = SAMPLES;
 /** The clipboard and the share sheet, noted instead of used. globalThis.sheet decides what the person does with the sheet. */
@@ -319,6 +321,31 @@ async function things() {
 }
 
 /** Every page at every size: nothing wider than the paper, and enough garden left. */
+/** Two cats meet, and remember it. The garden's time runs ahead; the day stays. */
+async function friends() {
+  const p = await browser.page({ before: owning(KEDI) }), told = `Boncuk and Kedi: ${MEETINGS[meet(KEDI, BONCUK, 1).outcome].word}`, count = `(JSON.parse(localStorage.getItem('next:kedi:friends'))?.list ?? []).map((f) => f.met['${KEDI.id}'].times).join()`;
+  const ahead = (seconds) => p.evaluate(`for (let k = 0; k < ${seconds * 10}; k++) kedi.sim.update(0.1)`), start = () => p.until(READY), log = () => p.evaluate(LOG);
+  await p.go(`${next}#${pack(BONCUK)}`); await start(); await ahead(5);
+  check('five seconds are no meeting yet', (await p.evaluate(count)) === '' && !(await log()).includes(told));
+  await p.reload(); await start();
+  check('opened again: the words at once', await p.evaluate(WORDS));
+  await ahead(15); check('and the same meeting, told on the strip', (await log()).includes(told), await log());
+  await sleep(200); await p.shot('shots/friends-meeting.png'); await ahead(16);
+  check('they have met once', (await p.evaluate(count)) === '1', await p.evaluate(count));
+  await p.evaluate(`location.hash = '${pack(BONCUK)}'`); await sleep(500); await start(); await ahead(31);
+  check('scanned again today: they meet once more, and it counts as one', (await log()).includes(told) && (await p.evaluate(count)) === '1', `${await log()}; ${await p.evaluate(count)}`);
+  await p.reload(); await start();
+  check('opened again after that: the words at once', await p.evaluate(WORDS) && (await p.evaluate(BUTTON)) !== 'Send yours back');
+  await ahead(31); check('and no second meeting', !(await log()).includes(told) && (await p.evaluate(`kedi.sim.state.cats.length`)) === 2, await log());
+  const gone = `document.querySelector('.pair button:last-child')`;
+  await type(p, 'visitors'); await p.until(`${OPEN} === 'visitors'`, 3); await p.tap('.pair button:last-child'); await sleep(150); await p.shot('shots/friends-forget.png');
+  check('Forget asks first', (await p.evaluate(`${gone}.textContent + ' ' + ${gone}.getAttribute('aria-label')`)) === 'Forget for good? Forget Boncuk for good?' && (await p.evaluate(count)) === '1');
+  await p.tap('.pair button:last-child'); await p.until(`${READY} && kedi.arrival.guests.length === 0`, 5);
+  check('forgotten', (await p.evaluate(count)) === '', await p.evaluate(count));
+  check('friends: no page error', !p.errors.length, p.errors.join());
+  await p.close();
+}
+
 async function sizes() {
   await Promise.all([[390, 844, 3], [360, 640, 3], [852, 340, 3], [1440, 900, 1]].map(async ([width, height, dpr]) => {
     const p = await browser.page({ width, height, dpr, before: owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN) });
@@ -342,5 +369,5 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), friends(), sizes()]); } finally { await browser.close(); }
 end();

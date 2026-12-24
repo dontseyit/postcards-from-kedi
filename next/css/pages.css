@@ -85,6 +85,7 @@
 .rows li, .rows li > button:not(.tag) { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; min-height: 40px; }
 .rows li > button:not(.tag) { grid-column: 1 / -1; text-align: left; }
 .rows span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .pair { display: flex; gap: 14px; }
 .page .tag { justify-self: start; white-space: nowrap; height: 36px; text-decoration: underline; text-underline-offset: 4px; }
 .bring { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .bring input { height: 36px; padding: 0 10px; background: none; box-shadow: inset 0 0 0 1px var(--ink); }

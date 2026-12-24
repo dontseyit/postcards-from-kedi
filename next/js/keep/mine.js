@@ -1,4 +1,4 @@
-// Everything that changes my cats. Each function reads storage again before it writes, so two open tabs can't undo each
+// Everything that changes my cats and whom they know. Each function reads storage again before it writes, so two open tabs can't undo each
 // other, and gives back what is stored now, or null when it could not be saved.
 
 import { pack } from '../travel/record.js';
@@ -7,6 +7,7 @@ import { newOwn } from './store.js';
 /** @typedef {import('./store.js').Own} Own */
 
 export const ROOM = 20;                       // cats one person can have
+export const FRIENDS = 100;                   // cats they can know
 const LAST_REV = 255, OFFER_AGAIN = 3;        // days until an ignored offer comes back
 
 const find = (keep, id) => keep.me().cats.find((own) => own.cat.id === id) ?? null;
@@ -62,6 +63,28 @@ export function letOut(keep, id) {
 export function sendHome(keep, id) {
   const visits = keep.visits();
   return keep.saveVisits({ ...visits, guests: visits.guests.filter((c) => c.id !== id) });
+}
+
+/**
+ * How far two cats are with each other. A day counts once, however often they meet.
+ * @returns {{n: number, today: boolean}} n: which meeting it is, for meet(); today: they have had it already
+ */
+export function story(keep, myId, friendId, day) {
+  const past = keep.friends().find((f) => f.cat.id === friendId)?.met[myId], today = past?.last === day;
+  return { n: (past?.times ?? 0) + (today ? 0 : 1), today };
+}
+
+/** They have met today: `cat` is a friend, as it is now. The one not seen for the longest time makes room. @returns {boolean} whether it is stored */
+export function befriend(keep, myId, cat, outcome, day) {
+  const friends = keep.friends(), old = friends.find((f) => f.cat.id === cat.id), { n } = story(keep, myId, cat.id, day);
+  const friend = { cat: old?.cat.rev > cat.rev ? old.cat : cat, first: old?.first ?? day, met: { ...old?.met, [myId]: { times: n, last: day, outcome } } };
+  const seen = ({ met }) => Math.max(0, ...Object.values(met).map((m) => m.last));
+  return keep.saveFriends([friend, ...friends.filter((f) => f !== old).sort((a, b) => seen(b) - seen(a))].slice(0, FRIENDS));
+}
+
+/** As if they had never met. */
+export function forget(keep, id) {
+  return keep.saveFriends(keep.friends().filter((f) => f.cat.id !== id)) && sendHome(keep, id);
 }
 
 /** Everything this game knows, and nothing of the live one. */

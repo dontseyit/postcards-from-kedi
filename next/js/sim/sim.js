@@ -222,9 +222,9 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     story.part = parts[parts.indexOf(done) + 1] ?? null;
     for (const c of [mine, visitor]) if (c.brain.run) c.brain.run.rests = false;
     if (done === 'contact') {
-      events.emit('met');
       const text = line(`meet.${met.outcome}`, { name: name(visitor), other: name(mine) }, rnd) || `${name(visitor)} and ${name(mine)}: ${MEETINGS[met.outcome].word}`;
       events.emit('say', { id: visitor.cat.id, text: text[0].toUpperCase() + text.slice(1), loud: true });
+      events.emit('met');
     }
     if (done === 'habit') events.emit('over', { outcome: met.outcome });
   }

@@ -7,7 +7,7 @@ import { fromJSON } from '../../js/world/format.js';
 import { dayOf, pack } from './travel/record.js';
 import { openStorage, createKeep } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
-import { adopt, ROOM } from './keep/mine.js';
+import { adopt, story, befriend, ROOM } from './keep/mine.js';
 import { furniture } from './mind/things.js';
 import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
@@ -19,10 +19,13 @@ const SAY_GAP = 5000;   // ms between two lines about what the cats do
 const now = Date.now(), day = dayOf(now), storage = openStorage(), keep = createKeep(storage);
 const arrival = arrive({ hash: location.hash, keep, rnd: Math.random, now }), { mine, guests, owner, news, saved, asked, known, newer } = arrival;
 const visitor = news === 'home' ? null : guests.at(-1) ?? null;
-const meeting = visitor && !asked && (news === 'visit' || !owner);   // the strip waits until the two have met
+const past = visitor && story(keep, mine.id, visitor.id, day);
+const staged = visitor && !asked && (news === 'visit' || !past.today);   // a passport's cat may be mine: nothing begins before the answer
+const meeting = staged && (news === 'visit' || !owner);                   // the strip waits until the two have met
 
 const world = fromJSON(STARTERS[mine.style]);
-const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { things: furniture(mine.style) });
+const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { things: furniture(mine.style), meeting: staged ? past.n : null });
+sim.on('over', ({ outcome }) => befriend(keep, mine.id, visitor, outcome, day));
 const garden = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(garden.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper);
@@ -76,7 +79,7 @@ function greet() {
 }
 
 let quietUntil = now + SAY_GAP;
-sim.on('say', ({ text }) => { if (Date.now() >= quietUntil) { quietUntil = Date.now() + SAY_GAP; strip.print(text); } });
+sim.on('say', ({ text, loud }) => { if (loud || Date.now() >= quietUntil) { quietUntil = Date.now() + SAY_GAP; strip.print(text, loud); } });
 
 garden.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.tap(x, y); });
 
