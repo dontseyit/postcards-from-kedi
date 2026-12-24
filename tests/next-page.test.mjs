@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const importsOf = (file) => [...read(file).matchAll(/^(?:import|export)\b(?:[^'";]*?\bfrom)?\s*['"]([^'"]+)['"]/gm)].map((m) => path.join(path.dirname(file), m[1]));
-const LEVELS = [['js/'], ['next/js/mind/', 'next/js/travel/'], ['next/js/sim/', 'next/js/render/', 'next/js/keep/'], ['next/js/ui/'], ['next/js/first.js']];
+const LEVELS = [['js/'], ['next/js/mind/', 'next/js/travel/'], ['next/js/sim/', 'next/js/render/', 'next/js/keep/', 'next/js/count.js'], ['next/js/ui/'], ['next/js/first.js']];
 const levelOf = (file) => LEVELS.findIndex((folders) => folders.some((f) => file.startsWith(f)));
 
 function reach(file, seen = new Set()) {
@@ -40,7 +40,7 @@ export default [
     assert.deepEqual(['generator', 'edit', 'store', 'roles', '../core/rng'].map((f) => path.join('js/world', `${f}.js`)).filter((f) => early.has(f)), []);
   }],
   ['the pages wait until after the first frame', () => {
-    const early = [...reach('next/js/first.js'), ...linked('modulepreload'), ...linked('stylesheet')], late = ['next/js/ui/desk.js', 'next/js/ui/kit.js', 'next/js/ui/lists.js', 'next/css/pages.css'];
+    const early = [...reach('next/js/first.js'), ...linked('modulepreload'), ...linked('stylesheet')], late = ['next/js/count.js', 'next/js/ui/desk.js', 'next/js/ui/kit.js', 'next/js/ui/lists.js', 'next/css/pages.css'];
     for (const file of late) assert.ok(fs.existsSync(path.join(ROOT, file)) && !early.includes(file), file);
     assert.match(read('next/js/first.js'), /import\('\.\/ui\/desk\.js'\)/);
     assert.deepEqual(early.filter((f) => f.startsWith('next/js/ui/')), Array(2).fill('next/js/ui/strip.js'));

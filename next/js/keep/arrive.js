@@ -13,15 +13,15 @@ const CAT_LINK = /^#\d{20}/, ROOM = 2;   // room for two guests
  * @typedef {import('../travel/record.js').Cat} Cat
  * @typedef {{cat: Cat, life: {bond:number, gifts:number[]}|null}} Sent
  * @param {{hash:string, keep:ReturnType<import('./store.js').createKeep>, rnd:() => number, now:number}} o
- * @returns {{mine: Cat, guests: Cat[], owner: boolean, news: 'visit'|'friend'|'passport'|'unread'|'home'|null, waits: import('./store.js').Waits|null, saved: boolean, asked: Sent|null, known: Cat|null, newer: Sent|null}}
+ * @returns {{mine: Cat, guests: Cat[], owner: boolean, news: 'visit'|'friend'|'passport'|'unread'|'home'|null, waits: import('./store.js').Waits|null, saved: boolean, asked: Sent|null, known: Cat|null, newer: Sent|null, kind: number|null}}
  *   news 'friend': an old friend drops by, with nothing scanned. waits: the gift or the fallen pot that waits today.
  *   guests: last the one that has a story now, which is the newest after a scan. owner: mine is kept, not a kitten just met or a passport's cat. asked: the cat of a passport,
  *   which may be mine. known: the one of my own cats that the link is about. newer: a later version of it. asked and newer
- *   go to adopt() when the person says so
+ *   go to adopt() when the person says so. kind: that of the record in the link, if it could be read
  */
 export function arrive({ hash, keep, rnd, now }) {
   const { cats: owned, out } = keep.me(), cats = owned.map((own) => own.cat), visits = keep.visits(), owner = cats.length > 0;
-  const isLink = CAT_LINK.test(hash), sent = isLink ? unpack(hash) : null, day = dayOf(now), met = owner ? null : visits.kitten;
+  const isLink = CAT_LINK.test(hash), sent = isLink ? unpack(hash) : null, kind = sent?.kind ?? null, day = dayOf(now), met = owner ? null : visits.kitten;
   const known = sent && [...cats, met].find((c) => c?.id === sent.cat.id), first = cats.find((c) => c.id === out) ?? cats[0];
   const today = day > visits.day ? [] : visits.guests.filter((g) => !cats.some((c) => c.id === g.id));
   /** Today's guests with the cat of the link as the newest: the later version, if it was here before. */
@@ -31,7 +31,7 @@ export function arrive({ hash, keep, rnd, now }) {
   };
   if (sent?.kind === PASSPORT && !known) {
     const { cat, life } = sent;
-    return { mine: first ?? cat, guests: owner ? joined() : today.filter((c) => c.id !== cat.id), owner, news: 'passport', saved: true, asked: { cat, life }, known: null, newer: null, waits: null };
+    return { mine: first ?? cat, guests: owner ? joined() : today.filter((c) => c.id !== cat.id), owner, news: 'passport', saved: true, asked: { cat, life }, known: null, newer: null, waits: null, kind };
   }
   const visit = sent && !known, kitten = owner ? null : met ?? newborn(rnd, day, visit ? sent.cat : null), mine = first ?? kitten;
   /** One at a time: without a scan, a guest that mine hasn't met today has its turn. */
@@ -42,7 +42,7 @@ export function arrive({ hash, keep, rnd, now }) {
   return {
     mine, guests, owner, news: known ? 'home' : visit ? 'visit' : isLink ? 'unread' : friend ? 'friend' : null, saved: keep.saveVisits({ day, guests, kitten, waits }),
     waits: !visit && waits && !waits.done && waits.kind !== 'nothing' ? waits : null,
-    asked: null, known: known || null, newer: known && sent.cat.rev > known.rev ? { cat: sent.cat, life: sent.life } : null,
+    kind, asked: null, known: known || null, newer: known && sent.cat.rev > known.rev ? { cat: sent.cat, life: sent.life } : null,
   };
 }
 

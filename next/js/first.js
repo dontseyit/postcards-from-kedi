@@ -41,6 +41,9 @@ const scene = createScene(ground.querySelector('canvas'), world, { day, reduced:
 const strip = createStrip(paper, clock);
 let zoom = meeting || asked || !owner ? 'arrival' : 'home';
 
+/** For the owner's five counts. Not a word of it before the first frame, and if it can't be loaded nobody notices. */
+const counted = (event) => { import('./count.js').then(({ count, cameBy }) => count(event ?? cameBy(arrival)), () => {}); };
+
 /* ---------- the strip ---------- */
 
 const cleanAddress = () => history.replaceState(null, '', location.pathname + location.search);
@@ -58,7 +61,7 @@ function begin() {
 
 function keepIt() {
   if (!keepKitten(keep, mine)) { strip.print(NOT_KEPT, true); return; }
-  strip.actions([]); strip.print('Kept', true);
+  strip.actions([]); strip.print('Kept', true); counted('made');
   begin(); fit(); run('cat');
 }
 
@@ -176,9 +179,9 @@ function frame(at) {
 const styles = (href) => new Promise((done) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: done, onerror: done })); });
 const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
-  frame(at);
+  frame(at); counted();
   styles('css/fonts.css');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, hold, zoomBy, moment })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, hold, zoomBy, moment, counted })));
   const watch = new ResizeObserver(fit);
   watch.observe(ground); watch.observe(paper);
 });

@@ -37,12 +37,12 @@ async function handOver(made, strip) {
 }
 
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
-export function sendPage({ keep, mine, strip, sim, world, day, moment }, desk) {
+export function sendPage({ keep, mine, strip, sim, world, day, moment, counted }, desk) {
   const own = desk.own(), url = linkFor(mine, desk.site), canShare = !!navigator.share, code = codeCanvas(own, desk);
   markSent(keep, mine.id);                             // the next change makes a new version
   const field = el('input', { className: 'link', value: url, readOnly: true, hidden: true, 'aria-label': 'The link' }), big = el('div', { className: 'big' }, code);
   async function copy() {
-    try { await navigator.clipboard.writeText(url); strip.answer('Copied'); } catch {   // refused, or missing: browsers keep it for https
+    try { await navigator.clipboard.writeText(url); strip.answer('Copied'); counted('sent'); } catch {   // refused, or missing: browsers keep it for https
       field.hidden = false; field.focus(); field.select(); strip.answer('Copy it from here');
     }
   }
@@ -51,14 +51,16 @@ export function sendPage({ keep, mine, strip, sim, world, day, moment }, desk) {
   let file = make();
   sim.on('moment', () => { if (big.isConnected) file = make(); });
   async function sendPicture() {
-    if (await handOver(file, strip) !== 'unsure') return;
+    const end = await handOver(file, strip);
+    if (end === 'shared' || end === 'saved') counted('sent');
+    if (end !== 'unsure') return;
     const made = await file.catch(() => null);
     if (made) big.replaceChildren(el('img', { src: URL.createObjectURL(made), alt: `${mine.name}, and its code` }));   // to hold a finger on
   }
   const asPicture = act(canShare && onPhone() ? 'Send picture' : 'Save picture', sendPicture, 'plain');
   return [
     big,
-    canShare ? el('div', { className: 'three' }, act('Send link', async () => { if (await share({ url }) === 'missing') copy(); }), asPicture, act('Copy link', copy, 'plain'))
+    canShare ? el('div', { className: 'three' }, act('Send link', async () => { const end = await share({ url }); if (end === 'shared') counted('sent'); else if (end === 'missing') copy(); }), asPicture, act('Copy link', copy, 'plain'))
       : el('div', { className: 'two' }, act('Copy link', copy), asPicture),
     field,
   ];

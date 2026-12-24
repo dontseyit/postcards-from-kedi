@@ -73,8 +73,8 @@ export function lateShow(show, fail) {
 }
 
 /**
- * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
- *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is
+ * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}, counted: (event: string) => void}} app
+ *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is. counted: for the owner's counts
  */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
