@@ -306,6 +306,8 @@ next/js/ui/          strip, words, pages
 
 A garden that is only looked at stays byte for byte as it was; it is written when something is built. During the preview the new keys began with `next:`. What lies there moves to the final keys, unless something is there already.
 
+One garden can be open in several tabs. A tab that hears that another one changed the garden says so, and saves nothing over it. The old game's page starts anew instead.
+
 **Existing players.** On first opening, the Kedi of the active world becomes the player's own cat. It gets the highest bond and the sum of the gifts from all their worlds. It keeps the nature that player already knows: today's curious, playful and affectionate values become curious, lively and friendly, with bold and bossy in the middle. The player can change them. Someone who only had a look at the old game, with no gift, no fonder Kedi, no other look and no world of their own, gets a kitten like everyone else. Kedis in other worlds do not become separate cats. A redrawn Kedi gets the nearest look the new choices allow, and the strip says so once. The old drawing stays in the world file, and the export still contains it. Nothing old is deleted or renamed.
 
 ### What happens to the live game's features
@@ -322,7 +324,7 @@ A garden that is only looked at stays byte for byte as it was; it is written whe
 | | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 |
 |---|---|---|---|---|---|---|
 | Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 118 KB |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB |
 | One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms |
 | One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms |
 | From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms |

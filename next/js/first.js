@@ -14,7 +14,7 @@ import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
 import { createStrip } from './ui/strip.js';
 
-const NOT_KEPT = "This browser won't keep your cat after you leave.", UNREAD = 'This code could not be read.';
+const NOT_KEPT = "This browser won't keep your cat after you leave.", UNREAD = 'This code could not be read.', OTHER_TAB = 'This garden was changed in another tab';
 const SAY_GAP = 5000;   // ms between two lines about what the cats do
 
 const debug = new URLSearchParams(location.search), clock = () => Date.now() + (debug.has('debug') ? Number(debug.get('ahead')) || 0 : 0) * 3600e3;   // ?debug&ahead=9: nine hours later, for the checks
@@ -80,7 +80,7 @@ function sending() { if (sendBack) strip.actions([]); sendBack = false; }
 /** What happened while nobody looked, each at its own time. */
 function catchUp() {
   const told = whileAway(mine, since, now).map(({ at, what }) => ({ at, text: DOINGS[what][0] }));
-  if (waits?.kind === 'fallen') told.push({ at: Math.max(since, now - MISSED / 2), text: USES.knock.word });
+  if (sim.state.things.some(({ kind }) => kind === 'fallen')) told.push({ at: Math.max(since, now - MISSED / 2), text: USES.knock.word });
   for (const { at, text } of told.sort((a, b) => a.at - b.at)) strip.print(text[0].toUpperCase() + text.slice(1), false, at);
 }
 
@@ -121,6 +121,8 @@ sim.on('gift', ({ kind, name }) => {
 });
 sim.on('took', () => take(keep));
 sim.on('spots', (spots) => { garden.spots = spots; keep.saveBeside(garden.beside, { spots }); });
+let told = false;                                        // once: another tab may save every few seconds
+addEventListener('storage', () => { if (!told && keep.changedElsewhere(garden)) { told = true; strip.print(OTHER_TAB, true); } });
 
 /* ---------- fingers in the garden ---------- */
 
@@ -148,8 +150,8 @@ ground.addEventListener('click', (e) => {
 
 /* ---------- leaving ---------- */
 
-let seen = now;                                          // when the garden was last drawn: a hidden page doesn't draw
-const left = () => { leave(keep, mine.id, { at: seen, needs: sim.needs() }); };
+let seen = now, noted = now;                             // when the garden was last drawn: a hidden page doesn't draw, and must not write its old news over another tab's
+const left = () => { if (seen !== noted && leave(keep, mine.id, { at: seen, needs: sim.needs() })) noted = seen; };
 setInterval(left, 20e3);                                 // a phone may close a page without a word
 addEventListener('pagehide', left);
 document.addEventListener('visibilitychange', () => { if (document.hidden) left(); });
@@ -169,7 +171,7 @@ function zoomBy(step) {
 }
 let last = performance.now(), failed = false;
 function frame(at) {
-  if (clock() - seen > MISSED) { left(); location.reload(); return; }   // a tab that slept: a new visit begins
+  if (clock() - seen > MISSED && navigator.onLine) { left(); location.reload(); return; }   // a tab that slept: a new visit begins, if the page can be had
   seen = clock();
   requestAnimationFrame(frame);   // before the rest, so one bad frame never stops the garden
   const dt = Math.max(0, at - last) / 1000;

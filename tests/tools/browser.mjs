@@ -39,9 +39,9 @@ export async function open() {
   let calls = 0;
   const send = (method, params = {}, sessionId) => new Promise((done, fail) => { const id = ++calls; waiting.set(id, { done, fail, method }); socket.send(JSON.stringify({ id, method, params, sessionId })); });
 
-  /** A page in a context of its own, with its own storage. `before` is script that runs before the page's. */
-  async function page({ width = 390, height = 844, dpr = 3, cpu = 1, net = null, reduced = false, before = '' } = {}) {
-    const { browserContextId } = await send('Target.createBrowserContext');
+  /** A page with a storage of its own, or one more tab `beside` another page. `before` is script that runs before the page's. */
+  async function page({ width = 390, height = 844, dpr = 3, cpu = 1, net = null, reduced = false, before = '', beside = null } = {}) {
+    const { browserContextId } = beside ? { browserContextId: beside.context } : await send('Target.createBrowserContext');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const s = (method, params) => send(method, params, sessionId), requests = new Map(), errors = [];
@@ -74,7 +74,7 @@ export async function open() {
       return null;
     };
     return {
-      s, requests, errors, evaluate, until,
+      s, requests, errors, evaluate, until, context: browserContextId,
       go: (to) => s('Page.navigate', { url: to }), reload: () => s('Page.reload'),
       async press(key, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await s('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, modifiers, windowsVirtualKeyCode: KEYS[key], ...(type === 'keyDown' && { Enter: '\r', ' ': ' ' }[key] ? { text: { Enter: '\r', ' ': ' ' }[key] } : {}) }); },
       type: (text) => s('Input.insertText', { text }),
@@ -91,6 +91,7 @@ export async function open() {
         await mouse('mousePressed'); await mouse('mouseReleased');
       },
       async shot(file) { fs.writeFileSync(file, Buffer.from((await s('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
+      /** With every tab beside it. */
       async close() { listeners.delete(listen); await send('Target.disposeBrowserContext', { browserContextId }); },
     };
   }

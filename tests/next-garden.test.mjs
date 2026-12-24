@@ -88,6 +88,20 @@ export default [
     }
     for (const text of ['', 'null', '7', '[]', '{"list":7}', '{"list":[null,{"id":3}]}']) assert.equal(createKeep(memoryStorage({ 'garden-cat:worlds': text })).garden(2).world.meta.name, NAMES[2], text);
   }],
+  ['a damaged garden is never taken for one of the game', () => {
+    const cut = '{"format":"cat-garden","ver', harmed = memoryStorage({ 'garden-cat:worlds': JSON.stringify({ v: 1, active: 'mine', list: [{ id: 'mine', name: NAMES[0], at: 7 }] }), 'garden-cat:world:mine': cut });
+    const untouched = memoryStorage({ 'garden-cat:worlds': JSON.stringify({ v: 1, active: 'mine', list: [{ id: 'mine', name: NAMES[0], at: 0 }] }), 'garden-cat:world:mine': cut });
+    for (const storage of [harmed, untouched]) {
+      const keep = createKeep(storage), garden = keep.garden(0), i = change(garden), gardens = openGardens(storage, keep, 0);
+      assert.equal(gardens.saveOpen(garden), 'saved'); assert.equal(storage.getItem('garden-cat:world:mine'), cut, 'it stays as it is');
+      assert.notEqual(garden.id, 'mine'); assert.equal(keep.garden(0).id, garden.id); assert.equal(keep.garden(0).world.map[i], null);
+      assert.equal(gardens.list().length, 1 + STARTERS.length, 'and the three of the game are beside it, once each');
+    }
+    const drawn = { ...redrawn(), meta: { ...redrawn().meta, name: NAMES[0] } }, storage = memoryStorage({ 'garden-cat:draft': JSON.stringify(drawn) }), keep = createKeep(storage), garden = keep.garden(0);
+    change(garden); assert.equal(openGardens(storage, keep, 0).saveOpen(garden), 'saved');
+    const store = createStore({ storage }); store.boot();
+    assert.ok(store.list().some(({ id }) => JSON.stringify(store.read(id).map) === JSON.stringify(toJSON(fromJSON(drawn)).map) && id !== garden.id), 'a garden of the very first version stays too');
+  }],
   ['two tabs', () => {
     const { storage, keep, store } = player(), garden = keep.garden(0), other = keep.garden(0), gardens = openGardens(storage, keep, 0);
     change(other); assert.equal(gardens.saveOpen(other), 'saved');
@@ -97,6 +111,17 @@ export default [
     change(third); assert.equal(gardens.saveOpen(third), 'changed');
     const empty = memoryStorage(), k = createKeep(empty), one = k.garden(0), two = k.garden(0), g = openGardens(empty, k, 0);
     change(one); assert.equal(g.saveOpen(one), 'saved'); change(two); assert.equal(g.saveOpen(two), 'changed', 'the other tab made the first change');
+  }],
+  ['two tabs, and only things are placed', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), put = (garden) => { garden.things = [...garden.things, { kind: 'rock', x: garden.things.length, y: 0 }]; };
+    const first = keep.garden(0); change(first); assert.equal(gardens.saveOpen(first), 'saved');
+    const here = keep.garden(0), there = keep.garden(0);
+    put(there); assert.equal(gardens.saveOpen(there), 'saved'); put(there); assert.equal(gardens.saveOpen(there), 'saved', 'the same tab goes on');
+    assert.equal(keep.changedElsewhere(there), false); assert.equal(keep.changedElsewhere(here), true);
+    const before = storage.text(); put(here);
+    assert.equal(gardens.saveOpen(here), 'changed'); assert.equal(storage.text(), before, 'the rocks of the other tab stay');
+    const again = keep.garden(0); keep.saveBeside(again.beside, { spots: [5] });
+    put(again); assert.equal(gardens.saveOpen(again), 'saved', "a cat's favourite spots are no change to the garden");
   }],
   ['no room', () => {
     const storage = memoryStorage(), keep = createKeep(storage), garden = keep.garden(0), set = storage.setItem; let room = 2;

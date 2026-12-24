@@ -99,22 +99,26 @@ export function createKeep(storage) {
     },
     /**
      * The open garden, or the next one that can be read, or else one of the game's own by the cat's style, which has no id yet.
-     * text: as it was stored, to see later whether another tab has changed it. beside: the name to save things and spots under.
-     * @returns {{id: string|null, beside: string, text: string|null, world: object, things: import('../mind/things.js').Thing[], spots: number[]}}
+     * text and lying: the world and its things as they were stored, to see later whether another tab has changed them. beside: the name to save things and spots under.
+     * @returns {{id: string|null, beside: string, text: string|null, lying: string, world: object, things: import('../mind/things.js').Thing[], spots: number[]}}
      */
     garden(style) {
       const { active, list: all } = keep.worlds();
       for (const { id } of [...all].sort((a, b) => (b.id === active) - (a.id === active))) {
         try {
           const text = storage.getItem(WORLD + id), world = fromJSON(JSON.parse(text));
-          return { id, beside: id, text, world, ...readBeside(keep.beside(id), world) };
+          return { id, beside: id, text, lying: keep.lying(id), world, ...readBeside(keep.beside(id), world) };
         } catch { /* the next one */ }
       }
       const world = fromJSON(STARTERS[style]), beside = STARTER + style;
-      return { id: null, beside, text: null, world, ...readBeside(keep.beside(beside), world) };
+      return { id: null, beside, text: null, lying: keep.lying(beside), world, ...readBeside(keep.beside(beside), world) };
     },
     /** What is stored beside a garden, as it is. @returns {{things?: [string, number, number][], spots?: number[]}} */
     beside: (id) => Object(Object(load('kedi:gardens').byId)[id]),
+    /** The things in a garden, as they are stored. */
+    lying: (id) => JSON.stringify(keep.beside(id).things ?? null),
+    /** Whether another tab has saved this garden since it was opened, or last saved, here. A cat's favourite spots don't count. */
+    changedElsewhere: ({ id, text, lying }) => (id === null ? keep.garden(0).id !== null : storage.getItem(WORLD + id) !== text || keep.lying(id) !== lying),
     /** Things, spots or both; null forgets them. */
     saveBeside(id, more) {
       const { [id]: was, ...byId } = Object(load('kedi:gardens').byId);

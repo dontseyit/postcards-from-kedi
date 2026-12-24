@@ -424,6 +424,11 @@ async function comeBack() {
       check('it does not come twice', (await p.evaluate(`kedi.arrival.waits === null && !${LOG}.includes('leaves a')`)), await p.evaluate(LOG));
     }
     if (kind === 'fallen') check('fallen: the pot is down, and the log knows', (await p.evaluate(`kedi.sim.state.things.some((t) => t.kind === 'fallen')`)) && log.includes('Pushing the flowerpot off'), log);
+    if (kind === 'fallen') {
+      await p.evaluate(`import('/next/js/keep/garden.js').then(({ openGardens }) => { const { garden, keep } = kedi; garden.things = garden.things.filter((t) => t.kind !== 'pot'); return openGardens(localStorage, keep, 0).saveOpen(garden); })`);
+      await p.go(later); await p.until(READY); await sleep(400);
+      check('fallen: no pot in the garden, and none in the log', !(await p.evaluate(`kedi.garden.things.some((t) => t.kind === 'pot')`)) && !(await p.evaluate(LOG)).includes('flowerpot'), await p.evaluate(LOG));
+    }
     if (kind === 'friend') {
       check('a friend: nothing was scanned, and there it is', log.includes('Boncuk is visiting') && (await p.evaluate('kedi.arrival.news')) === 'friend' && (await p.evaluate(WORDS)), log);
       await type(p, 'visitors');
@@ -556,11 +561,47 @@ async function oldPlayers() {
   }));
 }
 
+/** The same garden in several tabs, one of them the old game: what is built in one is never lost in another without a word. */
+async function twoTabs() {
+  const one = await browser.page({ before: owning(KEDI) }), two = await browser.page({ beside: one }), before = await browser.page({ beside: one, width: 1440, height: 900, dpr: 1 }), OTHER = 'This garden was changed in another tab';
+  const build = (p, word) => p.evaluate(`import('/next/js/keep/garden.js').then(({ openGardens, place }) => {
+    const { garden, keep, sim } = kedi, { world } = garden, i = world.map.findIndex((id, k) => id === null && place(garden, '${word}', k % world.width, Math.floor(k / world.width), sim.taken()) === true);
+    return [openGardens(localStorage, keep, 0).saveOpen(garden), i]; })`);
+  const wet = (i) => two.evaluate(`import('/next/js/keep/store.js').then(({ createKeep }) => !!createKeep(localStorage).garden(0).world.map[${i}])`);
+  await one.go(next); await one.until(READY); check('the first change is saved', (await build(one, 'water'))[0] === 'saved');
+  await two.go(next); await two.until(READY);
+  await before.go(`${browser.url}old/?debug`); await before.until(`globalThis.kedi?.app?.world && document.body.dataset.mode === 'play'`); await sleep(500);
+
+  await before.evaluate('globalThis.same = true');
+  await one.evaluate(`(() => { const { active } = JSON.parse(localStorage.getItem('garden-cat:worlds')), key = 'garden-cat:world:' + active, file = JSON.parse(localStorage.getItem(key)); file.meta.life.bowl = 41; localStorage.setItem(key, JSON.stringify(file)); })()`);
+  await sleep(700); check("the old game: another cat's day is no reason to start anew", await before.evaluate('!!globalThis.same'));
+  await one.reload(); await one.until(READY); await two.reload(); await two.until(READY);
+
+  await before.evaluate(`kedi.app.world.meta.note = 'not saved yet'`);
+  const [done, pond] = await build(one, 'water'); check('a pond in one tab', done === 'saved' && await wet(pond), done);
+  check('the other tab says so at once', await two.until(`${LOG}.includes('${OTHER}')`, 3), await two.evaluate(LOG));
+  check('the old game starts anew with it', await before.until(`!globalThis.same && globalThis.kedi?.app?.world.map[${pond}]`, 5), await before.evaluate('!!globalThis.same'));
+  await before.evaluate(`dispatchEvent(new PageTransitionEvent('pagehide'))`);
+  check('and keeps the pond when it is closed', await wet(pond));
+  await before.evaluate(`globalThis.same = true; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
+  check('the old game, brought back by the browser as it was: it starts anew', await before.until(`!globalThis.same && globalThis.kedi?.app?.world`, 5));
+
+  // a tab nobody looks at draws nothing; what it knows of the cat is old
+  const rest = `${STORED}[0].rest.at`, leave = `dispatchEvent(new PageTransitionEvent('pagehide'))`;
+  await one.evaluate('globalThis.requestAnimationFrame = () => 0'); await sleep(300); await one.evaluate(leave); const old = await one.evaluate(rest);
+  await sleep(300); await two.evaluate(leave); const late = await two.evaluate(rest); await one.evaluate(leave);
+  check('a hidden tab leaves alone what a later one has saved', late > old && (await one.evaluate(rest)) === late, `${old}, ${late}, ${await one.evaluate(rest)}`);
+  for (const p of [one, two, before]) check('tabs: no page error', !p.errors.length, p.errors.join('\n'));
+  await one.close();
+}
+
 /** A tab that slept for an hour starts a new visit. */
 async function slept() {
   const p = await browser.page({ before: owning(KEDI) });
   await p.go(next); await p.until(READY);
-  await p.evaluate(`globalThis.old = true; { const real = Date.now; Date.now = () => real() + 3600e3; }`);
+  await p.evaluate(`globalThis.old = true; Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }); globalThis.ahead = 3600e3; { const real = Date.now; Date.now = () => real() + ahead; }`);
+  await sleep(1500); check('a tab that slept, and no network: it goes on as it is', await p.evaluate(`globalThis.old && ${READY} === 'Kedi'`));
+  await p.evaluate(`Object.defineProperty(navigator, 'onLine', { value: true }); ahead *= 2;`);
   check('a tab that slept starts again', await p.until(`!globalThis.old && ${READY} === 'Kedi'`, 8));
   check('slept: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
@@ -624,6 +665,6 @@ async function sizes() {
   }));
 }
 
-const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, lostAndFound, things, hand, slept, comeBack, gardens, building, oldPlayers, friends, postcard, sizes].filter((part) => !only || part.name === only);
+const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, oldPlayers, friends, postcard, sizes].filter((part) => !only || part.name === only);
 try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();

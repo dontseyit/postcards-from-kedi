@@ -420,3 +420,93 @@ Starts only on the owner's word, and only when the phone tables of steps 2 and 3
 | The link in WhatsApp or iMessage shows the picture (only once it is live) | |
 
 - [ ] **Step 5: Commit:** `Next: step 4 measured`. Ask the owner before merging into local `main`. Never push.
+
+## Decisions made while building
+
+Each with its reason and what it costs if it was wrong.
+
+**Task 2**
+
+- A page that wasn't drawn for 30 minutes starts again by itself — phones keep tabs alive for days, and without it the next day would show yesterday's garden — cost if wrong: one unexpected reload after a long pause.
+- The time away is counted from the last frame drawn, not from pagehide — a hidden tab can be closed hours later — cost if wrong: none seen. *(The review found a fault with two tabs; fixed.)*
+
+**Task 3**
+
+- A stroke during a visit's story shows a heart and counts, but the cat's act goes on — a newcomer taps the cat first, and nothing may delay the story — cost if wrong: none seen.
+- `call` without a place brings the cat three tiles to the front — the sim doesn't know the screen — cost if wrong: it stops a little off the middle.
+
+**Task 4**
+
+- A day on which nothing waits is stored as `nothing`, so waiting() has that kind too and null means "too early to say" — otherwise the same day could be asked again and change its mind — cost if wrong: none.
+- `tidy` also takes the gifts into your hand — everything that can be tapped needs a word — cost if wrong: a gift is kept without being looked at.
+
+**Task 5**
+
+- TodayBlocks takes {sim, mine, clock} and the style sheet decides what there is room for — a window that changes its size needs no code that way, and the day comes from the clock, so midnight passes — cost if wrong: none seen.
+- "Next" and "Today" also need a window 640px high, and "Next" leaves out what a cat did lately and the acts called nature and habit, which have no word of their own — cost if wrong: sometimes only one or two words.
+
+**Task 6**
+
+- While no garden is stored, spots lie under the name starter-0 to starter-2 and move along with the first change — otherwise a new player's favourite spots would be lost — cost if wrong: none.
+- Every change opens the old game's store anew instead of keeping one open — reading and writing a garden takes half a millisecond, and two tabs can't work with old lists that way — cost if wrong: a slower Build on very old phones.
+- The old game's own page, open in another tab, still writes its garden over ours when it saves; we notice at our next change and say so. It can't be told otherwise without editing it, and after the launch nothing links to it — cost if wrong: a change lost by someone who has both open. *(Fixed after the review: the old page now starts anew.)*
+- "Next" stays without a garden's picture in the list of worlds; names only — cost if wrong: a list of ten gardens is harder to tell apart.
+- The whole export is written as plain JSON, not in the old game's layout with lines, because that layout drops the things — cost if wrong: the file is harder to read by eye.
+
+**Task 7**
+
+- The buttons carry the garden's own words (Willow, Cypress, Lily, Sea, Maple, Iris) and the flowerpot is "Pot" — a willow labelled "Pine" would be wrong, and "Flowerpot" doesn't fit a small phone; `build pine`, `build willow` and `build flowerpot` all work — cost if wrong: a label.
+- The hut and the bowl can't be built over, only cleared on purpose, and Build has no hut or bowl to put back; Undo does, 50 steps, until the page is left — cost if wrong: someone clears their hut and has to grow a new garden.
+- Ground may take the place of other ground at once (water over a pine); a rock, stump, pot or fish needs free ground; the yarn makes room by itself — cost if wrong: one tap more or less.
+- Undo waits while a cat stands where something would come back — cost if wrong: a second tap.
+- Survey takes the list of things; clear(tile), feed(tile), drag and seen are new beside the plan's names — the running things may lie elsewhere than where they belong — cost if wrong: none.
+- Choosing what to build works by keyboard, pointing at a tile needs a finger or a mouse — the plan has no keyboard way — cost if wrong: people who use only a keyboard can't build.
+- The browser checks now run with motion on unless they test reduced motion; until now this Mac's own setting decided, and all of them ran without motion. That found a fault: after a new line the log could be scrolled 10px too far and took the first Tab (fixed) — cost if wrong: none.
+
+**Task 8**
+
+- "someone has played" means: a bond above the 12 every world starts with, or any gift, or a Kedi that looks different from its garden's own, or more than the three starter gardens — the plan names only the untouched case — cost if wrong: someone who only built in a starter garden, never touched the cat, meets a kitten; their garden is there either way.
+- The bond is the highest and the gifts are the sum over all worlds that can be read, also those the old list no longer names — cost if wrong: a gift count too high.
+- Hunger, tiredness and favourite things of the old game don't come along — the new cat's day starts fresh, and its favourite spots are found anew — cost if wrong: a favourite spot has to be made again.
+- Kedi arrives as a changed cat, so a passport is offered at once — it is worth saving, and lives only in this browser — cost if wrong: one offer too early.
+- If old.js can't be loaded or there is no room, a kitten is there for that visit and the next opening tries again; once the person keeps a kitten, it is not tried any more — cost if wrong: an old Kedi stays in the old worlds only, nothing is lost.
+- The tests were not seen failing before the code was there (both were written in one go); made up for by breaking the code in twelve ways: ten were noticed, one showed a missing test (the pattern and parts of a redrawn Kedi, added), one a needless line (removed) — cost if wrong: none seen.
+- Unlike the draft, every way to give three colours the parts of coat, markings and light is tried, and only the six best looks have their parts searched — the draft took the most common colour for the coat and got cats with large markings wrong (214 of 256 pixels, now at least 239) — cost if wrong: none, it is also faster (20 ms).
+
+**Task 9**
+
+- A passport counts as nothing, and a reload after a scan isn't a newcomer (guests are there) — the plan counts "an opening without a link by someone without a cat" — cost if wrong: a few arrivals fewer.
+- `made` is a kitten kept; a cat brought back by its passport and an old player's Kedi are not made — cost if wrong: a count too low.
+- A picture downloaded on a phone without a share sheet for files isn't counted as sent, because no page hears whether it arrived; the link copied by hand neither — cost if wrong: `sent` a little too low.
+- Count() ignores every word but the five, so a name or a link can't leave by mistake later — cost if wrong: none.
+
+**Task 10**
+
+- The picture for chats is drawn at 96px a tile instead of 48, and the view is moved up a tile so that the hut is in it — at 48 the cats are specks at 300px wide, which the plan asks to look at — cost if wrong: one number in card.mjs.
+- Kedi and Duman as they meet, not at the height of a game: on its back Kedi looks like a rabbit — cost if wrong: two numbers.
+- About says "Nothing is counted." until there is a code, and with one also that GoatCounter notes browser, system, language and country, which its privacy page says — the plan's text left that out, and "never who you are" alone would be half the truth — cost if wrong: a longer page. *(Changed by the owner: without a code About says nothing about counting.)*
+
+**Task 11**
+
+- Started on the owner's "test passed, build task 11"; read as: the three days and the phone tables of steps 2 and 3 are done. No answers per question were given — cost if wrong: version 1 of the record is frozen in the code's comments, but nothing is out in the world before the owner pushes.
+- The way from About to the old game is a button that first stores the open garden — a plain link let the old game open its own first garden, and the player came back to another garden than theirs (seen in the browser) — cost if wrong: it can't be opened in a new tab.
+- A page the browser brings back as it was (after the old game) starts anew, or the garden would be shown without what was drawn there — cost if wrong: one reload after "Back".
+- A value of the preview whose final key is taken stays where it is until "forget everything" — the plan says never overwrite — cost if wrong: a few unused KB, only on the owner's own devices: the preview was never public.
+- The README's picture is card.png instead of the old postcard — cost if wrong: one line.
+
+**Task 12**
+
+- Every wait of the browser checks is four times as long as written (tests/tools/browser.mjs), and the suites run one after another — under load four checks failed for being slow; the causes were shown (fish eaten, picture later than 5 s) — cost if wrong: a truly broken page takes longer to be reported.
+
+**After the review**
+
+- A tab with the old game that was opened before the launch still writes over a garden; the new page can only say so — its code can't be changed any more — cost if wrong: somebody with such a tab open on launch day loses what they built in the meantime.
+- The new game also saves nothing when the old game, open beside it, has only noted its own cat's day — our copy would set that cat's day back — cost if wrong: "Open it again" is needed once more than necessary.
+- The reviewer's "24px of garden with the keyboard open" stays — after a word and Enter the focus leaves the field, so the keyboard closes by itself; the review had set its height by hand — cost if wrong: on a phone that behaves differently, one tap on the garden closes it.
+- A cat in a link to /old/ is ignored — nothing in the new game makes such links — cost if wrong: that cat doesn't arrive.
+- The time for one step is measured in a garden of the game's own size; in the largest garden (64 × 64) a slow phone may need more than 0.5 ms, ten times a second — cost if wrong: none to see.
+
+**Left open**
+
+- With a damaged list of worlds the player's gardens are not offered; their texts stay in storage (the old game does the same).
+- A garden from version 1.2 or earlier stays, but its Kedi isn't brought over; the site's address is newer than that version.

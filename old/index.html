@@ -17,6 +17,18 @@
 <link rel="stylesheet" href="../css/tokens.css">
 <link rel="stylesheet" href="../css/app.css">
 <link rel="stylesheet" href="../css/builder.css">
+<script>
+/* This game writes its whole garden every few seconds. When another tab has changed a garden since, that would undo it:
+   so the page starts anew, and writes nothing on its way out. The cat's own day (meta.life) is no change to a garden. */
+(() => {
+  let stale = false;
+  const garden = (text) => { try { return JSON.stringify(JSON.parse(text), (key, value) => (key === 'life' ? undefined : value)); } catch { return text; } };
+  const anew = () => { stale = true; location.reload(); }, hush = (e) => { if (stale) e.stopImmediatePropagation(); };
+  addEventListener('storage', (e) => { if (e.key?.startsWith('garden-cat:world:') && e.oldValue !== null && garden(e.oldValue) !== garden(e.newValue)) anew(); });
+  addEventListener('pageshow', (e) => { if (e.persisted) anew(); });
+  addEventListener('pagehide', hush); document.addEventListener('visibilitychange', hush);
+})();
+</script>
 <script type="module" src="../js/main.js"></script>
 </head>
 <body>

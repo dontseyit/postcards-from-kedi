@@ -6,7 +6,7 @@ import STARTERS from '../../../js/content/starters.js';
 import { fromJSON, toJSON, worldsIn, FORMAT, FILE_VERSION, APP_NAME, APP_VERSION } from '../../../js/world/format.js';
 import { createStore, NO_ROOM } from '../../../js/world/store.js';
 import { growPreset, paintCell, eraseCell } from '../../../js/world/edit.js';
-import { roleIds } from '../../../js/world/recipe.js';
+import { roleIds, closestStarter } from '../../../js/world/recipe.js';
 import { sprite, hasTag, isBig, inBounds } from '../../../js/world/query.js';
 import { settle, suits, MOST } from '../mind/things.js';
 import { WORLD, STARTER, readBeside } from './store.js';
@@ -81,8 +81,8 @@ const readable = (file) => { try { return fromJSON(file); } catch { return null;
  */
 export function openGardens(storage, keep, style) {
   const keys = () => Array.from({ length: storage.length }, (_, i) => storage.key(i));
-  /** The three gardens every browser starts with, by their kind, once they are stored. */
-  const starterId = (store, n) => store.list().find((w) => w.name === STARTERS[n].meta.name)?.id;
+  /** The three gardens every browser starts with, by their kind, once they are stored. Not by name: a damaged garden may have the same. */
+  const starterId = (store, n) => store.list().find((w) => { const world = w.at === 0 && readable(store.read(w.id)); return world && closestStarter(world) === n; })?.id;
   const stored = (store, id) => (id.startsWith(STARTER) ? starterId(store, Number(id.slice(STARTER.length))) : id);
 
   /** The old game's store. Before the first change nothing is in it: then the three gardens move in. Throws a plain sentence when there is no room. */
@@ -93,7 +93,7 @@ export function openGardens(storage, keep, style) {
     try {
       store.boot();
       STARTERS.forEach((file, n) => {
-        const id = starterId(store, n) ?? store.add(file), { spots } = keep.beside(STARTER + n);
+        const id = starterId(store, n) ?? store.add(file, { at: 0 }), { spots } = keep.beside(STARTER + n);
         if (spots) { keep.saveBeside(id, { spots }); keep.saveBeside(STARTER + n, null); }
       });
       store.active = starterId(store, style);
@@ -144,11 +144,13 @@ export function openGardens(storage, keep, style) {
      */
     saveOpen(garden) {
       try {
-        if (garden.id === null ? keep.garden(style).id !== null : storage.getItem(WORLD + garden.id) !== garden.text) return 'changed';
+        if (keep.changedElsewhere(garden)) return 'changed';
         const store = openStore(), id = garden.id ?? store.active, file = toJSON(garden.world);
         if (!store.save(id, file)) return 'full';
         Object.assign(garden, { id, beside: id, text: JSON.stringify(file) });
-        return keep.saveBeside(id, garden) ? 'saved' : 'full';
+        const done = keep.saveBeside(id, garden);
+        garden.lying = keep.lying(id);
+        return done ? 'saved' : 'full';
       } catch { return 'full'; }
     },
     /** One garden as a file, or all of them. The old game reads both, and leaves out what lies beside the world. @returns {string} */
