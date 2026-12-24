@@ -506,10 +506,23 @@ async function building() {
   check('build: a drag moves the view as far as the finger went, and builds nothing', Math.abs(moved[0] - still[0] - way * 100 / 32) < 0.2 && Math.abs(moved[1] - still[1] - down) < 0.2 && (await p.evaluate(count)) === before + 1, `${still} ${moved}`);
   const two = await bare(); await p.tap('[data-garden]', await share(...two)); check('build: and a second rock over there', await rockAt(two));
   await p.tap('.page .undo'); check('undo: it is gone again', !(await rockAt(two)) && await rockAt(one));
-  await p.evaluate(`document.querySelector('.page .row .tag').click()`);
+  /* the hut, and an animal */
+  const HUT = `kedi.garden.world.map.findIndex((id) => kedi.garden.world.byId.get(id)?.tags.includes('home'))`, entries = `kedi.garden.world.actors.filter((a) => a.type === 'creature').length`, was = await p.evaluate(entries);
+  /** Four bare tiles in sight, by their first. */
+  const wide = () => p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))]; for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 3; y++) for (let x = Math.ceil(s.x) + 1; x < s.x + s.w - 3; x++) { const i = y * w + x; if ([i, i + 1, i + w, i + w + 1].every((j) => kedi.garden.world.map[j] === null && !busy.includes(j))) return [x, y]; } })()`);
+  await p.evaluate(`(({ map, byId, width: w }) => { const i = ${HUT}; for (const j of [i, i + 1, i + w, i + w + 1]) map[j] = null; kedi.sim.survey(kedi.garden.things); kedi.scene.invalidate(); })(kedi.garden.world)`);
+  await p.evaluate(`document.querySelector('.goods label[title=Hut]').scrollIntoView()`); await choose('Hut'); const plot = await wide(); await p.tap('[data-garden]', await share(...plot));
+  check('build: a finger puts the hut there, on four tiles', plot && (await p.evaluate(HUT)) === plot[1] * 20 + plot[0], `${plot} ${await p.evaluate(HUT)}`);
+  await p.evaluate(`document.querySelector('.goods label[title=Butterfly]').scrollIntoView()`); await choose('Butterfly'); const three = await bare(); await p.tap('[data-garden]', await share(...three));
+  check('build: and a butterfly', (await p.evaluate(entries)) === was + 1 && (await p.evaluate('kedi.sim.state.creatures.length')) === was + 1, `${was} ${await p.evaluate(entries)}`); await sleep(300); await p.shot('shots/building-hut.png');
+  await p.evaluate(`document.querySelector('.goods label[title=Clear]').scrollIntoView()`); await choose('Clear'); await p.evaluate(`kedi.sim.pause(true)`);
+  const fly = await p.evaluate(`(({ x, y }) => [x - 0.5, y - 0.5])(kedi.sim.state.creatures.at(-1))`); await p.tap('[data-garden]', await share(...fly));
+  check('clear: the butterfly under the finger goes', (await p.evaluate(entries)) === was && (await p.evaluate('kedi.sim.state.creatures.length')) === was, `${was} ${await p.evaluate(entries)}`); await p.evaluate(`kedi.sim.pause(false)`);
+  await p.tap('.page .undo'); check('undo: it is back', await p.until(`${entries} === ${was + 1}`, 3));
+  await p.evaluate(`[...document.querySelectorAll('.page .row .tag')].find((b) => b.textContent === 'Done').click()`);
   check('done: the view goes back to the cat', await p.until(`(() => { const c = kedi.sim.state.cats[0], s = kedi.scene.seen(); return ${PAGE}.hidden && c.x > s.x && c.x < s.x + s.w && c.y > s.y && c.y < s.y + s.h; })()`, 5));
-  await type(p, 'build tree'); check('build tree: the tree is chosen', await p.until(`${OPEN} === 'build' && document.querySelector('.goods :checked').getAttribute('aria-label') === 'Tree'`, 5));
-  await p.go(next); await start(); check('after a reload the rock is there', await rockAt(one));
+  await type(p, 'build tree'); check('build tree: the tree is chosen', await p.until(`${OPEN} === 'build' && document.querySelector('.goods :checked').getAttribute('aria-label') === 'Amber tree'`, 5));
+  await p.go(next); await start(); check('after a reload the rock is there, and the hut and the butterfly', await rockAt(one) && (await p.evaluate(HUT)) === plot[1] * 20 + plot[0] && (await p.evaluate(entries)) === was + 1);
   const up = await p.evaluate(`(() => { for (let k = 0; k < 80000; k++) { kedi.sim.update(0.1); const c = kedi.sim.state.cats[0]; if (c.level === 1 && Math.floor(c.x) === ${one[0]} && Math.floor(c.y) === ${one[1]}) return k / 10; } return 0; })()`);
   check('and the cat climbs it', up > 0, `${up} ${one}`); await sleep(1500); await p.shot('shots/building-climb.png');
 

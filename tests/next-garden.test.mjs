@@ -15,7 +15,7 @@ import { shown } from '../next/js/mind/day.js';
 import { createSim } from '../next/js/sim/sim.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
-import { NOON } from './tools/garden.mjs';
+import { NOON, site, lying, textOf as text } from './tools/garden.mjs';
 
 const [KEDI] = SAMPLES, NAMES = STARTERS.map((s) => s.meta.name);
 /** A browser in which the old game was opened, with these worlds after its own three; the last one is open. */
@@ -29,20 +29,6 @@ const kinds = (things) => things.map((t) => t.kind).join();
 /** A change anyone can see: the first tile that holds something is cleared. */
 function change(garden) { const i = garden.world.map.findIndex(Boolean); garden.world.map[i] = null; return i; }
 function redrawn() { const world = fromJSON(STARTERS[0]); world.sprites.find((s) => s.actor === 'cat').px.fill(world.slots[2].key); world.meta.name = 'Redrawn'; return toJSON(world); }
-/** A garden of one of the three kinds with my cat in it, to build in. */
-function site(style, { seed = 1, ...more } = {}) {
-  const garden = createKeep(memoryStorage()).garden(style), { world } = garden, W = world.width;
-  const sim = createSim(world, [{ cat: KEDI, role: 'mine' }], { now: () => NOON, random: mulberry32(seed), things: garden.things, ...more });
-  const xy = (i) => [i % W, Math.floor(i / W)], built = (done) => { if (done === true) sim.survey(garden.things); return done; };
-  return { garden, world, W, sim, xy,
-    at: () => { const c = sim.state.cats[0]; return Math.floor(c.y) * W + Math.floor(c.x); },
-    put: (word, i) => built(place(garden, word, ...xy(i), sim.taken())),
-    /** Tiles with nothing on them and nobody near, the farthest from the cat last. */
-    free() { const busy = new Set([...garden.things.map((t) => t.y * W + t.x), ...sim.taken()]); return world.map.flatMap((id, i) => (id === null && !busy.has(i) && suits(world, i) ? [i] : [])); },
-    run(seconds, each = () => {}) { for (let k = 0; k < seconds * 10; k++) { sim.update(0.1); each(sim.state); } } };
-}
-const lying = ({ sim, W }, i) => sim.state.things.filter((t) => t.y * W + t.x === i).map((t) => t.kind).sort().join();
-const text = ({ garden, world }) => JSON.stringify([toJSON(world), garden.things]);
 function large() { const world = fromJSON(STARTERS[1]); resize(world, 40); world.meta.name = 'Large'; return toJSON(world); }
 
 export default [
@@ -199,8 +185,8 @@ export default [
   ['each good in each garden', () => {
     for (const style of [0, 1, 2]) {
       const s = site(style), all = goods(s.world);
-      assert.deepEqual(all.map((g) => g.word), ['water', 'pine', 'tree', 'flower', 'fish', 'yarn', 'rock', 'stump', 'pot', 'clear']);
-      for (const { word, tile } of all.slice(0, -1)) {
+      assert.deepEqual(all.slice(0, 10).map((g) => g.word), ['water', 'pine', 'tree', 'flower', 'fish', 'yarn', 'rock', 'stump', 'pot', 'clear']);
+      for (const { word, tile } of all.slice(0, 9)) {
         const i = s.free().at(-1), before = text(s), kinds = { pot: 'pot,stump' }[word] ?? word;
         assert.equal(s.put(word, i), true, word);
         if (word === 'fish') assert.equal(s.sim.feed(i), 'here');
@@ -223,20 +209,20 @@ export default [
   }],
   ['never on a cat', () => {
     const s = site(0), before = text(s); s.run(3);
-    for (const { word } of goods(s.world)) for (const i of s.sim.taken()) assert.equal(typeof s.put(word, i), 'string', word);
+    for (const good of goods(s.world)) for (const i of s.sim.taken()) assert.equal(typeof s.put(good, i), 'string', good.word);
     assert.equal(text(s), before);
   }],
   ['some things are in the way', () => {
     const s = site(0), before = text(s), { world, W } = s, rock = s.garden.things.find((t) => t.kind === 'rock'), find = (tag) => world.map.findIndex((id) => hasTag(world.byId.get(id), tag));
     for (const [word, i] of [['water', rock.y * W + rock.x], ['stump', rock.y * W + rock.x], ['pot', rock.y * W + rock.x], ['pine', find('home')], ['water', find('food')], ['rock', find('water')], ['rock', find('food')], ['fish', find('water')], ['clear', s.free()[0]]]) assert.equal(typeof s.put(word, i), 'string', `${word} on ${world.map[i]}`);
-    assert.equal(typeof place(s.garden, 'rock', -1, 3, []), 'string'); assert.equal(typeof place(s.garden, 'water', 3, 99, []), 'string'); assert.equal(typeof place(s.garden, 'sofa', 3, 3, []), 'string');
+    for (const [word, x, y] of [['rock', -1, 3], ['water', 3, 99], ['sofa', 3, 3]]) assert.equal(place(s.garden, s.good(word), x, y, []), 'Not here');
     assert.equal(text(s), before);
     const lake = find('water'); assert.equal(s.put('pine', lake), true, 'one kind of ground may take the place of another'); assert.notEqual(text(s), before);
   }],
   ['the people of the old game stay', () => {
     const s = site(0), { actors } = structuredClone({ actors: s.world.actors }), a = actors[0], i = a.y * s.W + a.x;
     s.world.map[i] = goods(s.world)[1].tile;
-    assert.equal(place(s.garden, 'clear', a.x, a.y, []), true); assert.equal(s.world.map[i], null); assert.deepEqual(s.world.actors, actors);
+    assert.equal(place(s.garden, s.good('clear'), a.x, a.y, []), true); assert.equal(s.world.map[i], null); assert.deepEqual(s.world.actors, actors);
   }],
   ['the one yarn', () => {
     const s = site(0), [a, b] = s.free().slice(-2), yarns = () => s.garden.things.filter((t) => t.kind === 'yarn').map((t) => t.y * s.W + t.x);
@@ -255,7 +241,7 @@ export default [
   }],
   ['the cat goes on while you build', () => {
     for (const style of [0, 1, 2]) for (const seed of [1, 2]) {
-      const s = site(style, { seed, bond: () => 80 }), rnd = mulberry32(seed), words = goods(s.world).map((g) => g.word), steps = []; let built = 0, was = null;
+      const s = site(style, { seed, bond: () => 80 }), rnd = mulberry32(seed), all = goods(s.world), steps = []; let built = 0, was = null;
       s.run(300, (state) => {
         const c = state.cats[0], i = s.at();
         assert.ok(isOpenIdx(s.world, i), `${style} ${seed}: in a wall, ${state.t} s`);
@@ -263,8 +249,8 @@ export default [
         assert.equal(state.things.filter((t) => t.kind === 'yarn').length + (c.holds === 'yarn' ? 1 : 0), s.garden.things.some((t) => t.kind === 'yarn') ? 1 : 0);
         if (rnd() > 0.12) return;
         if (steps.length && rnd() < 0.3) { if (putBack(s.garden, steps.at(-1), s.sim.taken()) === true) { steps.pop(); s.sim.survey(s.garden.things); } return; }
-        const copy = copyOf(s.garden), near = Math.floor(c.y + (rnd() - 0.5) * 8) * s.W + Math.floor(c.x + (rnd() - 0.5) * 8), word = words[Math.floor(rnd() * words.length)];
-        if (word !== 'fish' && near >= 0 && near < s.world.map.length && s.put(word, near) === true) { steps.push(copy); built++; }
+        const copy = copyOf(s.garden), near = Math.floor(c.y + (rnd() - 0.5) * 8) * s.W + Math.floor(c.x + (rnd() - 0.5) * 8), good = all[Math.floor(rnd() * all.length)];
+        if (good.word !== 'fish' && near >= 0 && near < s.world.map.length && s.put(good, near) === true) { steps.push(copy); built++; }
       });
       assert.ok(built > 60, `${built} changes`);
     }
@@ -285,8 +271,8 @@ export default [
     assert.equal(s.sim.play(), 'here'); assert.equal(s.sim.feed(), 'here');
   }],
   ['fifty steps back', () => {
-    const s = site(2), rnd = mulberry32(8), words = goods(s.world).map((g) => g.word).filter((w) => w !== 'fish'), before = text(s), steps = [];
-    while (steps.length < 50) { const copy = copyOf(s.garden), i = Math.floor(rnd() * s.world.map.length); if (s.put(words[Math.floor(rnd() * words.length)], i) === true) steps.push(copy); }
+    const s = site(2), rnd = mulberry32(8), all = goods(s.world).filter((g) => g.word !== 'fish'), before = text(s), steps = [];
+    while (steps.length < 50) { const copy = copyOf(s.garden), i = Math.floor(rnd() * s.world.map.length); if (s.put(all[Math.floor(rnd() * all.length)], i) === true) steps.push(copy); }
     assert.notEqual(text(s), before);
     while (steps.length) { assert.equal(putBack(s.garden, steps.pop(), []), true); s.sim.survey(s.garden.things); }
     assert.equal(text(s), before);

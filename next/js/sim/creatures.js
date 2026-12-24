@@ -26,15 +26,25 @@ export function habitatFields(world) {
   return { pond: field(src.pond), flowers: field(src.flowers), woods: field(src.woods) };
 }
 
-/** Creatures from the world's actors. */
+/** What it is like, by its piece. */
+const nature = (s) => ({ moves: moveOf(s), scary: isScary(s), hab: habitatOf(s) });
+/** Creatures from the world's actors. `from` is the entry each one was made of. */
 export function createCreatures(world, rnd) {
   return world.actors.filter((a) => a.type === 'creature' && sprite(world, a.sprite)).map((a) => {
     const s = sprite(world, a.sprite);
     return {
-      sprite: a.sprite, cx: a.x, cy: a.y, x: a.x, y: a.y, face: 1, moves: moveOf(s), scary: isScary(s), hab: habitatOf(s),
+      sprite: a.sprite, from: { sprite: a.sprite, x: a.x, y: a.y }, cx: a.x, cy: a.y, x: a.x, y: a.y, face: 1, ...nature(s),
       hx: a.x, hy: a.y, mode: 'wait', cool: 0, stuck: 0, flee: 0, age: Math.floor(rnd() * 6), frame: 0, beat: rnd() * BEAT,
     };
   });
+}
+
+/** The world's actors or its pieces have changed: who is new comes, who is gone goes, and the rest stays where it is by now. */
+export function renewCreatures(world, list, rnd) {
+  const key = (a) => `${a.x} ${a.y} ${a.sprite}`, all = createCreatures(world, rnd), wanted = new Map(all.map((c) => [key(c.from), c]));
+  const stay = list.filter((c) => wanted.delete(key(c.from)));
+  for (const c of stay) Object.assign(c, nature(sprite(world, c.sprite)));
+  list.splice(0, list.length, ...stay, ...wanted.values());
 }
 
 /** Its tile is taken now: on to the nearest one that suits it, which is its post from then on. @returns {boolean} false when there is none */

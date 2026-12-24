@@ -111,8 +111,8 @@
 .bring input { height: 36px; padding: 0 10px; background: none; box-shadow: inset 0 0 0 1px var(--ink); }
 .bring input::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }
 
-/* build */
-.goods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 0; }
+/* build: the list scrolls by itself, so that Undo and Done stay in sight */
+.goods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 0; max-height: max(140px, 100dvh - 344px); overflow: hidden auto; overscroll-behavior: contain; }
 .goods label { display: grid; justify-items: center; align-content: end; gap: 3px; height: 66px; padding-bottom: 3px; border-bottom: 2px solid transparent; }
 .goods label:has(:checked) { border-color: var(--red); }
 .goods span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }

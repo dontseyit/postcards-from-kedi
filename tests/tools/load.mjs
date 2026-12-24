@@ -49,10 +49,15 @@ async function cost() {
     const done = () => pixel.getImageData(0, 0, 1, 1);   // waits until everything drawn so far is really on the canvas
     const step = time(400, () => sim.update(0.1));
     done();
+    const { world, things } = kedi.garden, { actors } = world, ids = world.sprites.filter((s) => s.actor === 'creature').map((s) => s.id), wild = world.byId.get(ids[0]), { tags } = wild;
+    const bare = world.map.flatMap((id, i) => (id === null && !actors.some((a) => a.y * world.width + a.x === i) ? [i] : [])), at = (i) => ({ x: i % world.width, y: Math.floor(i / world.width) });
+    wild.tags = ['walk', 'scary']; world.actors = [actors.find((a) => a.type === 'cat'), ...Array.from({ length: 30 }, (_, k) => ({ type: 'creature', sprite: ids[k % 3 ? 1 : 0], ...at(bare[Math.floor(k * bare.length / 30)]) }))];
+    sim.survey(things); const count = sim.state.creatures.length, crowd = time(400, () => sim.update(0.1));   // as many animals as a garden may have, ten of them frightening
+    wild.tags = tags; world.actors = actors; sim.survey(things);
     const frame = time(100, () => { sim.update(1 / 60); scene.draw(sim.state, 1 / 60); done(); });
     let frames = 0; const from = performance.now();
     await new Promise((end) => { const count = () => { frames++; if (performance.now() - from < 2000) requestAnimationFrame(count); else end(); }; requestAnimationFrame(count); });
-    return { cats: sim.state.cats.length, step, frame, fps: frames / (performance.now() - from) * 1000 };
+    return { cats: sim.state.cats.length, step, crowd, count, frame, fps: frames / (performance.now() - from) * 1000 };
   })()`);
   await p.close();
   return result;
@@ -78,6 +83,7 @@ try {
   row('files before the cat', now.files, LIMIT.files, 'files');
   row('size before the cat', now.kb, LIMIT.kb, 'KB');
   row(`one step with ${c.cats} cats`, c.step, LIMIT.step, 'ms');
+  row(`one step with ${c.cats} cats and ${c.count} animals`, c.crowd, LIMIT.step, 'ms');
   row(`one frame with ${c.cats} cats`, c.frame, LIMIT.frame, 'ms');
   row('from a tap on Send to its code', code, LIMIT.code, 'ms');
   console.log(`frames shown: ${c.fps.toFixed(0)} a second`);

@@ -77,7 +77,7 @@ export default [
       const world = fromJSON(file), rnd = mulberry32(9), list = createCreatures(world, rnd), hab = habitatFields(world), a = catActor(world), said = [];
       const host = { world, rnd, hab, open: (i) => isOpenIdx(world, i), catScared: () => false, scare: (c) => said.push(['scare', c.sprite]), say: (...s) => said.push(s) };
       for (let k = 0; k < 3000; k++) { host.cat = k % 1000 < 100 ? null : { x: a.x + Math.floor(k / 300) % 3, y: a.y }; stepCreatures(host, list, 0.1); }
-      return { said, list };
+      return { said, list: list.map(({ from, ...c }) => c) };      // the new ones also know their entry in the world
     };
     const now = places(copy);
     assert.deepEqual(now, places(creatures));

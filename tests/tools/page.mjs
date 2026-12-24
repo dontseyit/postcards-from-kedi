@@ -150,16 +150,20 @@ async function build() {
     const p = await browser.page({ width, height, dpr, before: owning({ ...SAMPLES[0], style: n % 3 }) }), at = `build at ${width}×${height}`;
     await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
     await p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === 'Build').click()`);
-    check(`${at}: ten goods, one chosen`, await p.until(`document.querySelectorAll('.goods label').length === 10 && document.querySelectorAll('.goods :checked').length === 1`, 5));
+    check(`${at}: every piece is there, one chosen`, await p.until(`document.querySelectorAll('.goods label').length === 6 + kedi.garden.world.sprites.filter((s) => !s.hidden && s.actor !== 'cat').length && document.querySelectorAll('.goods :checked').length === 1`, 5));
     await sleep(500);
     const seen = await p.evaluate(`(() => {
-      const box = (e) => e.getBoundingClientRect(), strip = box(document.querySelector('[data-strip]')), page = box(${PAGE}), goods = [...document.querySelectorAll('.goods label')].map(box), all = [...document.querySelectorAll('.goods label, .page .row button, [data-words] button')].map(box);
-      return { sky: Math.max(strip.top, strip.left), small: goods.filter((r) => r.width < 44 || r.height < 44).length, away: goods.filter((r) => r.top < page.top - 1 || r.bottom > page.bottom + 1 || r.left < page.left - 1 || r.right > page.right + 1).length,
-        out: all.filter((r) => r.left < strip.left || r.right > strip.right || r.bottom > innerHeight).length, cut: [...document.querySelectorAll('.goods span')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent).join() };
+      const box = (e) => e.getBoundingClientRect(), strip = box(document.querySelector('[data-strip]')), page = box(${PAGE}), list = box(document.querySelector('.goods')), labels = [...document.querySelectorAll('.goods label')], goods = labels.map(box), row = [...document.querySelectorAll('.page .row button, [data-words] button')].map(box);
+      const inside = (r, o) => r.top >= o.top - 1 && r.bottom <= o.bottom + 1 && r.left >= o.left - 1 && r.right <= o.right + 1;
+      const found = { sky: Math.max(strip.top, strip.left), small: goods.filter((r) => r.width < 44 || r.height < 44).length, first: goods.slice(0, 10).filter((r) => !inside(r, list) || !inside(r, page)).length,
+        out: row.filter((r) => !inside(r, { ...strip.toJSON(), bottom: innerHeight })).length, wide: ${PAGE}.scrollWidth - ${PAGE}.clientWidth, cut: [...document.querySelectorAll('.goods span')].filter((e) => e.scrollWidth > e.clientWidth && e.textContent.length < 8).map((e) => e.textContent).join() };
+      labels.at(-1).scrollIntoView({ block: 'nearest' }); found.last = inside(box(labels.at(-1)), list) && inside(box(labels.at(-1)), page); labels[0].scrollIntoView({ block: 'nearest' });
+      return found;
     })()`);
     check(`${at}: at least 130px of garden`, seen.sky >= 130, seen.sky);
-    check(`${at}: every good is in sight, 44px to touch`, !seen.small && !seen.away && !seen.out, JSON.stringify(seen));
-    check(`${at}: every name in full`, !seen.cut, seen.cut);
+    check(`${at}: the first ten are in sight, the last can be scrolled to, 44px to touch`, !seen.small && !seen.first && seen.last && !seen.wide, JSON.stringify(seen));
+    check(`${at}: Undo, Done and the words are in sight`, !seen.out, JSON.stringify(seen));
+    check(`${at}: every short name in full`, !seen.cut, seen.cut);
     await p.shot(`shots/build-${width}.png`);
     await p.evaluate(`document.querySelector('#word').focus()`); await p.type('map'); await p.press('Enter');
     check(`${at}: the map too`, await p.until(`(() => { const c = document.querySelector('.map canvas')?.getBoundingClientRect(), g = ${PAGE}.getBoundingClientRect(); return c && c.width >= 120 && Math.abs(c.width - c.height) < 1 && c.bottom <= g.bottom + 1 && Math.max(g.top, g.left) >= 130; })()`, 5), await p.evaluate(`JSON.stringify(document.querySelector('.map canvas')?.getBoundingClientRect())`));

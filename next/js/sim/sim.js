@@ -15,7 +15,7 @@ import { createEmotion, push, settle } from '../../../js/sim/cat/emotion.js';
 import { createBody, setRoute, stop, advance, stepOf } from '../../../js/sim/cat/body.js';
 import { createBrain } from '../../../js/sim/cat/brain.js';
 import { route } from './nav.js';
-import { createCreatures, habitatFields, stepCreatures, moveOut } from './creatures.js';
+import { createCreatures, renewCreatures, habitatFields, stepCreatures, moveOut } from './creatures.js';
 import { createThings } from './things.js';
 import { PARTS, behavioursFor, oldTraits, visitPlan } from '../mind/visit.js';
 import { MEETINGS } from '../mind/scenes.js';
@@ -56,6 +56,15 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     hab = habitatFields(world); shore = new Set(cells.water); dry = world.map.map((_, i) => flat(i));
   }
   measure();
+  /** Animals that can't fly leave the tiles where something solid is now; without another place they leave the garden. */
+  function makeRoom(was, busy = []) {
+    for (const cr of [...creatures]) {
+      const i = cr.cy * W + cr.cx;
+      if (cr.moves !== 'fly' && was(i) && !flat(i) && !moveOut({ world, hab, open: (j) => flat(j) && !busy.includes(j) }, cr)) creatures.splice(creatures.indexOf(cr), 1);
+    }
+  }
+  makeRoom((i) => !hasTag(sprite(world, world.map[i]), 'water'));   // one that was put into the water belongs there
+  for (const cr of creatures) { cr.x = cr.cx; cr.y = cr.cy; }
   const behaviours = behavioursFor(residents.length > 1 ? AWAKE : 0);
   /** The ground as one cat sees it: the less curious, the wider its way around water. */
   const groundFor = (c) => ({ w: W, h: H, open: c.open, level: things.level, cost: (i) => (things.level(i) ? UP : shore.has(i) ? 1 + SHORE * (1 - c.cat.traits.curious / 7) : 1) });
@@ -386,15 +395,15 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     call: (x = mine.body.x, y = mine.body.y + 3) => comeTo(x, y),
     /** Tiles to leave alone while building: where a cat is, where it is going, and where it is about to land. */
     taken: () => [...new Set(cats.flatMap(({ cell, place, body }) => [cell(), place(), ...body.route.slice(0, 1).map(([x, y]) => Math.floor(y) * W + Math.floor(x))]))],
+    /** The animal on tile i just now, as it is written in the world: by the tile where it was put. @returns {{sprite: string, x: number, y: number}|null} */
+    creatureAt: (i) => creatures.find((cr) => cr.cy * W + cr.cx === i || Math.round(cr.y) * W + Math.round(cr.x) === i)?.from ?? null,
     /** The world has changed, or the things that belong to it. @param {import('../mind/things.js').Thing[]} list all of them now */
     survey(list) {
       const was = dry, busy = actions.taken();
       for (const c of cats) c.layDown();
       things.renew(list); measure();
-      for (const cr of [...creatures]) {
-        const i = cr.cy * W + cr.cx;
-        if (cr.moves !== 'fly' && was[i] && !flat(i) && !moveOut({ world, hab, open: (j) => flat(j) && !busy.includes(j) }, cr)) creatures.splice(creatures.indexOf(cr), 1);
-      }
+      renewCreatures(world, creatures, rnd);
+      makeRoom((i) => was[i], busy);
       for (const c of cats) c.replan();
     },
     /** Out of the way what only lies on tile i for now: eaten, in your hand, or back on its stump. @returns {number|null} the tile where the rest belongs, null when that was all */

@@ -6,7 +6,8 @@ import { sprite, inBounds, hasTag, isBig } from '../../../js/world/query.js';
 import { bakePixels } from '../../../js/render/bake.js';
 import { tooBig } from '../../../js/world/store.js';
 import { download } from '../../../js/core/download.js';
-import { openGardens, goods, place, copyOf, putBack } from '../keep/garden.js';
+import { openGardens, goods, place, takeAway, copyOf, putBack } from '../keep/garden.js';
+import { namesOf, findPiece } from '../keep/pieces.js';
 import { THINGS } from '../mind/things.js';
 import { el, act, button, thing, radios, capital } from './kit.js';
 import { again, note } from './lists.js';
@@ -20,11 +21,11 @@ function attempt(change, said, then) { try { then(change()); } catch (err) { sai
 
 /** What there is to build with: choose one, and tap where it goes. Every change is saved at once. */
 export function buildPage({ keep, storage, strip, sim, mine, garden, world, hold, changed }, desk, rest) {
-  const gardens = openGardens(storage, keep, mine.style), all = goods(world), W = world.width;
-  /** The garden's own word where it has one: a willow is no pine. */
-  const nameOf = ({ word, tile }) => capital(tile ? sprite(world, tile).name.split(' ').at(-1) : word);
-  const asked = all.findIndex((good) => [good.word, nameOf(good).toLowerCase()].some((word) => rest.endsWith(word)));
-  desk.good = all[asked]?.word ?? desk.good ?? all[0].word;
+  const gardens = openGardens(storage, keep, mine.style), all = goods(world), names = namesOf(world), W = world.width;
+  const nameOf = ({ word, tile }) => (tile ? names.get(tile) : capital(word)), find = (good) => all.findIndex(({ word, tile }) => word === good?.word && tile === good.tile);
+  /** What was typed after "build": one of the words, or a piece by its name. */
+  const asked = () => { const piece = findPiece(world, rest); return all.find(({ word }) => word === rest) ?? all.find(({ tile }) => tile === piece?.id) ?? all.find(({ word }) => rest.endsWith(` ${word}`)); };
+  desk.good = (rest && asked()) || all[Math.max(0, find(desk.good))];
   function picture({ word, tile }) {
     if (!tile) return word === 'clear' ? el('i', { className: 'empty' }) : thing(word, { scale: 2, up: 6 });
     const canvas = bakePixels(sprite(world, tile).px, activePalette(world).hex);
@@ -49,18 +50,19 @@ export function buildPage({ keep, storage, strip, sim, mine, garden, world, hold
   }
   function build(x, y) {
     if (!inBounds(world, x, y)) return;
-    const tapped = y * W + x, i = desk.good === 'clear' ? sim.clear(tapped) : tapped;
+    const { word, tile } = desk.good, tapped = y * W + x, clears = word === 'clear' && !tile, animal = clears && sim.creatureAt(tapped), i = clears && !animal ? sim.clear(tapped) : tapped;
     if (i === null) return;
-    const before = copyOf(garden), done = place(garden, desk.good, i % W, Math.floor(i / W), sim.taken());
+    const before = copyOf(garden), done = animal ? takeAway(garden, animal) : place(garden, desk.good, i % W, Math.floor(i / W), sim.taken());
     if (done !== true) strip.answer(done);
-    else if (desk.good === 'fish') { if (sim.feed(i) === 'already') strip.answer('There is a fish already'); }
+    else if (word === 'fish' && !tile) { if (sim.feed(i) === 'already') strip.answer('There is a fish already'); }
     else { desk.built.push(before); save(); }
   }
 
-  const choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: all.findIndex(({ word }) => word === desk.good), pick(i) { desk.good = all[i].word; },
+  const choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: find(desk.good), pick(i) { desk.good = all[i]; },
     options: all.map((good) => ({ name: nameOf(good), looks: [picture(good), el('span', { textContent: nameOf(good) })] })) });
   hold(choice, build);
   strip.answer('Tap where it goes');
+  requestAnimationFrame(() => choice.querySelector(':checked')?.closest('label').scrollIntoView({ block: 'nearest' }));   // once it is on the page
   return [choice, el('div', { className: 'row' }, back, button('Done', () => desk.run('today'), 'tag'))];
 }
 
