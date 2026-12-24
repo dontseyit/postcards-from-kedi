@@ -165,6 +165,14 @@ async function piece() {
       check(`${at}: a colour is in sight at once, for the easel takes every finger, and the answer is whole`, seen.colours && seen.said, JSON.stringify(seen));
       check(`${at}: nothing wider than the paper, everything can be reached, 22px for a colour`, seen.wide <= 0 && !seen.away.length && !seen.small, JSON.stringify(seen));
     }
+    await p.evaluate(`document.querySelector('#word').focus()`); await p.type(`draw ${small}`); await p.press('Enter'); await p.until(`document.querySelector('.easel').dataset.side === '8'`, 5); await p.tap('.tabs label[title=Use]');
+    await sleep(200); await p.shot(`shots/piece-use-${width}.png`); const keys = Math.round(height * 0.42);
+    const use = await p.evaluate(`(() => {
+      const box = (e) => e.getBoundingClientRect(), page = ${PAGE}, name = document.querySelector('.panel input[name=name]'), found = { wide: page.scrollWidth - page.clientWidth, cut: [...page.querySelectorAll('.line select')].filter((e) => e.scrollWidth > e.clientWidth).length, small: [...page.querySelectorAll('.line')].filter((e) => box(e).height < 24).length, letters: parseFloat(getComputedStyle(name).fontSize), touch: matchMedia('(pointer: coarse)').matches };
+      Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight - ${keys} }); name.focus(); visualViewport.dispatchEvent(new Event('resize')); const r = box(name); return { ...found, top: r.top, bottom: r.bottom };
+    })()`);
+    check(`use at ${width}×${height}: nothing wider than the paper, and rows to touch`, use.wide <= 0 && !use.small && !use.cut, JSON.stringify(use));
+    if (width < 900) check(`use at ${width}×${height}: with the phone's keyboard open the name is in sight, in letters iOS leaves alone`, use.top >= 0 && use.bottom <= height - keys && (!use.touch || use.letters >= 16), JSON.stringify({ ...use, free: height - keys }));
     check(`draw at ${width}×${height}: no page error`, !p.errors.length, p.errors.join('\n'));
     await p.close();
   }));

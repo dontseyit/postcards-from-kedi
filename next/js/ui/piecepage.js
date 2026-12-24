@@ -4,7 +4,7 @@
 import { activePalette, sideOf } from '../../../js/world/format.js';
 import { sprite } from '../../../js/world/query.js';
 import { copyOf } from '../keep/garden.js';
-import { nameOf, findPiece, paintLine, pictures, addPicture, removePicture } from '../keep/pieces.js';
+import { nameOf, findPiece, paintLine, pictures, addPicture, removePicture, rename, removePiece, PIECE_USES, useOf, setUse, PIECE_GROWS, growsAs, setGrows } from '../keep/pieces.js';
 import { keepChange, stepBack } from './gardenpages.js';
 import { el, button, radios, quoted } from './kit.js';
 
@@ -13,7 +13,7 @@ const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowD
 
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk @param {string} rest a piece's name; without one it is desk.piece */
 export function piecePage(app, desk, rest) {
-  const { world, garden, strip, scene, hold } = app, id = rest ? findPiece(world, rest)?.id : desk.piece;
+  const { world, garden, strip, sim, scene, hold } = app, id = rest ? findPiece(world, rest)?.id : desk.piece;
   if (!sprite(world, id)) { strip.answer(`No piece called ${quoted(rest)}`); return undefined; }   // what was open stays
   desk.piece = id;
   let shown = 0, ink = sprite(world, id).px.find(Boolean) ?? null, at = [0, 0];   // the picture on the easel, a colour's key, and the pixel the keys are on
@@ -33,6 +33,8 @@ export function piecePage(app, desk, rest) {
   }
   const pixelAt = (e) => { const r = easel.getBoundingClientRect(), n = sideOf(picture().px); return [Math.floor((e.clientX - r.left) / r.width * n), Math.floor((e.clientY - r.top) / r.height * n)]; };
   function keep(before) { keepChange(app, desk, before); render(); }
+  /** The piece may be gone: undone, or removed. */
+  function follow() { if (sprite(world, id)) render(); else if (easel.isConnected) desk.run('build'); }
 
   /** From where a finger comes down until it lifts: a line in the garden at once, but one step of undo, and stored once. */
   function press(e) {
@@ -58,7 +60,14 @@ export function piecePage(app, desk, rest) {
 
   /* ---------- below it ---------- */
 
+  /** what: changes the garden, and answers with what is true for done. */
   function change(what) { const before = copyOf(garden), done = what(); if (done) keep(before); return done; }
+  /** A row with the ways it can be. The garden may say no, and why. */
+  function choice(label, name, ways, now, set) {
+    const select = el('select', { name, onchange() { const before = copyOf(garden), done = set(ways[select.selectedIndex].id); if (done === true) keep(before); else { strip.answer(done); render(); } } }, ...ways.map((way) => new Option(way.label)));
+    select.selectedIndex = ways.findIndex((way) => way.id === now);
+    return el('label', { className: 'line' }, label, el('i'), select);
+  }
   function more() {
     if (!change(() => { const made = addPicture(world, id, picture().id); if (made) shown = pictures(world, id).indexOf(made); return made; })) strip.answer('There is no room for it');
   }
@@ -73,23 +82,46 @@ export function piecePage(app, desk, rest) {
           ...(all.length < 4 ? [button('One more', more, 'tag')] : [])),
       ];
     },
+    Use() {
+      const use = useOf(world, id), home = use === 'home', called = () => nameOf(world, sprite(world, id)).toLowerCase(); let sure = false;
+      const name = el('input', { name: 'name', value: sprite(world, id).name, maxLength: 24, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done', dir: 'auto',
+        onkeydown(e) { if (e.key === 'Enter' && !e.isComposing) name.blur(); },
+        onchange() {                                     // the rows stay as they are: the next finger is on one of them already
+          const before = copyOf(garden), was = sprite(world, id).name, is = rename(world, id, name.value);
+          name.value = is; if (is !== was) { keepChange(app, desk, before); show(); }
+        } });
+      const away = button('Remove this piece', () => {
+        if (!sure) { sure = true; away.textContent = `Remove every ${called()}?`; return; }
+        const before = copyOf(garden), done = removePiece(garden, id);
+        if (done === true) { keepChange(app, desk, before); follow(); } else strip.answer(done);
+      }, 'tag long');
+      return [el('div', {},
+        el('label', { className: 'line' }, 'Name', el('i'), name),
+        home ? el('div', { className: 'line' }, 'The cat', el('i'), el('span', { textContent: 'lives in it' })) : choice('The cat', 'use', PIECE_USES, use, (to) => setUse(garden, id, to, sim.taken())),
+        ...(home || sprite(world, id).actor ? [] : [choice('Grows as', 'grows', PIECE_GROWS, growsAs(world, id), (as) => setGrows(world, id, as))])),
+      ...(home ? [] : [away])];
+    },
   };
   let tab = 'Pixels';
-  const back = button('Undo', () => { stepBack(app, desk); if (sprite(world, id)) render(); else if (easel.isConnected) desk.run('build'); }, 'undo');
+  const back = button('Undo', () => { stepBack(app, desk); follow(); }, 'undo');
   const build = button('Build', () => { desk.good = { word: '', tile: id }; desk.run('build'); }, 'tag');
-  const panel = el('div', { className: 'panel' });
+  const panel = el('div', { className: 'panel' }), names = Object.keys(TABS);
+  const tabs = radios({ group: 'tab', label: 'What to change', className: 'tabs', value: 0, pick: (i) => { tab = names[i]; render(); }, options: names.map((name) => ({ name })) });
 
   function render() {
     shown = Math.min(shown, pictures(world, id).length - 1);
     if (!world.slots.some((slot) => slot.key === ink)) ink = null;
     const held = panel.contains(document.activeElement) && document.activeElement;
     panel.replaceChildren(...TABS[tab]());
-    if (held) (panel.querySelector(`[name=${held.name || 'none'}]:checked`) ?? [...panel.querySelectorAll('button')].find((b) => b.textContent === held.textContent) ?? panel.querySelector('[name=picture]:checked'))?.focus({ preventScroll: true });
+    if (held) (panel.querySelector(held.type === 'radio' ? `[name=${held.name}]:checked` : `select[name=${held.name || 'none'}]`) ?? [...panel.querySelectorAll('button')].find((b) => b.textContent === held.textContent) ?? panel.querySelector('input, select'))?.focus({ preventScroll: true });
+    show();
+  }
+  function show() {
     easel.setAttribute('aria-label', `${nameOf(world, sprite(world, id))}. Arrows move, space paints`);
     back.disabled = !desk.built.size; paint();
   }
   ink ??= world.slots[0].key;
   render(); hold(easel);
   if (world.map.includes(id) || world.actors.some((a) => a.sprite === id)) strip.answer(`Every ${nameOf(world, sprite(world, id)).toLowerCase()} here changes`);
-  return [el('div', { className: 'draw piece' }, easel, el('div', { className: 'side' }, el('div'), el('div', { className: 'foot' }, back, build))), panel];
+  return [el('div', { className: 'draw piece' }, easel, el('div', { className: 'side' }, tabs, el('div', { className: 'foot' }, back, build))), panel];
 }

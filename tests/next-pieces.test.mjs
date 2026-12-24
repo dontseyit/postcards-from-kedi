@@ -2,8 +2,8 @@
 
 import assert from 'node:assert/strict';
 import STARTERS from '../js/content/starters.js';
-import { fromJSON, toJSON } from '../js/world/format.js';
-import { sprite, isBig, hasTag, bigBlocks, catActor, moveOf } from '../js/world/query.js';
+import { fromJSON, toJSON, NEEDS_DEFAULT } from '../js/world/format.js';
+import { sprite, isBig, hasTag, bigBlocks, catActor, moveOf, isOpen } from '../js/world/query.js';
 import { newSprite, renameSprite, roomFor } from '../js/world/edit.js';
 import { goods, copyOf, putBack } from '../next/js/keep/garden.js';
 import * as P from '../next/js/keep/pieces.js';
@@ -194,8 +194,8 @@ export default [
     s.sim.survey(garden.things); s.run(5);
   }],
   ['names that are given', () => {
-    const { world } = site(0); assert.equal(P.rename(world, 'grass', '  Clover '), 'Clover'); assert.equal(P.rename(world, 'grass', '   '), 'Clover', 'an empty one is none');
-    assert.notEqual(P.rename(world, 'pine', 'Clover'), 'Clover'); assert.equal(P.rename(world, 'grass', 'x'.repeat(80)).length, 24);
+    const { world } = site(0); assert.equal(P.rename(world, 'grass', '  Red   clover '), 'Red clover'); assert.equal(P.rename(world, 'grass', '   '), 'Red clover', 'an empty one is none');
+    assert.notEqual(P.rename(world, 'pine', 'Red clover'), 'Red clover'); assert.equal(P.rename(world, 'grass', 'x'.repeat(80)).length, 24);
   }],
   ['a line without gaps', () => {
     const { world } = site(0), piece = sprite(world, P.newPiece(world)); assert.equal(piece.name, 'New piece'); assert.equal(P.useOf(world, piece.id), 'over'); assert.ok(piece.px.every((k) => k === null));
@@ -206,5 +206,49 @@ export default [
   ['full', () => {
     const s = site(0); while (roomFor(s.world)) newSprite(s.world); const before = textOf(s);
     assert.equal(P.newPiece(s.world), null); assert.equal(P.addPicture(s.world, 'grass', 'grass'), null); assert.equal(textOf(s), before);
+  }],
+  ['the cat takes it at its word', () => {
+    /** 20 gardens with a piece of this use four steps from the cat, who needs something; in how many it was seen doing it within ten minutes. */
+    const seen = (use, does, before = () => {}, needs = {}) => {
+      let times = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const s = site(seed % 3, { seed, needs: { ...NEEDS_DEFAULT, ...needs } }), { world, garden, W } = s; before(s);
+        const id = P.newPiece(world); P.rename(world, id, 'Whatsit'); assert.equal(P.setUse(garden, id, use, s.sim.taken()), true); s.sim.survey(garden.things);
+        const c = s.at(), far = (i, j) => Math.abs(i % W - j % W) + Math.abs(Math.floor(i / W) - Math.floor(j / W)), i = s.free().find((j) => far(j, c) === 4); let said = '', done = false;
+        s.sim.on('say', ({ text }) => { said = text; });
+        assert.equal(s.put(goods(world).find((g) => g.tile === id), i), true);
+        s.run(600, ({ cats: [cat] }) => { done ||= !!does({ pose: cat.pose, far: far(s.at(), i), said }); }); times += done;
+      }
+      return times;
+    };
+    const without = (tag) => ({ world }) => { world.map = world.map.map((id) => (hasTag(sprite(world, id), tag) ? null : id)); for (const z of world.zones) z.tags = z.tags?.filter((t) => t !== tag); };   // or the nearest is another
+    const counts = { nap: seen('nap', ({ pose, far }) => pose === 'sleep' && far === 0, without('nap'), { energy: 35 }), hide: seen('hide', ({ said, far }) => /(settles down by|rubs its cheek on) the whatsit/i.test(said) && far === 1, without('hide')), drink: seen('drink', ({ pose, far }) => pose === 'crouch' && far === 1, without('water'), { thirst: 70 }), hop: seen('hop', ({ said }) => /(stalking|pounces).*whatsit/i.test(said), undefined, { fun: 30 }) };
+    for (const [use, n] of Object.entries(counts)) assert.ok(n > (use === 'hide' ? 3 : 10), `${use}: in ${n} of 20 gardens`);   // by the garden's own trees it sits no oftener: 6 of 20
+  }],
+  ['everywhere at once', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = site(seed % 3, { seed }), { world, garden, W } = s, rnd = mulberry32(seed), ids = piecesOf(world).map((p) => p.id).filter((id) => world.map.includes(id) && P.useOf(world, id) !== 'home'); let done = 0;
+      const right = (where) => {
+        const [c] = s.sim.state.cats, i = where.endsWith('later') ? Math.floor(c.y) * W + Math.floor(c.x) : s.sim.taken()[0]; assert.ok(isOpen(world, i % W, Math.floor(i / W)), `${where}: a cat inside`);   // it is drawn a tenth of a second behind
+        for (const list of [garden.things, s.sim.state.things]) for (const t of list) assert.ok(!sprite(world, world.map[Math.floor(t.y) * W + Math.floor(t.x)])?.solid, `${where}: the ${t.kind} inside`);
+      };
+      for (const id of ids) {
+        const was = copyOf(garden);
+        for (const { id: use } of [...P.PIECE_USES].sort(() => rnd() - 0.5)) {
+          const where = `garden ${seed}, ${id}, ${use}`; if (P.setUse(garden, id, use, s.sim.taken()) !== true) continue;
+          s.sim.survey(garden.things); right(where); s.run(2); right(`${where}, later`); done++;
+        }
+        s.run(30); right(`garden ${seed}, ${id}, much later`);
+        if (putBack(garden, was, s.sim.taken()) === true) { s.sim.survey(garden.things); right(`garden ${seed}, ${id}, and back`); }
+      }
+      assert.ok(done > ids.length * 6, `${done} changes`);
+    }
+  }],
+  ['walled in', () => {
+    const s = site(0), { world, garden, W } = s, c = s.at(), round = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1].map((d) => c + d), poses = new Set();
+    for (const i of round) world.map[i] = 'grass'; garden.things = garden.things.filter((t) => !round.includes(t.y * W + t.x)); s.sim.survey(garden.things);
+    const before = copyOf(garden); assert.equal(s.at(), c); assert.equal(P.setUse(garden, 'grass', 'around', s.sim.taken()), true); s.sim.survey(garden.things);
+    s.run(300, ({ cats: [cat] }) => { assert.equal(s.at(), c, 'it stays'); poses.add(cat.pose); }); assert.ok(poses.size > 2, [...poses].join());
+    assert.equal(putBack(garden, before, s.sim.taken()), true); s.sim.survey(garden.things); let out = false; s.run(300, () => { out ||= s.at() !== c; }); assert.ok(out, 'the way is open again');
   }],
 ];

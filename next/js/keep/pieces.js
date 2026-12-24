@@ -57,7 +57,7 @@ export const addPicture = (world, id, after) => (pictures(world, id).length < PI
 export const removePicture = (world, id) => deleteFrame(world, id);
 
 /** @returns {string} the name it has now */
-export const rename = (world, id, name) => (name.trim() ? renameSprite(world, id, name) : sprite(world, id).name);
+export const rename = (world, id, name) => (name.trim() ? renameSprite(world, id, name.replace(/\s+/g, ' ')) : sprite(world, id).name);
 
 /* ---------- what the cat does with it, and how it grows ---------- */
 
