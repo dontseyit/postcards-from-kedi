@@ -3,22 +3,24 @@
 // makeCat, so it offers exactly what they ask for. No DOM, no timers.
 
 import { createEmitter } from '../../../js/core/emitter.js';
-import { bfs, N4 } from '../../../js/core/grid.js';
+import { N4 } from '../../../js/core/grid.js';
 import { CAT_TAGS, cellsFor, catActor, sprite, spriteAt, isOpenIdx, inBounds, hasTag } from '../../../js/world/query.js';
 import { line } from '../../../js/content/lines.js';
 import { STEP, MAX_FRAME, EMOTION, MARK, SCARY, PAUSE } from '../../../js/sim/cat/tuning.js';
 import { phaseAt, lightOf } from '../../../js/sim/clock.js';
-import { route, nearest } from '../../../js/sim/nav.js';
-import { createCreatures, habitatFields, stepCreatures } from '../../../js/sim/creatures.js';
+import { nearest } from '../../../js/sim/nav.js';
 import { drift, amuse } from '../../../js/sim/cat/needs.js';
 import { createEmotion, push, settle } from '../../../js/sim/cat/emotion.js';
 import { createBody, setRoute, stop, advance, stepOf } from '../../../js/sim/cat/body.js';
 import { createBrain } from '../../../js/sim/cat/brain.js';
+import { reach, route } from './nav.js';
+import { createCreatures, habitatFields, stepCreatures } from './creatures.js';
 import { PARTS, behavioursFor, oldTraits, visitPlan } from '../mind/visit.js';
 import { shownName } from '../travel/record.js';
 
 const AWAKE = 120;                     // seconds during which nobody naps, so that nobody sleeps through a visit
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+const SHORE = 1.5;                     // how much more a tile beside water costs the least curious cat
 const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
 
 /**
@@ -30,6 +32,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   const openTile = (i) => isOpenIdx(world, i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
   const cells = Object.fromEntries([...CAT_TAGS, 'home'].map((tag) => [tag, cellsFor(world, tag)]));
   const hab = habitatFields(world), creatures = createCreatures(world, rnd);
+  /** The ground as one cat sees it: the less curious, the wider its way around water. */
+  const shore = new Set(cells.water), groundFor = (open, curious = 7) => ({ w: W, h: H, open, level: () => 0, cost: (i) => (shore.has(i) ? 1 + SHORE * (1 - curious / 7) : 1) });
   const called = (s) => (s?.name || '').toLowerCase();
   let t = 0, acc = 0, phase = phaseAt(now());
 
@@ -37,6 +41,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
 
   function makeCat({ cat, role }, at) {
     let flow = null, wary = null;
+    const ground = () => groundFor(c.open, cat.traits.curious);
     const traits = oldTraits(cat), body = createBody(xOf(at) + 0.5, yOf(at) + 0.5);
     const c = {
       cat, role, traits, body, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0,
@@ -47,11 +52,13 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       get life() { return { bowl: 100 }; },   // a new one each time: the bowl never empties
 
       cx: () => Math.floor(body.x), cy: () => Math.floor(body.y), cell: () => c.cy() * W + c.cx(),
-      /** For choosing and planning only: a tile where another cat stands still is taken. Walking checks the world alone. */
-      open: (i) => openTile(i) && !cats.some((o) => o !== c && !o.body.route.length && o.cell() === i),
+      /** Where it stands, or where it is going. */
+      place() { const [x, y] = body.route.at(-1) ?? [body.x, body.y]; return Math.floor(y) * W + Math.floor(x); },
+      /** For choosing and planning only: another cat's place is taken. Walking checks the world alone. */
+      open: (i) => openTile(i) && !cats.some((o) => o !== c && o.place() === i),
       flow() {
         const from = c.cell();
-        if (flow?.from !== from || t - flow.t > 1) flow = { from, t, ...bfs(W, H, from, c.open) };
+        if (flow?.from !== from || t - flow.t > 1) flow = { from, t, ...reach(ground(), from) };
         return flow;
       },
       dist: () => c.flow().dist, reachable: () => c.flow().order,
@@ -78,7 +85,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       },
 
       walkTo(to, gait) {
-        const points = route(W, H, c.open, body.x, body.y, to);
+        const points = route(ground(), body.x, body.y, to);
         if (points) setRoute(body, points, gait);
         return !!points;
       },
@@ -118,7 +125,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
 
   function places() {
     const a = catActor(world), wanted = a && inBounds(world, a.x, a.y) ? a.y * W + a.x : 0;
-    const mine = bfs(W, H, wanted, () => true).order.find(openTile) ?? wanted, { dist, order } = bfs(W, H, mine, openTile), taken = [mine];
+    const mine = reach(groundFor(() => true), wanted).order.find(openTile) ?? wanted, { dist, order } = reach(groundFor(openTile), mine), taken = [mine];
     const inView = (i) => { const dx = Math.abs(xOf(i) - xOf(mine)); return dist[i] >= 3 && dist[i] <= 6 && dx >= 1 && dx <= 3 && Math.abs(yOf(i) - yOf(mine)) <= 3; };
     for (let k = 1; k < residents.length; k++) {
       const free = order.filter((i) => !taken.includes(i)), seen = free.filter(inView);
@@ -157,7 +164,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       cr.px = cr.x; cr.py = cr.y;
       const from = (c) => Math.hypot(c.body.x - 0.5 - cr.x, c.body.y - 0.5 - cr.y), c = cats.reduce((a, b) => (from(b) < from(a) ? b : a));
       // during a visit creatures leave the cats alone: nothing may cut it short
-      stepCreatures({ world, rnd, hab, cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
+      stepCreatures({ world, rnd, hab, open: openTile, cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
     }
     for (const c of cats) { c.px = c.body.x; c.py = c.body.y; stepCat(c); }
     if (story.part) tell();

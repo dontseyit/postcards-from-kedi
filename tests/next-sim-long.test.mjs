@@ -10,6 +10,6 @@ export default [
       sound(world, state, where);
       steps++; if (cell(state.cats[0]) === cell(state.cats[1])) together++;
     }));
-    assert.ok(together / steps < 0.02, `${(100 * together / steps).toFixed(1)}% of the time in one tile`);
+    assert.ok(together / steps < 0.01, `${(100 * together / steps).toFixed(1)}% of the time in one tile`);
   }],
 ];

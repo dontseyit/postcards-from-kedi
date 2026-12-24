@@ -345,6 +345,7 @@ Each step ends with something to open on a phone and judge.
 - Step 1: do an iPhone, a Pixel and a Samsung read the 41×41 and 45×45 codes, with the whole link intact?
 - Step 1: where does a scan open when the site is on the iPhone home screen? Is a cat still there after reopening Instagram's browser?
 - Step 3: five people watch 30-second clips and say what kind of cat it was. If they can't, the poses are fixed before anything else is built.
+  Passed on 24 December 2026, on the owner's word; the answers per clip were not written down.
 - Before printing anything: three phones, on paper at 3 cm and 5 cm.
 
 **Automatic checks:** record round trip on random cats; at least 99.99% of single wrong digits rejected; one pinned link per version; meetings equal from both sides and matching a stored table of 20 pairs; every pair friendly within 12 meetings; a lone shelf unreachable; no nap in a visitor's first two minutes; one migration test per starter world and one for a customised world; the budgets above; codes decoded with Vision.
