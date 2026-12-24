@@ -1,4 +1,5 @@
-// Opens the new page in a real browser and checks a visit from start to end: node tests/tools/page.mjs. Pictures go to shots/.
+// Opens the new page in a real browser and checks a visit from start to end: node tests/tools/page.mjs, or one part of it:
+// node tests/tools/page.mjs today. Pictures go to shots/.
 
 import fs from 'node:fs';
 import { open, sleep } from './browser.mjs';
@@ -102,6 +103,41 @@ async function words() {
   const order = []; for (let i = 0; i < 6; i++) { await p.press('Tab'); order.push(await p.evaluate(FOCUS)); }
   check('Tab goes through the prompt and the words', order.join() === 'Type a word, or help,Feed,Play,Cat,Draw,Send', order.join());
   check('words: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+/** Needs, what comes next and the day stand between the name and the log, and leave room for both the garden and the words. */
+async function today() {
+  const TODAY = `document.querySelector('[data-today]')`;
+  await Promise.all([[320, 568, 2], [360, 780, 3], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr]) => {
+    const p = await browser.page({ width, height, dpr, before: owning(SAMPLES[0]) }), at = `today at ${width}×${height}`, wide = width === 1280, phone = width < 640;
+    await p.go(next); await p.until(READY);
+    check(`${at}: it is there`, await p.until(`${TODAY} && !${TODAY}.hidden && ${TODAY}.querySelectorAll('[role=img]').length >= 4`, 5));
+    await p.evaluate(`(() => { const log = document.querySelector('[data-log]'), one = log.lastElementChild; one.lastElementChild.textContent = 'Kedi looks around the garden and sits down'; while (log.children.length < 4) log.append(one.cloneNode(true)); log.scrollTop = log.scrollHeight; })()`);
+    await sleep(400);
+    const seen = await p.evaluate(`(() => {
+      const box = (e) => e.getBoundingClientRect(), strip = box(document.querySelector('[data-strip]')), log = box(document.querySelector('[data-log]')), lines = [...document.querySelectorAll('[data-log] li')].slice(-4).map(box), words = [...document.querySelectorAll('[data-words] button')].map(box);
+      return { sky: strip.top, lines: lines.length === 4 && lines.every((r) => r.top >= log.top - 1 && r.bottom <= log.bottom + 1), words: words.length > 4 && words.every((r) => r.left >= strip.left && r.right <= strip.right && r.top >= 0 && r.bottom <= innerHeight),
+        over: [...document.querySelectorAll('.paper, [data-today], [data-today] *')].filter((e) => box(e).width && (box(e).right > strip.right || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')).map((e) => e.className || e.tagName).join(),
+        needs: [...document.querySelectorAll('[data-today] .needs [role=img]')].map((e) => e.getAttribute('aria-label')).join(), next: [...document.querySelectorAll('[data-today] ol li')].filter((e) => e.offsetParent).length, bars: [...document.querySelectorAll('[data-today] .bars i')].filter((e) => e.offsetParent).length };
+    })()`);
+    check(`${at}: four needs, as text too`, /^Food [2-7] of 7,Play [2-7] of 7,Rest [2-7] of 7,Company [2-7] of 7$/.test(seen.needs), seen.needs);
+    if (phone) check(`${at}: at least 130px of garden`, seen.sky >= 130, seen.sky);
+    check(`${at}: the last four lines are in sight`, seen.lines);
+    check(`${at}: all words are in sight`, seen.words);
+    check(`${at}: nothing is wider than the strip`, !seen.over, seen.over);
+    check(`${at}: ${wide ? 'what comes next, and the day' : 'the needs alone'}`, wide ? seen.next >= 1 && seen.next <= 3 && seen.bars === 24 : !seen.next && !seen.bars, `${seen.next} ${seen.bars}`);
+    await p.shot(`shots/today-${width}.png`);
+    await p.evaluate(`document.querySelector('#word').focus()`); await p.type('help'); await p.press('Enter');
+    check(`${at}: a page takes its place`, await p.until(`!${PAGE}.hidden && ${TODAY}.hidden`, 3));
+    await p.press('Escape');
+    check(`${at}: and gives it back`, await p.until(`${PAGE}.hidden && !${TODAY}.hidden`, 3));
+    check(`${at}: no page error`, !p.errors.length, p.errors.join('\n'));
+    await p.close();
+  }));
+  const p = await browser.page();
+  await p.go(next); await p.until(BUTTON); await sleep(500);
+  check('a kitten nobody has kept: no needs yet', await p.evaluate(`${TODAY}.hidden`));
   await p.close();
 }
 
@@ -221,6 +257,7 @@ async function codes() {
 }
 
 try {
-  await Promise.all([visit(SAMPLES[0], SIZES[0]), visit(SAMPLES[1], SIZES[0]), visit(SAMPLES[2], SIZES[1]), visit(SAMPLES[3], SIZES[2]), visit(SAMPLES[4], SIZES[2]), visit(SAMPLES[1], SIZES[3]), longName(), blocked(), fullLater(), words(), ownerVisited(), passports(), keyboard(), badFrame(1), badFrame(200), still(), others(), root(), codes()]);
+  const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
+  await Promise.all([visits, longName, blocked, fullLater, words, today, ownerVisited, passports, keyboard, badFrames, still, others, root, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

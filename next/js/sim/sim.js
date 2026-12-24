@@ -7,7 +7,7 @@ import { bfs, N4 } from '../../../js/core/grid.js';
 import { CAT_TAGS, cellsFor, catActor, sprite, spriteAt, isOpenIdx, inBounds, hasTag } from '../../../js/world/query.js';
 import { NEEDS_DEFAULT, GIFT_KINDS } from '../../../js/world/format.js';
 import { line } from '../../../js/content/lines.js';
-import { STEP, MAX_FRAME, EMOTION, MARK, SCARY, PAUSE, CALL_ODDS, TOUCH } from '../../../js/sim/cat/tuning.js';
+import { STEP, MAX_FRAME, BRAIN, EMOTION, MARK, SCARY, PAUSE, CALL_ODDS, TOUCH } from '../../../js/sim/cat/tuning.js';
 import { phaseAt, lightOf } from '../../../js/sim/clock.js';
 import { nearest } from '../../../js/sim/nav.js';
 import { drift, amuse } from '../../../js/sim/cat/needs.js';
@@ -48,6 +48,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   const openTile = (i) => openGround(i) && !things.closed(i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
   const cells = Object.fromEntries([...CAT_TAGS, 'home'].map((tag) => [tag, cellsFor(world, tag)]));
   const hab = habitatFields(world), creatures = createCreatures(world, rnd);
+  const behaviours = behavioursFor(residents.length > 1 ? AWAKE : 0);
   /** The ground as one cat sees it: the less curious, the wider its way around water. */
   const shore = new Set(cells.water), groundFor = (c) => ({ w: W, h: H, open: c.open, level: things.level, cost: (i) => (things.level(i) ? UP : shore.has(i) ? 1 + SHORE * (1 - c.cat.traits.curious / 7) : 1) });
   const called = (s) => (s?.name || '').toLowerCase();
@@ -64,7 +65,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     const c = {
       cat, role, traits, body, things, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0, heartUntil: 0, strokes: [],
       floor: 0, lift: 0, pLift: 0, leaping: false, holds: null, holdsFor: null,   // the height it stands on, how high it is just now; what it carries, and during which run
-      em: createEmotion(), brain: createBrain(behavioursFor(residents.length > 1 ? AWAKE : 0)),
+      em: createEmotion(), brain: createBrain(behaviours),
       needs: { ...(role === 'mine' ? needs : NEEDS_DEFAULT) }, flags: {}, novel: [], items: {}, carry: null, wish: null,
       w: W, h: H, world, creatures, rnd,
       get t() { return t; }, get phase() { return phase; },
@@ -361,6 +362,13 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     update(dt) {
       acc += Math.min(dt, MAX_FRAME);
       while (acc >= STEP) { acc -= STEP; tick(); }
+    },
+    /** Words for what mine may do next, the likeliest first: at most three, without what it is doing. */
+    likely() {
+      const word = ({ id, label }) => (id === 'nap' ? 'Napping' : label[0].toUpperCase() + label.slice(1)), { current, memory } = mine.brain;
+      const lately = ({ id, need }) => !need && memory.some((m) => m.id === id && t - m.t < BRAIN.variety), told = ({ id }) => id !== 'nature' && id !== 'habit';
+      const wanted = behaviours.filter((b) => told(b) && !lately(b)).map((b) => [b.score(mine), word(b)]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).map(([, w]) => w);
+      return [...new Set(wanted)].filter((w) => !current || w !== word(current)).slice(0, 3);
     },
     /** Those of my cat. */
     needs: () => ({ ...mine.needs }),

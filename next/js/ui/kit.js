@@ -19,6 +19,10 @@ export const button = (label, onclick, className = '') => el('button', { type: '
 /** A full button; the page's main one is red, a plain one has only an outline. */
 export const act = (label, onclick, className = '') => el('div', { className: 'act' }, button(label, onclick, className));
 
+export const capital = (word) => word[0].toUpperCase() + word.slice(1);
+/** Seven bars, `value` of them full. For a screen reader the number is said elsewhere. */
+export const cells = (value) => el('b', { 'aria-hidden': 'true' }, ...Array.from({ length: 7 }, (_, i) => el('u', { className: i < value ? 'on' : '' })));
+
 /** A cat in one of its frames, `scale` CSS pixels for each pixel of the drawing. */
 export function drawn(cat, frame = 'sit', scale = 2) {
   const canvas = bakePixels(catKeys(cat, frame), catHex(cat));

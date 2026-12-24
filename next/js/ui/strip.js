@@ -1,5 +1,5 @@
-// The strip of paper: a name, the time, and below them either a log that new lines feed into with a button or two, or a
-// page. At its foot the prompt, where words are typed and answered, and the most used words as buttons.
+// The strip of paper: a name, the time, and below them either the day and a log that new lines feed into with a button or
+// two, or a page. At its foot the prompt, where words are typed and answered, and the most used words as buttons.
 
 const WIDE = '(min-width: 900px), (min-width: 640px) and (max-height: 500px)', KEEP = { phone: 4, wide: 12 };
 const ANSWER_MS = 3000;
@@ -7,7 +7,7 @@ const clock = (ms) => { const d = new Date(ms); return [d.getHours(), d.getMinut
 
 /** @param {HTMLElement} root the element with data-strip, as written in index.html @param {() => number} now */
 export function createStrip(root, now = Date.now) {
-  const [title, time, log, act, page, prompt, words, answer, status] = ['name', 'clock', 'log', 'act', 'page', 'prompt', 'words', 'answer', 'status'].map((part) => root.querySelector(`[data-${part}]`));
+  const [title, time, today, log, act, page, prompt, words, answer, status] = ['name', 'clock', 'today', 'log', 'act', 'page', 'prompt', 'words', 'answer', 'status'].map((part) => root.querySelector(`[data-${part}]`));
   const wide = matchMedia(WIDE), field = prompt.querySelector('input');
   const showTime = () => { time.textContent = clock(now()); };
   showTime(); setInterval(showTime, 5000);
@@ -37,6 +37,7 @@ export function createStrip(root, now = Date.now) {
   view?.addEventListener('resize', () => { if (lift() && root.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' }); });
 
   let begun = false, answerAt = 0;
+  const showToday = () => { today.hidden = !begun || !page.hidden || !today.children.length; log.scrollTop = log.scrollHeight; };
   function hush() { clearTimeout(answerAt); answer.hidden = true; prompt.hidden = !begun; }
   field.addEventListener('input', hush);
 
@@ -51,6 +52,8 @@ export function createStrip(root, now = Date.now) {
       log.scrollTop = log.scrollHeight;
       if (loud) aloud(text);
     },
+    /** What stands above the log once the words are there. @param {Node[]} nodes */
+    today(nodes) { today.replaceChildren(...nodes); showToday(); },
     /** The buttons under the log, none for an empty list. The first is red. @param {{label:string, fn:() => void, quiet?:boolean}[]} list */
     actions(list) {
       removing(act, () => {
@@ -68,7 +71,7 @@ export function createStrip(root, now = Date.now) {
     /** Show a page in place of the log and the buttons; null brings those back. @param {Node[]|null} nodes @param {string} [word] the one that opened it */
     show(nodes, word = '') {
       removing(page, () => { page.replaceChildren(...nodes ?? []); page.hidden = !nodes; });
-      log.hidden = !!nodes; act.hidden = !!nodes || !act.children.length;
+      log.hidden = !!nodes; act.hidden = !!nodes || !act.children.length; showToday();
       page.setAttribute('aria-label', word); page.scrollTop = 0;
       for (const button of words.children) button.setAttribute('aria-pressed', String(button.textContent.toLowerCase() === word));
       if (nodes && byKey) page.focus();
@@ -82,7 +85,7 @@ export function createStrip(root, now = Date.now) {
     /** Show the prompt and the words. @param {string[]} list the words that are buttons; the last is the main one @param {(text:string) => void} run */
     begin(list, run) {
       if (begun) return;
-      begun = true; field.hidden = false; prompt.hidden = words.hidden = false;
+      begun = true; field.hidden = false; prompt.hidden = words.hidden = false; showToday();
       words.replaceChildren(...list.map((label, i) => {
         const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: i === list.length - 1 ? 'go' : '' });
         button.setAttribute('aria-pressed', 'false');

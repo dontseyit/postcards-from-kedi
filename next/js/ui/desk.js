@@ -3,6 +3,7 @@
 import { pack } from '../travel/record.js';
 import { newOwn } from '../keep/store.js';
 import { change, markOffered, offerPassport } from '../keep/mine.js';
+import { todayBlocks } from './todaypage.js';
 import { catPage } from './catpage.js';
 import { drawPage, createUndo } from './drawpage.js';
 import { sendPage, savePage } from './sendpage.js';
@@ -49,7 +50,7 @@ export function noWord(text) {
 }
 
 /**
- * @param {{keep, storage, strip, sim, world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
+ * @param {{keep, storage, strip, sim, clock: () => number, world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
  *   changed: call it when mine has new values. sending: call it when Send opens. moment: the height of the last meeting, or else the garden as it is
  */
 export function createDesk(app) {
@@ -87,6 +88,7 @@ export function createDesk(app) {
       return !!own;
     },
   };
+  strip.today(todayBlocks(app));
   offer();
   return desk;
 }

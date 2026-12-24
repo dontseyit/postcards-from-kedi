@@ -6,10 +6,9 @@ import { BOND } from '../../../js/sim/cat/tuning.js';
 import { levelOf } from '../mind/day.js';
 import { GIFT_KINDS } from '../../../js/world/format.js';
 import { GIFT_NAMES } from '../../../js/content/lines.js';
-import { el, act, button, codeCanvas, thing } from './kit.js';
+import { el, act, button, capital, cells, codeCanvas, thing } from './kit.js';
 
 const MOST = 7;
-const capital = (word) => word[0].toUpperCase() + word.slice(1);
 export const bornOn = (day) => new Date(2026, 0, 1 + day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
@@ -40,7 +39,7 @@ export function catPage({ mine, strip }, desk) {
   habit.selectedIndex = mine.habit;
 
   const traits = TRAITS.map((trait) => {
-    const bars = el('b', { 'aria-hidden': 'true' }, ...Array.from({ length: MOST }, () => el('u')));
+    const bars = cells(0);
     const show = (value) => { [...bars.children].forEach((bar, i) => { bar.className = i < value ? 'on' : ''; }); range.setAttribute('aria-valuetext', `${value} of ${MOST}`); };
     const range = el('input', { type: 'range', min: 0, max: MOST, name: trait, onchange: redraw, oninput() {
       if (!desk.edit({ traits: { [trait]: range.valueAsNumber } })) range.value = mine.traits[trait];

@@ -145,7 +145,7 @@ const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at);
   styles('css/fonts.css');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, world, mine, day, changed, sending, moment })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, clock, world, mine, day, changed, sending, moment })));
   const watch = new ResizeObserver(fit);
   watch.observe(garden); watch.observe(paper);
 });

@@ -24,6 +24,23 @@ const TIRED = { energy: 5, hunger: 10, thirst: 10, fun: 60, love: 60 };
 function asleep(options) { const g = alone({ needs: TIRED, ...options }); for (let k = 0; k < 600 && !g.cat().marks.includes('zzz'); k++) g.run(0.1); assert.ok(g.cat().marks.includes('zzz'), 'it sleeps'); g.said.length = 0; return g; }
 
 export default [
+  ['what it may do next', () => {
+    const seen = new Set();
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const g = alone({ seed, style: seed % 3 });
+      for (let k = 0; k < 60; k++) {
+        g.run(5);
+        const words = g.sim.likely();
+        assert.ok(words.length <= 3 && new Set(words).size === words.length, words.join());
+        for (const word of words) { assert.match(word, /^[A-Z][a-z]+( [a-z]+)*$/); assert.doesNotMatch(word, /^Its /); seen.add(word); }
+      }
+    }
+    assert.ok(seen.size >= 5, [...seen].join());
+    const hungry = alone({ needs: { energy: 90, hunger: 90, thirst: 5, fun: 60, love: 60 } });
+    assert.equal(hungry.sim.likely()[0], 'Eating');
+    hungry.run(0.2);
+    assert.ok(!hungry.sim.likely().includes('Eating'), 'it is on its way already');
+  }],
   ['it comes', () => {
     let came = 0;
     for (let seed = 1; seed <= 100; seed++) {
