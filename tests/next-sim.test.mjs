@@ -1,11 +1,11 @@
 // Several cats in one garden: a visitor walks in, a kitten notices. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { garden, everywhere, sound, cell, BONCUK, DUMAN } from './tools/garden.mjs';
+import { garden, everywhere, walled, sound, cell, BONCUK, DUMAN } from './tools/garden.mjs';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON } from '../js/world/format.js';
-import { isOpen, catActor } from '../js/world/query.js';
+import { isOpen } from '../js/world/query.js';
 import { bfs } from '../js/core/grid.js';
 import { oldTraits } from '../next/js/mind/visit.js';
 
@@ -27,7 +27,7 @@ export default [
   })],
   ['a visitor comes closer and sits', () => everywhere([BONCUK, DUMAN], ({ sim, run }, where) => {
     const start = cell(sim.state.cats[1]); let sat = false;
-    run(8, ({ cats: [mine, guest] }) => { sat ||= guest.pose === 'sit' && cell(guest) !== start && Math.abs(mine.x - guest.x) + Math.abs(mine.y - guest.y) <= 2.1; });
+    run(14.2, ({ cats: [mine, guest] }) => { sat ||= guest.pose === 'sit' && cell(guest) !== start && Math.abs(mine.x - guest.x) + Math.abs(mine.y - guest.y) <= 2.1; });
     assert.ok(sat, where);
   })],
   ['a background tab does not skip the meeting', () => {
@@ -36,10 +36,8 @@ export default [
     assert.ok(sim.state.t > 0 && sim.state.t <= 0.5 + 1e-9, `${sim.state.t}`);
   }],
   ['nowhere to stand', () => {
-    const world = fromJSON(STARTERS[0]), a = catActor(world), only = a.y * world.width + a.x;
-    world.map.fill(world.sprites.find((s) => s.solid).id); world.map[only] = null;
-    const { sim, met, run } = garden([BONCUK, DUMAN], { world });
-    run(60, (state) => state.cats.forEach((c) => assert.equal(cell(c), `${a.x},${a.y}`)));
+    const { world, at } = walled(), { sim, met, run } = garden([BONCUK, DUMAN], { world });
+    run(60, (state) => state.cats.forEach((c) => assert.equal(cell(c), at)));
     assert.equal(sim.state.cats.length, 3);
     assert.equal(met.length, 1);
   }],

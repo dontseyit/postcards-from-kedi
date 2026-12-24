@@ -14,12 +14,12 @@ import { drift, amuse } from '../../../js/sim/cat/needs.js';
 import { createEmotion, push, settle } from '../../../js/sim/cat/emotion.js';
 import { createBody, setRoute, stop, advance, stepOf } from '../../../js/sim/cat/body.js';
 import { createBrain } from '../../../js/sim/cat/brain.js';
-import { behavioursFor, oldTraits } from '../mind/visit.js';
+import { PARTS, behavioursFor, oldTraits, visitPlan } from '../mind/visit.js';
 import { shownName } from '../travel/record.js';
 
-const NOTICE_AT = 0.6, AWAKE = 120;   // seconds: when my cat sees the visitor, and how long nobody naps
+const AWAKE = 120;                     // seconds during which nobody naps, so that nobody sleeps through a visit
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-const nothing = () => {};
+const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
 
 /**
  * @param {object} world from format.fromJSON
@@ -40,7 +40,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     const traits = oldTraits(cat), body = createBody(xOf(at) + 0.5, yOf(at) + 0.5);
     const c = {
       cat, role, traits, body, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0,
-      em: createEmotion(), brain: createBrain(behavioursFor(role, residents.length > 1 ? AWAKE : 0)),
+      em: createEmotion(), brain: createBrain(behavioursFor(residents.length > 1 ? AWAKE : 0)),
       needs: { energy: 85, hunger: 20, thirst: 25, fun: 70, love: 65 }, flags: {}, novel: [], items: {}, carry: null, wish: null,
       w: W, h: H, world, creatures, rnd,
       get t() { return t; }, get phase() { return phase; },
@@ -62,9 +62,12 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       thingAt: (i) => called(sprite(world, world.map[i])),
       besideName: (i, tag) => called(N4.map(([dx, dy]) => spriteAt(world, xOf(i) + dx, yOf(i) + dy)).find((s) => hasTag(s, tag))),
       thingBy: (tag) => (hasTag(sprite(world, world.map[c.cell()]), tag) ? c.thingAt(c.cell()) : c.besideName(c.cell(), tag)),
+      /** The nearest other cat, or null. */
+      other() { const far = (o) => Math.hypot(o.body.x - body.x, o.body.y - body.y); return cats.filter((o) => o !== c).sort((a, b) => far(a) - far(b))[0] ?? null; },
       creatureName: (cr) => called(sprite(world, cr.sprite)) || 'creature',
       pointerFresh: () => null, level: () => 0, maybeGift: () => false, likeSpot: nothing, bond: nothing, heart: nothing, mark: nothing, emit: nothing,
       feel: (p) => push(c.em, p),
+      did: (what, name) => events.emit('did', { id: cat.id, what, name }),   // an act of a visit that shows who it is
       say(key, vars) {
         const text = line(key, { name: shownName(cat, residents[0].cat), ...vars }, rnd);
         if (text) events.emit('say', { id: cat.id, text: text.replace(/(^|[.!?] )(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase()) });  // "the other Kedi" may open a sentence
@@ -127,10 +130,11 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   const cats = [], spots = places();
   residents.forEach((r, k) => cats.push(makeCat(r, spots[k])));
   const mine = cats[0], visitor = cats.length > 1 ? cats.at(-1) : null;
-  let meeting = visitor ? 'soon' : 'over';   // soon → now → over
+  /** The visit, part by part; no part once it is over. */
+  const story = { part: visitor ? 'enter' : null, plan: visitor && visitPlan(visitor.cat, mine.cat) };
   if (visitor) {
     mine.body.face = visitor.body.x > mine.body.x ? -1 : 1;   // looking the other way, so that it can notice
-    visitor.brain.force('arrive', { other: mine }, visitor);
+    mine.brain.force('visit', { other: visitor, story }, mine); visitor.brain.force('visit', { other: mine, story }, visitor);
   }
 
   /* ---------- the step ---------- */
@@ -152,15 +156,21 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     for (const cr of creatures) {
       cr.px = cr.x; cr.py = cr.y;
       const from = (c) => Math.hypot(c.body.x - 0.5 - cr.x, c.body.y - 0.5 - cr.y), c = cats.reduce((a, b) => (from(b) < from(a) ? b : a));
-      // until the two have met, creatures leave the cats alone: nothing may cut the meeting short
-      stepCreatures({ world, rnd, hab, cat: meeting === 'over' ? { x: c.cx(), y: c.cy() } : null, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
+      // during a visit creatures leave the cats alone: nothing may cut it short
+      stepCreatures({ world, rnd, hab, cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
     }
-    if (meeting === 'soon' && t >= NOTICE_AT) { meeting = 'now'; mine.brain.force('notice', { other: visitor }, mine); }
-    for (const c of cats) {
-      c.px = c.body.x; c.py = c.body.y;
-      if (c !== mine || meeting !== 'soon') stepCat(c);
-    }
-    if (meeting === 'now' && mine.brain.current?.id !== 'notice') { meeting = 'over'; events.emit('met'); }
+    for (const c of cats) { c.px = c.body.x; c.py = c.body.y; stepCat(c); }
+    if (story.part) tell();
+  }
+
+  /** On to the next part once both have played theirs, or when its time is up. */
+  function tell() {
+    if (t < PARTS[story.part] && ![mine, visitor].every((c) => c.brain.run?.rests)) return;
+    const parts = Object.keys(PARTS), done = story.part;
+    story.part = parts[parts.indexOf(done) + 1] ?? null;
+    for (const c of [mine, visitor]) if (c.brain.run) c.brain.run.rests = false;
+    if (done === 'contact') events.emit('met');
+    if (done === 'habit') events.emit('over');
   }
 
   return {
@@ -176,7 +186,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       return {
         t: t + acc, light: lightOf(phase),
         cats: cats.map(({ cat, role, body: b, px, py, moved, brain, frightUntil }) => ({
-          cat, role, x: mid(px, b.x), y: mid(py, b.y), face: b.face, pose: b.pose === 'walk' && !(b.v > 0 || moved > 0) ? 'sit' : b.pose, step: stepOf(b),
+          cat, role, x: mid(px, b.x), y: mid(py, b.y), face: b.face, pose: STEPPING.has(b.pose) && !(b.v > 0 || moved > 0) ? 'sit' : b.pose, step: stepOf(b),
           marks: [...(brain.run?.asleep ? ['zzz'] : []), ...(t < frightUntil ? ['fright'] : [])],
         })),
         creatures: creatures.map((cr) => ({ sprite: cr.sprite, x: mid(cr.px ?? cr.x, cr.x) + 0.5, y: mid(cr.py ?? cr.y, cr.y) + 0.5, face: cr.face, frame: cr.frame })),

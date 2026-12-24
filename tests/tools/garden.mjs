@@ -6,7 +6,7 @@ import { newborn } from '../../next/js/travel/newborn.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 import STARTERS from '../../js/content/starters.js';
 import { fromJSON } from '../../js/world/format.js';
-import { isOpen } from '../../js/world/query.js';
+import { isOpen, catActor } from '../../js/world/query.js';
 import { mulberry32 } from '../../js/core/rng.js';
 
 export const NOON = new Date(2026, 11, 23, 13).getTime(), NIGHT = new Date(2026, 11, 23, 23).getTime();
@@ -30,3 +30,9 @@ export function everywhere(guests, fn) {
 export const sound = (world, state, where) => state.cats.forEach((c) => {
   assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y) && isOpen(world, Math.floor(c.x), Math.floor(c.y)), `${where}: ${c.cat.name} at ${c.x},${c.y}, ${state.t} s`);
 });
+/** The first garden with a wall on every tile but the cat's. */
+export function walled() {
+  const world = fromJSON(STARTERS[0]), a = catActor(world), wall = world.sprites.find((s) => s.solid).id;
+  world.map.fill(wall); world.map[a.y * world.width + a.x] = null;
+  return { world, at: `${a.x},${a.y}` };
+}
