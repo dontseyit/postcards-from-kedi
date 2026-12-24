@@ -1,6 +1,6 @@
 // What this browser remembers: my cats, who is visiting today, whom they have met, and the garden they are in. Cats are stored as the same digits a
 // link carries, my own as passports, which also hold their life with me. The same decoder reads them, so storage gets the
-// same checks. While the new game lives beside the old one its keys start with "next:". Nothing here throws: a save says whether it worked.
+// same checks. Nothing here throws: a save says whether it worked.
 // A garden is a world of the old game, under that game's own keys, which are only read here; garden.js changes them. What
 // the old game doesn't know, the things and the favourite spots, lies beside.
 
@@ -13,6 +13,15 @@ import { closestStarter } from '../../../js/world/recipe.js';
 /** This browser's storage, or null where it is switched off. */
 export function openStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
+/** While the game was tried out at /next/ its keys began with "next:". What lies there moves, unless something is in its place already. */
+export function moveKeys(storage) {
+  for (const key of ['kedi:me', 'kedi:visits', 'kedi:friends', 'kedi:gardens']) try {
+    const text = storage.getItem(`next:${key}`);
+    if (text === null || storage.getItem(key) !== null) continue;
+    storage.setItem(key, text); storage.removeItem(`next:${key}`);   // in this order: without room it stays where it is
+  } catch { /* the next opening tries again */ }
 }
 
 /**
@@ -55,9 +64,9 @@ export function readBeside({ things, spots }, world) {
   return { things: settle(lying, world), spots: list(spots).filter((i) => Number.isInteger(i) && i >= 0 && i < world.map.length).slice(0, SPOTS) };
 }
 
-export function createKeep(storage, { prefix = 'next:' } = {}) {
-  const parse = (key) => { try { return JSON.parse(storage.getItem(key)) ?? {}; } catch { return {}; } }, load = (key) => parse(prefix + key);
-  const save = (key, data) => { try { storage.setItem(prefix + key, JSON.stringify(data)); return true; } catch { return false; } };
+export function createKeep(storage) {
+  const load = (key) => { try { return JSON.parse(storage.getItem(key)) ?? {}; } catch { return {}; } };
+  const save = (key, data) => { try { storage.setItem(key, JSON.stringify(data)); return true; } catch { return false; } };
   const keep = {
     /** @returns {{cats: Own[], out: number|null}} out is the id of the cat in the garden */
     me() {
@@ -85,7 +94,7 @@ export function createKeep(storage, { prefix = 'next:' } = {}) {
 
     /** @returns {{active: string, list: {id: string, name: string}[]}} */
     worlds() {
-      const { active, list: all } = parse(WORLDS);
+      const { active, list: all } = load(WORLDS);
       return { active: String(active), list: list(all).filter((w) => w?.id).map(({ id, name }) => ({ id: String(id), name: String(name || 'Untitled world') })) };
     },
     /**

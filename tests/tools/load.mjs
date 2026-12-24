@@ -7,12 +7,12 @@ import { SAMPLES } from '../../next/js/travel/samples.js';
 import { owning } from './strip.mjs';
 
 const RUNS = Number(process.argv[2]) || 5, SLOW_4G = { rtt: 150, down: 1.6, up: 0.75 }, CPU = 4;
-const LIMIT = { cat: 1600, root: 3000, files: 40, kb: 120, frame: 5, step: 0.5, code: 200 };   // root: opens two pages
+const LIMIT = { cat: 1600, preview: 3000, files: 40, kb: 120, frame: 5, step: 0.5, code: 200 };   // preview: opens two pages
 /** Notes when the frame that first holds the drawn garden is on screen, in ms since this page's own start. */
 const HOOK = `(() => {
   const draw = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (...a) {
-    if (!window.drawn && this.canvas.matches?.('[data-world]') && location.pathname.startsWith('/next/')) { window.drawn = true; requestAnimationFrame(() => setTimeout(() => { window.shown = Date.now(); })); }
+    if (!window.drawn && this.canvas.matches?.('[data-world]')) { window.drawn = true; requestAnimationFrame(() => setTimeout(() => { window.shown = Date.now(); })); }
     return draw.apply(this, a);
   };
 })()`;
@@ -40,8 +40,8 @@ async function load(address) {
 
 async function cost() {
   const p = await browser.page({ cpu: CPU });
-  await p.go(`${browser.url}next/#${pack(SAMPLES[2])}`); await p.until(`location.hash === ''`);
-  await p.go(`${browser.url}next/?debug#${digits}`);   // a second guest the same day: three cats
+  await p.go(`${browser.url}#${pack(SAMPLES[2])}`); await p.until(`location.hash === ''`);
+  await p.go(`${browser.url}?debug#${digits}`);   // a second guest the same day: three cats
   await p.until('globalThis.kedi?.sim.state.cats.length === 3');
   const result = await p.evaluate(`(async () => {
     const { sim, scene } = kedi, canvas = document.querySelector('[data-world]'), pixel = canvas.getContext('2d');
@@ -61,7 +61,7 @@ async function cost() {
 /** From a tap on Send to its code on the screen. */
 async function send() {
   const p = await browser.page({ cpu: CPU, before: owning(SAMPLES[4]) }), runs = [];
-  await p.go(`${browser.url}next/?debug`); await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(1000);
+  await p.go(`${browser.url}?debug`); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await sleep(1000);
   for (let k = 0; k < RUNS; k++) {
     runs.push(await p.evaluate(`(async () => { const b = [...document.querySelectorAll('[data-words] button')].at(-1), from = performance.now(); b.click(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); if (!document.querySelector('.big canvas')) throw new Error('no code'); const ms = performance.now() - from; b.click(); return ms; })()`));
     await sleep(200);
@@ -71,12 +71,12 @@ async function send() {
 }
 
 try {
-  const next = await load(`next/#${digits}`), root = await load(`#${digits}`), c = await cost(), code = await send();
-  console.log(`cat on screen, each run: ${next.all.join(' ')} ms; from the root: ${root.all.join(' ')} ms`);
-  row('cat on screen, slow 4G', next.ms, LIMIT.cat, 'ms');
-  row('cat on screen from the root address', root.ms, LIMIT.root, 'ms');
-  row('files before the cat', next.files, LIMIT.files, 'files');
-  row('size before the cat', next.kb, LIMIT.kb, 'KB');
+  const now = await load(`#${digits}`), preview = await load(`next/#${digits}`), c = await cost(), code = await send();
+  console.log(`cat on screen, each run: ${now.all.join(' ')} ms; by way of /next/: ${preview.all.join(' ')} ms`);
+  row('cat on screen, slow 4G', now.ms, LIMIT.cat, 'ms');
+  row('cat on screen by way of /next/', preview.ms, LIMIT.preview, 'ms');
+  row('files before the cat', now.files, LIMIT.files, 'files');
+  row('size before the cat', now.kb, LIMIT.kb, 'KB');
   row(`one step with ${c.cats} cats`, c.step, LIMIT.step, 'ms');
   row(`one frame with ${c.cats} cats`, c.frame, LIMIT.frame, 'ms');
   row('from a tap on Send to its code', code, LIMIT.code, 'ms');

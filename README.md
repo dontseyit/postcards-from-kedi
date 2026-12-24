@@ -1,41 +1,52 @@
 # Postcards from Kedi
 
-A small browser game about a pixel cat living in a pixel world you own. You pet it, feed it and play with it, and it gets on with its own life in between: naps, stalks butterflies, brings you gifts and asks for you when it is bored. You can swap the cat, grow new worlds or build one tile by tile, then keep the moment as a postcard or a QR code.
+Scan my code, and my cat visits your world.
+
+A browser game about a pixel cat that lives on your device and travels by QR code. A friend scans your code, and your cat walks into their garden. It meets their cat, or leaves them a kitten of their own to name, draw and send back. How the two get on depends on who they are, and they remember each other.
 
 Play it at https://postcardsfromkedi.com
 
-<img width="320" height="400" alt="kedis-garden-postcard(1)" src="https://github.com/user-attachments/assets/d64b0da3-b76a-4f49-9553-a3948de98f6b"/>
+<img width="600" alt="Two pixel cats meet in front of a small hut. Below them: Postcards from Kedi. Scan my code, and my cat visits your world." src="card.png">
+
+There are no accounts and no server. A cat's look, name and nature fit into its link, about 60 digits long. Cats and gardens are kept in your browser; a passport, a picture with a code, brings a cat back.
+
+The old game, with its drawing tools for worlds, is still at https://postcardsfromkedi.com/old/ and uses the same gardens.
 
 ## Run it locally
 
-The game is plain HTML, CSS and JavaScript modules, with no build step and no dependencies. Browsers only load JavaScript modules over http, so opening `index.html` straight from disk (`file://`) shows an empty page. Serve the folder with any static server instead:
+Plain HTML, CSS and JavaScript modules, with no build step and no dependencies. Browsers only load modules over http, so serve the folder:
 
 ```sh
-python3 -m http.server
+node tests/tools/serve.mjs
 ```
 
-Then open http://localhost:8000.
+It prints an address for this computer and for phones on the same Wi-Fi. Sharing and copying need https: add `--https`, and accept the warning once. Any other static server works too, for example `python3 -m http.server`.
 
 ## Tests
 
 ```sh
-node tests/run.mjs
+node tests/run.mjs              # the rules, without a browser
+node tests/tools/page.mjs       # the page in a real Chrome
+node tests/tools/loop.mjs       # keep, draw, send and visit, between two phones
+node tests/tools/codes.mjs      # every code, read by the Mac's own reader
+node tests/tools/load.mjs       # how soon the cat is there on a slow phone; run it alone
 ```
 
-The tests cover the world format, storage, the builder's edits, the QR encoder and seeded runs of the cat simulation. They need Node and nothing to install.
+The first needs only Node. The others need a Chrome: Playwright's, or the one `$CHROME` points to. `codes.mjs` needs a Mac.
 
 ## Code map
 
-`docs/product.md` is the spec: what the game does and how each part works. `docs/facts.md` records how the earlier version behaved, which the world format still follows so old saves and exported files keep opening.
+- `index.html`: the page, with the list of modules it loads first.
+- `next/js/first.js`: reads the link, puts the cats in the garden, draws the first frame, then loads the rest.
+- `next/js/travel/`: a cat as digits, links and QR codes, and what a cat looks like. **Version 1 of these digits is frozen:** codes are printed and sent.
+- `next/js/mind/`: how a cat spends its day, visits, meets others and uses things.
+- `next/js/sim/`: the garden running. `next/js/render/`: drawing it. `next/js/keep/`: what the browser remembers.
+- `next/js/ui/`: the strip of paper with its words and pages.
+- `js/`, `css/`, `old/`: the old game. The new one uses its world format, starter gardens and some of the cat's behaviour.
 
-- `index.html`: the page and its fixed markup.
-- `js/main.js`: start-up and the frame loop. `js/app.js`: the open world, play and build modes, undo, saving.
-- `js/world/`: the world format, browser storage, edits, the world generator and palettes.
-- `js/sim/`: the cat (needs, emotions, a behaviour brain, navigation) and the creatures.
-- `js/render/`: drawing the world on a canvas.
-- `js/ui/`: the play view, sheets, input, the guide, and the builder in `js/ui/builder/`.
-- `js/share/`: the postcard and the QR code.
-- `css/`: design tokens, the play view and the builder.
+Imports go down only, in this order: `first.js`, `ui`, then `sim`, `render` and `keep`, then `mind` and `travel`, then `js/`. A test checks it.
+
+The design is in [docs/superpowers/specs/2026-12-23-travelling-cats-design.md](docs/superpowers/specs/2026-12-23-travelling-cats-design.md).
 
 ## Licence
 
@@ -44,7 +55,7 @@ GPL-3.0. See [LICENSE](LICENSE).
 ## Credits
 
 - Palettes from [Lospec](https://lospec.com/palette-list): "Lost Century" by SurrealEmber, "EPHEMERA" by K C and "Japanese Woodblock" by Polyducks.
-- Fonts: [Urbanist](https://github.com/coreyhu/Urbanist) and [DM Mono](https://github.com/googlefonts/dm-mono), both under the SIL Open Font License (`fonts/OFL-*.txt`).
+- Fonts: [DM Mono](https://github.com/googlefonts/dm-mono) and [Doto](https://fonts.google.com/specimen/Doto), and in the old game [Urbanist](https://github.com/coreyhu/Urbanist), all under the SIL Open Font License (`fonts/OFL-*.txt`).
 
 <!-- Ko-fi badge -->
 <a href="https://ko-fi.com/dontseyit">

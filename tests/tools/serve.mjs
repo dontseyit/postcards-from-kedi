@@ -45,5 +45,5 @@ export async function serve({ https = true, host = '127.0.0.1', port = 0, cache 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const https = process.argv.includes('--https'), { port } = await serve({ https, host: '0.0.0.0', port: PORT, cache: 'no-store' });
-  console.log(`Open one of these here and on a phone on the same Wi-Fi. Ctrl+C stops it.\n${addresses().map((a) => `  http${https ? 's' : ''}://${a}:${port}/next/`).join('\n') || '  No network found.'}`);
+  console.log(`Open one of these here and on a phone on the same Wi-Fi. Ctrl+C stops it.\n${addresses().map((a) => `  http${https ? 's' : ''}://${a}:${port}/`).join('\n') || '  No network found.'}`);
 }

@@ -21,8 +21,8 @@ const HANDS = `Object.defineProperty(navigator, 'clipboard', { value: { writeTex
   Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => { globalThis.shared = data.url ?? data.files?.map((f) => f.name).join(); globalThis.sharedFile = data.files?.[0]; if (globalThis.sheet) throw Object.assign(new Error(), { name: globalThis.sheet }); } });`;
 const FULL_LATER = `try { if (localStorage.getItem('full')) { ${NO_STORAGE} } } catch {}`;
 const [LINK, PICTURE, COPY] = [1, 2, 3].map((n) => `.three .act:nth-child(${n}) button`);
-const STORED = `JSON.parse(localStorage.getItem('next:kedi:me')).cats`;
-const { check, end } = checks(), browser = await open(), next = `${browser.url}next/?debug`;
+const STORED = `JSON.parse(localStorage.getItem('kedi:me')).cats`;
+const { check, end } = checks(), browser = await open(), next = `${browser.url}?debug`;
 fs.mkdirSync('shots', { recursive: true });
 
 /** Pictures for the QR reader, and the cat each must show. Read together: starting the reader takes seconds. */
@@ -40,7 +40,7 @@ async function readCodes() {
 /** Open a page by its word on the strip. */
 async function word(p, label) { await p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === '${label}').click()`); await p.until(`${OPEN} === '${label.toLowerCase()}'`, 5); }
 /** The same, typed. */
-async function type(p, text) { await p.until(`document.querySelector('link[href="css/pages.css"]')`); await p.evaluate(`document.querySelector('#word').focus()`); await p.type(text); await p.press('Enter'); }
+async function type(p, text) { await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await p.evaluate(`document.querySelector('#word').focus()`); await p.type(text); await p.press('Enter'); }
 /** Replace what is in a field, as typing does. */
 async function write(p, selector, text) { await p.evaluate(`(() => { const f = document.querySelector('${selector}'); f.focus(); f.select(); })()`); await p.type(text); }
 const stored = async (p) => unpack((await p.evaluate(`${STORED}[0].code`))).cat;
@@ -76,7 +76,7 @@ async function twoPhones() {
   check('Send link opens the share sheet with the link alone', await one.until(`globalThis.shared === '${link}'`, 2));
 
   await two.go(link); await two.until(`document.querySelector('[data-name]')?.textContent === 'Simit'`);
-  check('the other phone: Simit is visiting', (await two.evaluate(LOG)).includes('Simit is visiting') && (await two.evaluate('location.pathname')) === '/next/', await two.evaluate(LOG));
+  check('the other phone: Simit is visiting', (await two.evaluate(LOG)).includes('Simit is visiting') && (await two.evaluate('location.pathname')) === '/', await two.evaluate(LOG));
 
   await word(one, 'Cat'); await write(one, '.field input', 'Poğaça'); await one.press('Enter');
   await word(one, 'Send'); await one.tap(COPY); await one.until(`globalThis.copied !== '${link}'`, 2);
@@ -205,7 +205,7 @@ async function drawing() {
 /** Draw is open here while the same cat is changed in another tab. */
 async function otherTab() {
   const cat = { ...BONCUK, parts: Array(10).fill(0), accessory: 0, mark: null, born: 10 }, p = await browser.page({ before: owning(cat) });
-  const elsewhere = async (patch) => { const code = pack({ ...(await stored(p)), ...patch }); await p.evaluate(`(() => { const me = JSON.parse(localStorage.getItem('next:kedi:me')); me.cats[0].code = '${code}'; localStorage.setItem('next:kedi:me', JSON.stringify(me)); })()`); };
+  const elsewhere = async (patch) => { const code = pack({ ...(await stored(p)), ...patch }); await p.evaluate(`(() => { const me = JSON.parse(localStorage.getItem('kedi:me')); me.cats[0].code = '${code}'; localStorage.setItem('kedi:me', JSON.stringify(me)); })()`); };
   await p.go(next); await p.until(READY); await word(p, 'Draw');
   await elsewhere({ parts: Array(10).fill(3) });
   await p.tap('.easel', [1.5 / 16, 9.5 / 16]); await p.tap('.row label[title=Markings]');
@@ -238,7 +238,7 @@ const SAME_GARDEN = `(async () => {
 async function postcard() {
   const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}\n${FILES}` }), ahead = (what, seconds) => p.evaluate(`new Promise((done) => { let k = 0; kedi.sim.on('${what}', () => { k = 1e9; }); while (k++ < ${seconds * 10}) kedi.step(0.1); done(); })`);
   await p.go(`${next}#${pack(BONCUK)}`); await p.until(READY); await p.evaluate(`kedi.step = kedi.sim.update; kedi.sim.update = () => {}`);   // time passes only when this check says so
-  await ahead('met', 15); await p.until(`${BUTTON} === 'Send yours back' && document.querySelector('link[href="css/pages.css"]')`, 3);
+  await ahead('met', 15); await p.until(`${BUTTON} === 'Send yours back' && document.querySelector('link[href$="css/pages.css"]')`, 3);
   await word(p, 'Send'); await p.evaluate(`document.querySelector('[data-words] .go').click()`); await p.until(`!${OPEN}`, 2);
   check('Send, opened by its word: "Send yours back" has done its work', !(await p.evaluate(BUTTON)), await p.evaluate(BUTTON));
   await p.evaluate(`kedi.sim.on('moment', (state) => { globalThis.noted = state; })`);
@@ -273,10 +273,10 @@ const cleared = `location.hash === '' && globalThis.kedi`;
 /** Save a passport, lose everything, and bring the cat back. */
 async function lostAndFound() {
   const simit = { ...SAMPLES[3], name: 'Simit', traits: { curious: 0, lively: 7, bold: 3, friendly: 5, bossy: 1 }, rev: 0 }, life = { bond: 40, gifts: [3, 0, 1, 0, 2, 0] };
-  const me = `try { if (!localStorage.getItem('was')) { localStorage.setItem('was', '1'); localStorage.setItem('garden-cat:index', 'mine'); localStorage.setItem('other', 'mine'); localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: simit.id, cats: [{ code: pack(simit, PASSPORT, life) }, { code: pack(DUMAN) }] })}'); } } catch {}`;
+  const me = `try { if (!localStorage.getItem('was')) { localStorage.setItem('was', '1'); localStorage.setItem('garden-cat:index', 'mine'); localStorage.setItem('other', 'mine'); localStorage.setItem('kedi:me', '${JSON.stringify({ v: 1, out: simit.id, cats: [{ code: pack(simit, PASSPORT, life) }, { code: pack(DUMAN) }] })}'); } } catch {}`;
   const [p, two] = await Promise.all([browser.page({ before: `${me}\n${HANDS}\n${FILES}` }), browser.page({ before: owning(KEDI) })]);
   await p.go(next); await p.until(READY);
-  await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(300);
+  await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await sleep(300);
   check('a cat that was never changed: no passport is offered', !(await p.evaluate(BUTTON)));
   await word(p, 'Cat'); await write(p, '.field input', 'Mavi'); await write(p, '.field input', 'Simit'); await p.press('Escape');
   check('once it was changed, one is', await p.until(`${BUTTON} === 'Save a passport for Simit'`, 2), await p.evaluate(BUTTON));
@@ -311,7 +311,7 @@ async function lostAndFound() {
   check('"Keep them" keeps them', await p.until(`${PAGE}.hidden`, 2) && (await p.evaluate(`${STORED}.length`)) === 2);
   await type(p, 'forget everything'); await p.until(`${OPEN} === 'forget everything'`, 3); await p.tap('.page .act button');
   check('forgotten: a newcomer again', await p.until(`${BUTTON} === 'Keep this kitten' && !kedi.arrival.owner`, 5));
-  check('forgotten: the old gardens too, and nothing that is not ours', await p.evaluate(`localStorage.getItem('garden-cat:index') === null && localStorage.getItem('other') === 'mine' && !localStorage.getItem('next:kedi:me')`));
+  check('forgotten: the old gardens too, and nothing that is not ours', await p.evaluate(`localStorage.getItem('garden-cat:index') === null && localStorage.getItem('other') === 'mine' && !localStorage.getItem('kedi:me')`));
 
   await p.tap('[data-act] .quiet'); await p.until(`${OPEN} === 'bring'`, 5); await sleep(150); await p.shot('shots/loop-bring.png');
   await write(p, '.bring input', 'where is my cat'); await p.press('Enter');
@@ -343,7 +343,7 @@ async function lostAndFound() {
 async function things() {
   const p = await browser.page({ before: owning({ ...KEDI, habit: 0, traits: { curious: 0, lively: 7, bold: 7, friendly: 0, bossy: 7 } }) }), kinds = `kedi.sim.state.things.map((t) => t.kind).join()`;
   const push = (label) => p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === '${label}').click()`);
-  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`);
+  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
   await word(p, 'Cat'); await push('Feed');
   check('Feed: a fish, the page closes, and it is said', await p.until(`${kinds}.includes('fish') && ${PAGE}.hidden && ${ANSWER} === 'Here is a fish' && ${STATUS}.includes('Here is a fish')`, 5), await p.evaluate(ANSWER));
   await sleep(700); await p.shot('shots/things-feed.png');
@@ -370,10 +370,10 @@ async function things() {
 
 /** Calling and stroking, by touch and by word. */
 async function hand() {
-  const p = await browser.page({ before: `localStorage.getItem('next:kedi:me') ?? localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: KEDI.id, cats: [{ code: pack({ ...KEDI, traits: { ...KEDI.traits, friendly: 7 } }, PASSPORT, { bond: 74, gifts: [0, 0, 0, 0, 0, 0] }) }] })}')` }), me = `JSON.parse(localStorage.getItem('next:kedi:me')).cats[0]`;
+  const p = await browser.page({ before: `localStorage.getItem('kedi:me') ?? localStorage.setItem('kedi:me', '${JSON.stringify({ v: 1, out: KEDI.id, cats: [{ code: pack({ ...KEDI, traits: { ...KEDI.traits, friendly: 7 } }, PASSPORT, { bond: 74, gifts: [0, 0, 0, 0, 0, 0] }) }] })}')` }), me = `JSON.parse(localStorage.getItem('kedi:me')).cats[0]`;
   /** Where a place in tiles is on the screen, as a share of the garden. */
   const at = (place) => p.evaluate(`(() => { const [x, y] = (${place})(kedi.sim.state.cats[0]), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(x - a.x) / (b.x - a.x), (y - a.y) / (b.y - a.y)]; })()`);
-  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(1500);
+  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await sleep(1500);
   await p.evaluate('kedi.sim.pause(true)'); await p.tap('[data-garden]', await at('(c) => [c.x, c.y]')); await p.evaluate('kedi.sim.pause(false)');   // or it may walk on before the finger is there
   check('a finger on the cat: a heart, and it is said', await p.until(`kedi.sim.state.cats[0].marks.includes('heart') && ${STATUS} !== ''`, 2), await p.evaluate(LOG));
   await sleep(200); await p.shot('shots/hand-heart.png');
@@ -402,7 +402,7 @@ async function comeBack() {
   /** The hours until a thing of that kind waits for this cat. */
   const until = (kind, friends = []) => { for (let hours = 9; ; hours += 24) if (waiting({ cat: KEDI, day: dayOf(Date.now() + hours * 3600e3), hours, friends })?.kind === kind) return hours; };
   const friend = { code: pack(BONCUK), first: 1, met: { [KEDI.id]: { times: 1, last: 1, outcome: 'play' } } }, listed = [{ id: BONCUK.id, last: 1 }];
-  const start = (friends) => `if (!localStorage.getItem('next:kedi:me')) { localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: KEDI.id, cats: [{ code: code(KEDI), rest }] })}'); localStorage.setItem('next:kedi:friends', '${JSON.stringify({ v: 1, list: friends })}'); }`;
+  const start = (friends) => `if (!localStorage.getItem('kedi:me')) { localStorage.setItem('kedi:me', '${JSON.stringify({ v: 1, out: KEDI.id, cats: [{ code: code(KEDI), rest }] })}'); localStorage.setItem('kedi:friends', '${JSON.stringify({ v: 1, list: friends })}'); }`;
   await Promise.all([['gift'], ['fallen'], ['friend', listed]].map(async ([kind, friends]) => {
     const p = await browser.page({ before: start(friends ? [friend] : []) }), hours = until(kind, friends), later = `${next}&ahead=${hours}`, at = Date.now() + hours * 3600e3;
     await p.go(later); await p.until(READY); await sleep(400);
@@ -411,9 +411,10 @@ async function comeBack() {
     await p.shot(`shots/back-${kind}.png`);
     if (kind === 'gift') {
       check('a gift: it is announced', / leaves (a|an) /.test(log), log);
+      await p.evaluate('kedi.sim.pause(true)'); await sleep(500);   // the view follows the cat: nothing may move before the finger is there
       const spot = await p.evaluate(`(() => { const v = kedi.sim.state.things.find((t) => t.kind === kedi.arrival.waits.gift), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(v.x + 0.5 - a.x) / (b.x - a.x), (v.y + 0.6 - a.y) / (b.y - a.y)]; })()`);
       check('the gift is in sight', spot.every((v) => v > 0 && v < 1), spot.join());
-      await p.tap('[data-garden]', spot);
+      await p.tap('[data-garden]', spot); await p.evaluate('kedi.sim.pause(false)');
       check('a finger on it: it is mine, and counted', await p.until(`${LOG}.includes('3 gifts so far')`, 2), await p.evaluate(LOG));
       await word(p, 'Cat');
       check('the cat page shows the gifts', (await p.evaluate(`document.querySelectorAll('.gift').length`)) >= 1);
@@ -434,7 +435,7 @@ async function comeBack() {
   await p.go(next); await p.until(READY); await type(p, 'visitors');
   check('visitors: friends who are away are listed too', await p.until(`${PAGE}.textContent === 'Nobody is visiting todayFriendsBoncukForget'`, 3), await p.evaluate(`${PAGE}.textContent`));
   await p.tap('.page .tag'); await p.tap('.page .tag');
-  check('and can be forgotten', await p.until(`JSON.parse(localStorage.getItem('next:kedi:friends')).list.length === 0`, 5));
+  check('and can be forgotten', await p.until(`JSON.parse(localStorage.getItem('kedi:friends')).list.length === 0`, 5));
   await p.close();
 }
 
@@ -487,7 +488,7 @@ async function building() {
   /** A bare tile in sight, some steps from the cat, from its other side on. */
   const bare = () => p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))]; for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 2; y++) for (let x = Math.ceil(s.x) + 2; x < s.x + s.w - 2; x++) if (kedi.garden.world.map[y * w + x] === null && !busy.some((i) => Math.abs(i % w - x) + Math.abs(Math.floor(i / w) - y) < 3)) return [x, y]; })()`);
   const rockAt = ([x, y]) => p.evaluate(`kedi.garden.things.some((t) => t.kind === 'rock' && t.x === ${x} && t.y === ${y}) && kedi.sim.state.things.some((t) => t.kind === 'rock' && t.x === ${x} && t.y === ${y})`);
-  const choose = (name) => p.tap(`.goods label[title=${name}]`), start = async () => { await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(1200); };
+  const choose = (name) => p.tap(`.goods label[title=${name}]`), start = async () => { await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await sleep(1200); };
   await p.go(next); await start(); await word(p, 'Build'); await choose('Rock'); await sleep(900);
   const before = await p.evaluate(count), one = await bare(); await p.tap('[data-garden]', await share(...one));
   check('build: a finger puts a rock there', await rockAt(one) && (await p.evaluate(count)) === before + 1, await p.evaluate(`JSON.stringify(kedi.garden.things)`));
@@ -526,7 +527,7 @@ async function building() {
   check('building: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
   const calm = await browser.page({ before: owning(KEDI), reduced: true });
-  await calm.go(next); await calm.until(READY); await calm.until(`document.querySelector('link[href="css/pages.css"]')`); await type(calm, 'map'); await calm.until(`${OPEN} === 'map'`, 5);
+  await calm.go(next); await calm.until(READY); await calm.until(`document.querySelector('link[href$="css/pages.css"]')`); await type(calm, 'map'); await calm.until(`${OPEN} === 'map'`, 5);
   for (const at of [[0.5, 0.5], [0.4, 0.5], [0.6, 0.6]]) { await calm.tap('.map canvas', at); await sleep(150); const s = await calm.evaluate(`(({ x, y, w, h }) => [x + w / 2, y + h / 2])(kedi.scene.seen())`); check(`reduced motion: looking at ${at} goes there at once`, Math.hypot(s[0] - at[0] * 20, s[1] - at[1] * 20) < 0.3, s.join()); }
   await calm.close();
 }
@@ -535,7 +536,7 @@ async function building() {
 async function oldPlayers() {
   await Promise.all([['', false], ['', true], [`#${pack(BONCUK)}`, false]].map(async ([hash, redrawn], n) => {
     const p = await browser.page(), old = `JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('garden-cat:')).sort())`, kedis = `kedi.sim.state.cats.map((c) => c.cat.name + ':' + c.role).join()`, at = `old player ${n + 1}`;
-    await p.go(browser.url); check(`${at}: the old game opens`, await p.until(`document.body.dataset.mode === 'play' && localStorage.getItem('garden-cat:worlds')`));
+    await p.go(`${browser.url}old/`); check(`${at}: the old game opens`, await p.until(`document.body.dataset.mode === 'play' && localStorage.getItem('garden-cat:worlds')`));
     await p.go(`${browser.url}next/codes.html`); await p.until(`document.querySelector('[data-code]')`);        // the same storage, and no game running
     await p.evaluate(`(() => { const { active } = JSON.parse(localStorage.getItem('garden-cat:worlds')), key = 'garden-cat:world:' + active, w = JSON.parse(localStorage.getItem(key)); w.meta.life = { ...w.meta.life, bond: 64, gifts: { leaf: 2 } }; w.meta.name = 'Our balcony';
       if (${redrawn}) { const s = w.sprites.find((o) => o.id === w.cat.sit); s.rows = s.rows.map((r, y) => (y > 7 ? r.replaceAll('w', 'm') : r)); } localStorage.setItem(key, JSON.stringify(w)); })()`);
@@ -567,8 +568,8 @@ async function slept() {
 /** Every page at every size: nothing wider than the paper, and enough garden left. */
 /** Two cats meet, and remember it. The garden's time runs ahead; the day stays. */
 async function friends() {
-  const p = await browser.page({ before: owning(KEDI) }), { outcome } = meet(KEDI, BONCUK, 1), may = tellings(`meet.${outcome}`, { name: 'Boncuk', other: 'Kedi' }, `Boncuk and Kedi: ${MEETINGS[outcome].word}`), told = (text) => may.some((t) => text.includes(t)), count = `(JSON.parse(localStorage.getItem('next:kedi:friends'))?.list ?? []).map((f) => f.met['${KEDI.id}'].times).join()`;
-  const ahead = (seconds) => p.evaluate(`for (let k = 0; k < ${seconds * 10}; k++) kedi.sim.update(0.1)`), start = () => p.until(READY), log = () => p.evaluate(LOG);
+  const p = await browser.page({ before: owning(KEDI) }), { outcome } = meet(KEDI, BONCUK, 1), may = tellings(`meet.${outcome}`, { name: 'Boncuk', other: 'Kedi' }, `Boncuk and Kedi: ${MEETINGS[outcome].word}`), told = (text) => may.some((t) => text.includes(t)), count = `(JSON.parse(localStorage.getItem('kedi:friends'))?.list ?? []).map((f) => f.met['${KEDI.id}'].times).join()`;
+  const ahead = (seconds) => p.evaluate(`kedi.sim.pause(false); for (let k = 0; k < ${seconds * 10}; k++) kedi.sim.update(0.1); kedi.sim.pause(true)`), start = () => p.until(READY), log = () => p.evaluate(LOG);
   await p.go(`${next}#${pack(BONCUK)}`); await start(); await ahead(5);
   check('five seconds are no meeting yet', (await p.evaluate(count)) === '' && !told(await log()));
   await p.reload(); await start();
@@ -587,7 +588,7 @@ async function friends() {
   await p.tap('.pair button:last-child'); await p.until(`${READY} && kedi.arrival.guests.length === 0`, 5);
   check('forgotten', (await p.evaluate(count)) === '', await p.evaluate(count));
   await p.evaluate(`location.hash = '${pack(DUMAN)}'`); await sleep(500); await start(); await ahead(20);
-  await p.evaluate(`localStorage.setItem('next:kedi:visits', JSON.stringify({ ...JSON.parse(localStorage.getItem('next:kedi:visits')), guests: [] }))`); await ahead(12);
+  await p.evaluate(`localStorage.setItem('kedi:visits', JSON.stringify({ ...JSON.parse(localStorage.getItem('kedi:visits')), guests: [] }))`); await ahead(12);
   check('forgotten in another tab while it plays: it stays forgotten', (await p.evaluate(count)) === '', await p.evaluate(count));
   await p.evaluate(`location.hash = '${pack(BONCUK)}'`); await sleep(500); await start(); await ahead(5);
   await p.evaluate(`location.hash = '${pack(DUMAN)}'`); await sleep(500); await start(); await ahead(31);

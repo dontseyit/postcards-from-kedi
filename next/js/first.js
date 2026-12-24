@@ -5,7 +5,7 @@ import { line, GIFT_NAMES } from '../../js/content/lines.js';
 import { cellsFor } from '../../js/world/query.js';
 import { BOND, AWAY } from '../../js/sim/cat/tuning.js';
 import { dayOf, pack } from './travel/record.js';
-import { openStorage, createKeep, WORLDS } from './keep/store.js';
+import { openStorage, moveKeys, createKeep, WORLDS } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
 import { adopt, story, befriend, isHere, leave, warm, keepGift, take, ROOM } from './keep/mine.js';
 import { needsNow, whileAway, DOINGS, MISSED } from './mind/day.js';
@@ -19,6 +19,7 @@ const SAY_GAP = 5000;   // ms between two lines about what the cats do
 
 const debug = new URLSearchParams(location.search), clock = () => Date.now() + (debug.has('debug') ? Number(debug.get('ahead')) || 0 : 0) * 3600e3;   // ?debug&ahead=9: nine hours later, for the checks
 const now = clock(), day = dayOf(now), storage = openStorage(), keep = createKeep(storage);
+moveKeys(storage);
 /** Somebody who played the old game brings their Kedi along. If that can't be loaded, the next opening tries again. */
 const moved = storage?.getItem(WORLDS) && !keep.me().cats.length ? await import('./keep/old.js').then(({ bringOver }) => bringOver(keep, storage, now)).catch(() => null) : null;
 const arrival = arrive({ hash: location.hash, keep, rnd: Math.random, now }), { mine, guests, owner, news, saved, asked, known, newer, waits } = arrival;
@@ -176,12 +177,12 @@ function frame(at) {
   try { sim.update(dt); scene.draw(sim.state, dt); } catch (err) { if (!failed) { failed = true; console.error(err); } }
 }
 /** Loaded or not: a page without its styles is still better than none. */
-const styles = (href) => new Promise((done) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: done, onerror: done })); });
+const styles = (name) => new Promise((done) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL(`../css/${name}.css`, import.meta.url), onload: done, onerror: done })); });
 const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at); counted();
-  styles('css/fonts.css');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, hold, zoomBy, moment, counted })));
+  styles('fonts');
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('pages')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, hold, zoomBy, moment, counted })));
   const watch = new ResizeObserver(fit);
   watch.observe(ground); watch.observe(paper);
 });
@@ -190,6 +191,7 @@ requestAnimationFrame((at) => {
 
 if (saved && news && !asked) cleanAddress();   // the visit is stored; keep the link while it isn't, or while a passport waits for its answer
 addEventListener('hashchange', () => location.reload());
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // back from the old game, which may have changed the garden
 if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival, garden, keep };
 
 greet();

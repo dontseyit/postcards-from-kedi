@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { newborn } from '../next/js/travel/newborn.js';
-import { createKeep, newOwn } from '../next/js/keep/store.js';
+import { createKeep, moveKeys, newOwn } from '../next/js/keep/store.js';
 import { arrive, keepKitten } from '../next/js/keep/arrive.js';
 import { adopt, befriend, leave, take, story } from '../next/js/keep/mine.js';
 import { pack, PASSPORT, LINK } from '../next/js/travel/record.js';
@@ -71,7 +71,7 @@ export default [
   }],
   ['odd things in the visits are read as nothing', () => {
     for (const odd of [5, { day: 'x' }, { day: 357, kind: 'sofa' }, { day: 357, kind: 'gift', gift: 'sofa' }]) {
-      const b = browser(memoryStorage({ 'next:kedi:visits': JSON.stringify({ v: 1, day: 357, guests: [], waits: odd }) }));
+      const b = browser(memoryStorage({ 'kedi:visits': JSON.stringify({ v: 1, day: 357, guests: [], waits: odd }) }));
       assert.equal(b.keep.visits().waits, null, JSON.stringify(odd));
     }
   }],
@@ -219,17 +219,25 @@ export default [
     const wrong = KEDI_LINK.replace(/.$/, '9');
     for (const text of ['{', '[]', 'null', '7', '{"cats":"x"}', '{"cats":[null,7]}', JSON.stringify({ v: 1, out: 1, cats: [{ code: wrong }] })]) {
       const storage = memoryStorage();
-      storage.setItem('next:kedi:me', text); storage.setItem('next:kedi:visits', text);
+      storage.setItem('kedi:me', text); storage.setItem('kedi:visits', text);
       const { open, keep } = browser(storage), { mine, owner, guests } = open();
       assert.deepEqual([mine.name, owner, guests], ['Kedi', false, []], text);
       assert.equal(keepKitten(keep, mine), true, text);
       assert.deepEqual(owned(keep), { cats: [mine], out: mine.id }, text);
-      if (text.includes(wrong)) assert.ok(storage.getItem('next:kedi:me').includes(wrong), 'the unreadable cat is still there');
+      if (text.includes(wrong)) assert.ok(storage.getItem('kedi:me').includes(wrong), 'the unreadable cat is still there');
     }
   }],
   ['the live game is untouched', () => {
     const { open, keep, storage } = browser();
     keepKitten(keep, open(link(SAMPLES[1])).mine); open('', 1);
-    assert.deepEqual(storage.keys(), ['next:kedi:me', 'next:kedi:visits']);
+    assert.deepEqual(storage.keys(), ['kedi:me', 'kedi:visits']);
+  }],
+  ['cats of the preview move to their final place', () => {
+    const cat = SAMPLES[0], me = JSON.stringify({ v: 1, out: cat.id, cats: [{ code: pack(cat) }] }), storage = memoryStorage({ 'next:kedi:me': me, 'next:kedi:friends': '{"v":1,"list":[]}', 'garden-cat:worlds': '{}', 'next:other': '1' });
+    moveKeys(storage); assert.deepEqual(storage.keys().sort(), ['garden-cat:worlds', 'kedi:friends', 'kedi:me', 'next:other']); assert.equal(storage.getItem('kedi:me'), me);
+    assert.equal(createKeep(storage).me().cats[0].cat.name, cat.name); const after = storage.text(); moveKeys(storage); assert.equal(storage.text(), after, 'twice is as good as once');
+    storage.setItem('next:kedi:me', '{}'); moveKeys(storage); assert.deepEqual([storage.getItem('kedi:me'), storage.getItem('next:kedi:me')], [me, '{}'], 'nothing is written over');
+    const full = memoryStorage({ 'next:kedi:me': me }), was = full.text(); full.full(); moveKeys(full); assert.equal(full.text(), was, 'no room: nothing is lost');
+    full.full(false); moveKeys(full); assert.deepEqual(full.keys(), ['kedi:me']); moveKeys(null);
   }],
 ];

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Postcards from Kedi: look after a pixel cat in a world you make</title>
+<meta name="description" content="A small browser game where you pet, feed and play with a pixel cat in a world you can change or build, then keep the moment as a postcard.">
+<meta name="theme-color" content="#EFEBE2">
+<meta property="og:title" content="Postcards from Kedi: look after a pixel cat in a world you make">
+<meta property="og:description" content="Pet, feed and play with a pixel cat in a world you can change or build, then keep the moment as a postcard.">
+<meta property="og:type" content="website">
+<!-- og:image: add <meta property="og:image" content="share.jpg"> once a share.jpg still of the page exists. -->
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../css/builder.css">
+<script type="module" src="../js/main.js"></script>
+</head>
+<body>
+<div class="app" data-app>
+  <header class="top" data-top>
+    <div class="brand">
+      <canvas class="mark" width="8" height="8" aria-hidden="true" data-mark></canvas>
+      <h1 class="wordmark">Postcards from Kedi</h1>
+    </div>
+    <button class="world-btn" type="button" data-open="worlds" aria-haspopup="dialog">
+      <span class="label world-btn__label">World</span>
+      <span class="world-btn__name" data-world-name>Kedi's garden</span>
+      <span class="glyph" data-glyph="caret" aria-hidden="true"></span>
+    </button>
+    <div class="top__right">
+      <p class="label clock" data-clock>--:-- · DAY</p>
+      <button class="btn btn--secondary btn--sm only-wide" type="button" data-open="change">Change</button>
+      <button class="btn btn--secondary btn--sm only-wide" type="button" data-build>Build</button>
+      <button class="icon-btn" type="button" data-open="menu" aria-label="Open the menu" aria-haspopup="dialog">
+        <span class="glyph" data-glyph="menu" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" data-stage>
+    <div class="frame" data-frame>
+      <svg class="ruler" aria-hidden="true" data-ruler></svg>
+      <span class="label coord coord--tr" aria-hidden="true" data-size>20 × 20</span>
+      <span class="label coord coord--bl" aria-hidden="true" data-paused hidden>Paused</span>
+      <span class="label coord coord--br" aria-hidden="true" data-coord>X -- · Y --</span>
+      <canvas class="world" tabindex="0" role="img" aria-label="The world" data-world></canvas>
+      <span class="world-tag label" aria-hidden="true" data-world-tag hidden></span>
+      <p class="toast" role="status" data-toast hidden></p>
+    </div>
+  </main>
+
+  <section class="readout" aria-label="The cat" data-readout>
+    <div class="readout__card" id="cat-card" data-card hidden>
+      <h2 class="sr-only">How the cat is</h2>
+      <div class="gauges" data-gauges></div>
+      <dl class="facts">
+        <div><dt class="label">Bond</dt><dd data-bond></dd></div>
+        <div><dt class="label">Personality</dt><dd data-traits></dd></div>
+        <div><dt class="label">Gifts kept</dt><dd data-gifts></dd></div>
+      </dl>
+      <div class="bowl">
+        <div class="gauge">
+          <span class="label gauge__label">Bowl</span>
+          <span class="gauge__track"><span class="gauge__fill" data-bowl-fill></span></span>
+          <span class="label gauge__num" data-bowl-num>0</span>
+        </div>
+        <div class="row">
+          <button class="btn btn--secondary btn--sm" type="button" data-fill>Fill the bowl<span class="dot" data-wish-dot="food" hidden></span></button>
+        </div>
+      </div>
+    </div>
+    <button class="readout__head" type="button" aria-expanded="false" aria-controls="cat-card" aria-keyshortcuts="R" data-readout-toggle>
+      <span class="readout__name" data-cat-name>Kedi</span>
+      <span class="label readout__state" data-cat-state>Content · Sitting</span>
+      <span class="dot dot--head" data-wish-dot="food-head" hidden></span>
+    </button>
+    <p class="readout__say" data-say></p>
+  </section>
+
+  <nav class="dock" aria-label="Care tools" data-dock>
+    <div class="tools" data-tools>
+      <button class="tool" type="button" data-tool="pet" aria-pressed="true" aria-keyshortcuts="1" data-tip="Pet">
+        <span class="glyph glyph--tool" data-glyph="pet" aria-hidden="true"></span><span class="tool__key" aria-hidden="true">1</span><span class="sr-only">Pet</span><span class="dot" data-wish-dot="pets" hidden></span>
+      </button>
+      <button class="tool" type="button" data-tool="treat" aria-pressed="false" aria-keyshortcuts="2" data-tip="Treat">
+        <span class="glyph glyph--tool" data-glyph="treat" aria-hidden="true"></span><span class="tool__key" aria-hidden="true">2</span><span class="sr-only">Treat</span>
+      </button>
+      <button class="tool" type="button" data-tool="feather" aria-pressed="false" aria-keyshortcuts="3" data-tip="Feather">
+        <span class="glyph glyph--tool" data-glyph="feather" aria-hidden="true"></span><span class="tool__key" aria-hidden="true">3</span><span class="sr-only">Feather</span><span class="dot" data-wish-dot="play" hidden></span>
+      </button>
+      <button class="tool" type="button" data-tool="ball" aria-pressed="false" aria-keyshortcuts="4" data-tip="Ball">
+        <span class="glyph glyph--tool" data-glyph="ball" aria-hidden="true"></span><span class="tool__key" aria-hidden="true">4</span><span class="sr-only">Ball</span>
+      </button>
+      <button class="tool" type="button" data-tool="brush" aria-pressed="false" aria-keyshortcuts="5" data-tip="Brush">
+        <span class="glyph glyph--tool" data-glyph="brush" aria-hidden="true"></span><span class="tool__key" aria-hidden="true">5</span><span class="sr-only">Brush</span>
+      </button>
+      <span class="tools__bar" aria-hidden="true" data-tool-bar></span>
+    </div>
+    <span class="dock__rule" aria-hidden="true"></span>
+    <button class="btn btn--primary dock__postcard" type="button" data-open="postcard" aria-keyshortcuts="C">
+      <span class="glyph" data-glyph="postcard" aria-hidden="true"></span>Postcard
+    </button>
+  </nav>
+</div>
+
+<aside class="sheet" role="dialog" aria-modal="false" aria-labelledby="sheet-title" data-sheet hidden>
+  <span class="sheet__grab" aria-hidden="true"></span>
+  <header class="sheet__head">
+    <h2 class="sheet__title" id="sheet-title" data-sheet-title>Sheet</h2>
+    <button class="icon-btn" type="button" aria-label="Close" data-sheet-close>
+      <span class="glyph" data-glyph="close" aria-hidden="true"></span>
+    </button>
+  </header>
+  <div class="sheet__body" data-sheet-body></div>
+</aside>
+
+<div class="coach" role="dialog" aria-live="polite" aria-label="Guide" data-coach hidden>
+  <p class="coach__text" data-coach-text></p>
+  <div class="coach__row">
+    <span class="label coach__step" data-coach-step></span>
+    <button class="coach__btn" type="button" data-coach-skip>Skip the guide</button>
+    <button class="coach__btn coach__btn--next" type="button" data-coach-next hidden>Next</button>
+  </div>
+</div>
+<span class="ring" aria-hidden="true" data-ring hidden></span>
+
+<p class="sr-only" aria-live="polite" data-live></p>
+<noscript><p class="noscript">Postcards from Kedi needs JavaScript to run the cat and the world.</p></noscript>
+</body>
+</html>

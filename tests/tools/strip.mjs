@@ -19,7 +19,7 @@ export const NOT_KEPT = "This browser won't keep your cat after you leave.";
 /* scripts that run before the page's own */
 export const NO_STORAGE = `Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };`;
 /** A browser that already owns these cats, the first one out. */
-export const owning = (...cats) => `try { if (!localStorage.getItem('next:kedi:me')) localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: cats[0].id, cats: cats.map((cat) => ({ code: pack(cat) })) })}'); } catch {}`;
+export const owning = (...cats) => `try { if (!localStorage.getItem('kedi:me')) localStorage.setItem('kedi:me', '${JSON.stringify({ v: 1, out: cats[0].id, cats: cats.map((cat) => ({ code: pack(cat) })) })}'); } catch {}`;
 
 /** check(name, ok, more) prints a line; end() prints the sum and sets the exit code. */
 export function checks() {

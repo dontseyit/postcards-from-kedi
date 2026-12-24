@@ -14,7 +14,7 @@ const FAULT = `{ const draw = CanvasRenderingContext2D.prototype.drawImage; let 
 const IDS = 'kedi.sim.state.cats.map((c) => c.cat.id).join()';
 
 
-const browser = await open(), next = `${browser.url}next/?debug`;
+const browser = await open(), next = `${browser.url}?debug`;
 const { check, end } = checks();
 fs.mkdirSync('shots', { recursive: true });
 
@@ -24,7 +24,7 @@ async function visit(cat, [width, height, dpr]) {
   await p.go(`${next}#${pack(cat)}`);
   const name = await p.until(READY);
   check(`${at}: the visitor's name is on the strip`, name === cat.name, name);
-  check(`${at}: the address is clean`, await p.until(`location.hash === '' && location.pathname === '/next/'`, 3), await p.evaluate('location.href'));
+  check(`${at}: the address is clean`, await p.until(`location.hash === '' && location.pathname === '/'`, 3), await p.evaluate('location.href'));
   const ids = await p.evaluate(IDS);
   await sleep(1200);
   await p.shot(`shots/next-${SAMPLES.indexOf(cat)}-${width}.png`);
@@ -85,7 +85,7 @@ async function words() {
   const p = await browser.page({ before: owning(SAMPLES[0]) });
   await p.go(next);
   check('an owner alone: my cat and the words at once', (await p.until(READY)) === SAMPLES[0].name && await p.evaluate(WORDS));
-  await p.until(`document.querySelector('link[href="css/pages.css"]')`);
+  await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
   await p.evaluate(`document.querySelector('#word').focus()`); await p.type('  HELP '); await p.press('Enter');
   check('help, typed: a page of words', await p.until(`!${PAGE}.hidden && ${PAGE}.querySelectorAll('button').length`, 3));
   check('help, typed: the focus is on the page', (await p.evaluate(FOCUS)) === 'help', await p.evaluate(FOCUS));
@@ -148,7 +148,7 @@ async function today() {
 async function build() {
   await Promise.all([[320, 568, 2], [360, 780, 3], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
     const p = await browser.page({ width, height, dpr, before: owning({ ...SAMPLES[0], style: n % 3 }) }), at = `build at ${width}×${height}`;
-    await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`);
+    await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
     await p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === 'Build').click()`);
     check(`${at}: ten goods, one chosen`, await p.until(`document.querySelectorAll('.goods label').length === 10 && document.querySelectorAll('.goods :checked').length === 1`, 5));
     await sleep(500);
@@ -187,7 +187,7 @@ async function ownerVisited() {
 }
 
 async function passports() {
-  const cat = SAMPLES[2], link = `${next}#${pack(cat, PASSPORT, { bond: 40, gifts: [3, 0, 1, 0, 2, 0] })}`, stored = `localStorage.getItem('next:kedi:me')`;
+  const cat = SAMPLES[2], link = `${next}#${pack(cat, PASSPORT, { bond: 40, gifts: [3, 0, 1, 0, 2, 0] })}`, stored = `localStorage.getItem('kedi:me')`;
   const [a, b] = await Promise.all([browser.page(), browser.page({ before: owning(SAMPLES[0]) })]);
   for (const p of [a, b]) {
     await p.go(link); await p.until(READY);
@@ -236,7 +236,7 @@ async function keyboard() {
 async function badFrame(n) {
   const p = await browser.page({ before: FAULT.replace('FAULT_AT', n) });
   await p.go(`${next}#${pack(SAMPLES[1])}`);
-  check(`a bad frame (drawing ${n}): the visit goes on`, await p.until(`${BUTTON} === 'Keep this kitten' && document.querySelector('link[href="css/fonts.css"]')`, 15), p.errors.join('\n'));
+  check(`a bad frame (drawing ${n}): the visit goes on`, await p.until(`${BUTTON} === 'Keep this kitten' && document.querySelector('link[href$="css/fonts.css"]')`, 15), p.errors.join('\n'));
   check(`a bad frame (drawing ${n}): it is reported once`, p.errors.length === 1 && p.errors[0].includes('one bad frame'), p.errors.join('\n'));
   await p.close();
 }
@@ -261,16 +261,39 @@ async function others() {
   await p.close();
 }
 
-async function root() {
+/** Where the game was tried out, and where the old one is now. */
+async function addresses() {
   const [cat, plain] = await Promise.all([browser.page(), browser.page()]);
-  await cat.go(`${browser.url}#${pack(SAMPLES[1])}`);
-  check('a cat link at the root ends at /next/', await cat.until(`location.pathname === '/next/' && document.querySelector('[data-name]')?.textContent === '${SAMPLES[1].name}'`));
-  await plain.go(browser.url);
-  check('the root alone opens the live game', await plain.until(`location.pathname === '/' && document.body.dataset.mode === 'play'`), await plain.evaluate('location.href'));
-  await plain.evaluate(`location.hash = '${pack(SAMPLES[2])}'`);
-  check('a cat link pasted over the live game ends at /next/', await plain.until(`location.pathname === '/next/' && document.querySelector('[data-name]')?.textContent === '${SAMPLES[2].name}'`, 5), await plain.evaluate('location.href'));
-  check('the root: no page error', !cat.errors.length && !plain.errors.length, [...cat.errors, ...plain.errors].join('\n'));
+  await cat.go(`${browser.url}next/?debug#${pack(SAMPLES[1])}`);
+  check('a cat link at /next/ ends at the root, with its visit', await cat.until(`location.pathname === '/' && ${READY} === '${SAMPLES[1].name}'`), await cat.evaluate('location.href'));
+  await plain.go(`${browser.url}next/`);
+  check('/next/ alone: the game', await plain.until(`location.pathname === '/' && ${BUTTON} === 'Keep this kitten'`), await plain.evaluate('location.href'));
+  check('the addresses: no page error', !cat.errors.length && !plain.errors.length, [...cat.errors, ...plain.errors].join('\n'));
   await cat.close(); await plain.close();
+}
+
+/** From About to the old game, a tile painted there, and back: the garden is the same one, with the tile. The cat lives in the second of the three gardens, and nothing was built. */
+async function oldGame() {
+  const p = await browser.page({ width: 1440, height: 900, dpr: 1, before: owning(SAMPLES[2]) }), name = 'kedi.garden.world.meta.name', ME = `localStorage.getItem('kedi:me')`;
+  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); const was = await p.evaluate(name);
+  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('about'); await p.press('Enter'); await p.until(`!${PAGE}.hidden`, 3); await sleep(200); await p.shot('shots/next-about-wide.png');
+  check('About: the way to the old game is whole', await p.evaluate(`document.querySelector('.page .tag').getBoundingClientRect().right <= ${PAGE}.getBoundingClientRect().right + 0.5`));
+  await p.tap('.page .tag');
+  check('About leads to the old game', await p.until(`location.pathname === '/old/' && document.body.dataset.mode === 'play'`, 5), await p.evaluate('location.href'));
+  await p.go(`${browser.url}old/?debug`); await p.until(`globalThis.kedi?.app && document.body.dataset.mode === 'play'`);
+  check('the old game: the same garden is open', (await p.evaluate('kedi.app.world.meta.name')) === was, `${was}, now ${await p.evaluate('kedi.app.world.meta.name')}`);
+  await p.evaluate(`document.querySelector('[data-build]').click()`); await p.until(`document.body.dataset.mode === 'build'`); await sleep(300);
+  const [tile, at] = await p.evaluate(`(() => { const { world } = kedi.app, i = world.map.findIndex((id, k) => id === null && k > world.width * 9 && k % world.width > 8); return [i, [(i % world.width + 0.5) / world.width, (Math.floor(i / world.width) + 0.5) / world.height]]; })()`);
+  await p.tap('canvas[data-world]', at); await sleep(1500);
+  const painted = await p.evaluate(`kedi.app.world.map[${tile}]`);
+  check('the old game: a tile is painted', !!painted, `${tile} ${painted}`); await p.shot('shots/old-game.png');
+  await p.go(next); await p.until(READY);
+  check('back in the new game: the same garden, with that tile', (await p.evaluate(name)) === was && (await p.evaluate(`kedi.garden.world.map[${tile}]`)) === painted, await p.evaluate(name));
+  check('and the cat is still mine', (await p.evaluate('kedi.arrival.mine.name')) === SAMPLES[2].name && !!(await p.evaluate(ME)));
+  await p.evaluate(`globalThis.before = true; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
+  check('brought back by the browser as it was: it starts anew', await p.until(`!globalThis.before && ${READY}`, 5));
+  check('the old game: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
 }
 
 async function codes() {
@@ -286,6 +309,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, build, ownerVisited, passports, keyboard, badFrames, still, others, root, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, build, ownerVisited, passports, keyboard, badFrames, still, others, addresses, oldGame, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

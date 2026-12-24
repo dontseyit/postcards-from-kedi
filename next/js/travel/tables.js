@@ -1,5 +1,5 @@
-// What a cat can be made of. A record holds only positions in these lists, and printed codes last for years, so once
-// version 1 is frozen (when step 2 is accepted) a list can only be added to: never reorder, change or remove an entry.
+// What a cat can be made of. A record holds only positions in these lists, and printed codes last for years. Version 1 is
+// frozen since 24 December 2026, so a list can only be added to: never reorder, change or remove an entry.
 
 /** 64 colours, eight to a row: warm grey, cool grey, brown, ginger, cream, red and gold, green, blue. */
 export const COLOURS = `1d1a1a 3d3333 5c5350 7d736f a09791 c2bab3 e0dad3 ffffff

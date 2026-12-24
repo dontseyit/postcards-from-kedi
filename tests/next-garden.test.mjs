@@ -122,13 +122,13 @@ export default [
     assert.deepEqual(settle(thingsOf(0), full), []);
   }],
   ['bad things', () => {
-    const { storage, keep, store } = player(), read = (things, spots) => { storage.setItem('next:kedi:gardens', JSON.stringify({ v: 1, byId: { [store.active]: { things, spots } } })); return keep.garden(0); };
+    const { storage, keep, store } = player(), read = (things, spots) => { storage.setItem('kedi:gardens', JSON.stringify({ v: 1, byId: { [store.active]: { things, spots } } })); return keep.garden(0); };
     assert.equal(kinds(read([['sofa', 1, 1], ['rock', -1, 3], ['rock', 3, 400], ['rock', 2.5, 3], ['rock', '3', 3], null, 7, [], ['constructor', 2, 2], ['fish', 3, 3], ['yarn', 9, 9], ['yarn', 10, 9], ['pot', 9, 9]]).things), 'yarn');
     const many = read(Array.from({ length: 10000 }, (_, i) => ['rock', i % 20, i % 19])).things;
     assert.equal(many.length, 40);
     assert.deepEqual(read(7).things, thingsOf(0)); assert.deepEqual(read([]).things, [], 'cleared away is cleared away');
     assert.deepEqual(read(null, [3, -1, 9999, 'x', 1.5, 8, 9, 10]).spots, [3, 8, 9]);
-    for (const text of ['', '7', '{"byId":7}', '{"byId":[]}']) { storage.setItem('next:kedi:gardens', text); assert.deepEqual(keep.garden(0).things, thingsOf(0), text); }
+    for (const text of ['', '7', '{"byId":7}', '{"byId":[]}']) { storage.setItem('kedi:gardens', text); assert.deepEqual(keep.garden(0).things, thingsOf(0), text); }
   }],
   ['growing', () => {
     const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), seen = new Set([keep.garden(0).world.meta.seed]);
@@ -146,7 +146,7 @@ export default [
     keep.saveBeside(a.id, { spots: [4] });
     assert.equal(gardens.rename(a.id, '  Balcony '), true); assert.equal(keep.garden(0).world.meta.name, 'Balcony');
     assert.equal(gardens.remove(a.id), true); assert.deepEqual(gardens.list().map((g) => [g.name, g.open]), [[NAMES[1], true], [NAMES[2], false]]);
-    assert.ok(!storage.getItem('next:kedi:gardens').includes(a.id));
+    assert.ok(!storage.getItem('kedi:gardens').includes(a.id));
     assert.equal(gardens.remove(b.id), true); assert.equal(gardens.remove(c.id), false, 'the last one stays');
     storage.full(); assert.throws(() => gardens.rename(c.id, 'Elsewhere'), /out of room/);
   }],
@@ -168,7 +168,7 @@ export default [
     const mixed = JSON.stringify({ format: FORMAT, version: 2, worlds: [{ bad: true }, { ...STARTERS[1], things: [['rock', 3, 12]], spots: [7] }] }), one = there.importText(mixed, 'mixed.json');
     assert.equal(one.added.length, 1); there.go(one.added[0]); assert.deepEqual([kinds(to.keep.garden(0).things), to.keep.garden(0).spots], ['rock', [7]]);
     const wild = there.importText(JSON.stringify({ ...STARTERS[1], things: Array(9999).fill(['rock', 3, 3]), spots: 'no' }), 'wild.json');
-    there.go(wild.added[0]); assert.equal(to.keep.garden(0).things.length, 40); assert.ok(to.storage.getItem('next:kedi:gardens').length < 5000);
+    there.go(wild.added[0]); assert.equal(to.keep.garden(0).things.length, 40); assert.ok(to.storage.getItem('kedi:gardens').length < 5000);
     for (const text of ['', '{', '7', '{}', '{"format":"garden-cat","worlds":[]}']) assert.throws(() => there.importText(text, 'x.json'), /x\.json/, text);
   }],
   ['each good in each garden', () => {
@@ -286,8 +286,8 @@ export default [
     s.sim.pause(false); s.run(1); assert.ok(s.sim.state.t > t);
   }],
   ['forget everything', () => {
-    const { storage } = player(redrawn()); storage.setItem('next:kedi:me', '{}'); storage.setItem('other', '1');
-    assert.equal(forgetAll(storage), true); assert.deepEqual(storage.keys(), ['other']);
+    const { storage } = player(redrawn()); for (const key of ['kedi:me', 'next:kedi:me', 'kedi', 'other']) storage.setItem(key, '{}');
+    assert.equal(forgetAll(storage), true); assert.deepEqual(storage.keys().sort(), ['kedi', 'other']);
   }],
   ['favourite spots', () => {
     const cat = { ...KEDI, traits: { ...KEDI.traits, friendly: 7 } }, world = fromJSON(STARTERS[0]), seen = [];

@@ -123,7 +123,7 @@ export function forget(keep, id) {
 /** Everything the game knows, the gardens too. */
 export function forgetAll(storage) {
   try {
-    Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((key) => /^(next|garden-cat):/.test(key)).forEach((key) => storage.removeItem(key));
+    Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((key) => /^(kedi|next|garden-cat):/.test(key)).forEach((key) => storage.removeItem(key));
     return true;
   } catch { return false; }
 }

@@ -46,6 +46,8 @@ function randomCat(rnd) {
 }
 
 export default [
+  // Version 1 is frozen since 24 December 2026: codes like these are on paper and in chats. If this test fails the code is wrong, never
+  // the digits. Whatever changes in a record needs a new version, and version 1 must still be read.
   ['the five test cats give the pinned links', () => {
     assert.deepEqual(SAMPLES.map((c) => pack(c)), PINNED);
     assert.equal(linkFor(SAMPLES[0]), 'https://postcardsfromkedi.com/#153217078801362675423038528747245331076930863799229879438499');

@@ -7,7 +7,7 @@ import { pack } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
 
-const [KEDI, BONCUK, DUMAN, ZEYTIN] = SAMPLES, KEY = 'next:kedi:friends';
+const [KEDI, BONCUK, DUMAN, ZEYTIN] = SAMPLES, KEY = 'kedi:friends';
 const fresh = (texts) => { const storage = memoryStorage(texts); return { storage, keep: createKeep(storage) }; };
 const stored = (list) => fresh({ [KEY]: JSON.stringify({ v: 1, list }) });
 

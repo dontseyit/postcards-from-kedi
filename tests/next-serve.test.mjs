@@ -16,11 +16,11 @@ export default [
     fs.mkdirSync(new URL('.', loose), { recursive: true }); fs.writeFileSync(loose, 'mine');
     const site = await serve({ https: false });
     try {
-      const page = await ask(site.port, '/next/?debug');
+      const page = await ask(site.port, '/?debug');
       assert.deepEqual([page.status, page.type], [200, 'text/html; charset=utf-8']);
-      assert.equal((await ask(site.port, '/next')).status, 301, 'a folder without its slash, as GitHub Pages does it');
+      assert.equal((await ask(site.port, '/old')).status, 301, 'a folder without its slash, as GitHub Pages does it');
       for (const path of ['/shots/not-in-git.txt', '/.git/config', '/.claude/settings.local.json', '/../../../../../etc/passwd', '/next/%2e%2e/.git/config', '/next/..%2f.git/config', '//etc/passwd', '/%zz', '/%00', '*', '/constructor']) assert.equal((await ask(site.port, path)).status, 404, path);
-      assert.equal((await ask(site.port, '/next/')).status, 200, 'still running');
+      for (const path of ['/', '/old/', '/next/']) assert.equal((await ask(site.port, path)).status, 200, path);
     } finally { site.close(); fs.rmSync(loose); }
   }],
 ];

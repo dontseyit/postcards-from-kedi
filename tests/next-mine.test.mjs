@@ -8,7 +8,7 @@ import { pack } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
 
-const [KEDI, BONCUK, DUMAN, ZEYTIN] = SAMPLES, ME = 'next:kedi:me', NO_GIFTS = [0, 0, 0, 0, 0, 0];
+const [KEDI, BONCUK, DUMAN, ZEYTIN] = SAMPLES, ME = 'kedi:me', NO_GIFTS = [0, 0, 0, 0, 0, 0];
 const own = (cat, more = {}) => ({ cat, life: { bond: 0, gifts: NO_GIFTS }, sent: false, changed: false, saved: false, offered: null, rest: null, today: { day: 0, did: [] }, ...more });
 /** A browser that owns these cats, the first one out. */
 function home(...cats) {

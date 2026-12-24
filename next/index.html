@@ -2,80 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Postcards from Kedi</title>
-<meta name="description" content="A pixel cat that lives on your device and visits your friends by QR code.">
-<meta property="og:title" content="Postcards from Kedi">
-<meta property="og:description" content="Scan my code, and my cat visits your world.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://postcardsfromkedi.com/">
-<!-- drawn by tests/tools/card.mjs -->
-<meta property="og:image" content="https://postcardsfromkedi.com/card.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Two pixel cats meet in front of a small hut">
-<meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#d1b187">
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/strip.css">
-<!-- every module first.js reaches, so they load side by side; tests/next-page.test.mjs keeps the list right -->
-<link rel="modulepreload" href="js/first.js">
-<link rel="modulepreload" href="../js/content/starters.js">
-<link rel="modulepreload" href="../js/content/lines.js">
-<link rel="modulepreload" href="../js/world/format.js">
-<link rel="modulepreload" href="../js/content/catlib.js">
-<link rel="modulepreload" href="../js/world/recipe.js">
-<link rel="modulepreload" href="../js/core/grid.js">
-<link rel="modulepreload" href="../js/world/query.js">
-<link rel="modulepreload" href="js/travel/record.js">
-<link rel="modulepreload" href="js/travel/tables.js">
-<link rel="modulepreload" href="js/keep/store.js">
-<link rel="modulepreload" href="js/keep/arrive.js">
-<link rel="modulepreload" href="js/keep/mine.js">
-<link rel="modulepreload" href="js/travel/newborn.js">
-<link rel="modulepreload" href="js/travel/look.js">
-<link rel="modulepreload" href="js/travel/parts.js">
-<link rel="modulepreload" href="js/sim/sim.js">
-<link rel="modulepreload" href="js/sim/nav.js">
-<link rel="modulepreload" href="js/sim/creatures.js">
-<link rel="modulepreload" href="js/sim/things.js">
-<link rel="modulepreload" href="js/mind/things.js">
-<link rel="modulepreload" href="../js/core/emitter.js">
-<link rel="modulepreload" href="../js/sim/cat/tuning.js">
-<link rel="modulepreload" href="../js/sim/clock.js">
-<link rel="modulepreload" href="../js/sim/nav.js">
-<link rel="modulepreload" href="../js/sim/cat/needs.js">
-<link rel="modulepreload" href="../js/sim/cat/emotion.js">
-<link rel="modulepreload" href="../js/sim/cat/body.js">
-<link rel="modulepreload" href="../js/sim/cat/brain.js">
-<link rel="modulepreload" href="js/mind/visit.js">
-<link rel="modulepreload" href="js/mind/scenes.js">
-<link rel="modulepreload" href="js/mind/meeting.js">
-<link rel="modulepreload" href="js/mind/day.js">
-<link rel="modulepreload" href="../js/sim/cat/behaviours.js">
-<link rel="modulepreload" href="js/render/scene.js">
-<link rel="modulepreload" href="../js/render/bake.js">
-<link rel="modulepreload" href="../js/content/icons.js">
-<link rel="modulepreload" href="js/ui/strip.js">
-<script type="module" src="js/first.js"></script>
+<!-- the game was tried out here before it moved to the root -->
+<script>location.replace('../' + location.search + location.hash)</script>
 </head>
-<body>
-<div class="garden" data-garden><canvas data-world role="img" aria-label="The garden"></canvas></div>
-<aside class="strip" data-strip><div class="paper">
-  <header><h1 data-name tabindex="-1" dir="auto"></h1><time data-clock></time></header>
-  <div class="today" data-today hidden></div>
-  <ol class="log" data-log></ol>
-  <div class="act" data-act hidden></div>
-  <section class="page" data-page tabindex="-1" hidden></section>
-  <form class="prompt" data-prompt hidden>
-    <label for="word">&gt;</label>
-    <input id="word" aria-label="Type a word, or help" placeholder="Type a word, or help" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" hidden>
-    <span class="answer" data-answer hidden></span>
-  </form>
-  <nav class="words" data-words aria-label="Words" hidden></nav>
-  <p class="unseen" role="status" data-status></p>
-</div></aside>
-<noscript>This page needs JavaScript.</noscript>
-</body>
+<body><a href="../">Postcards from Kedi</a></body>
 </html>

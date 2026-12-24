@@ -1,5 +1,8 @@
 # Postcards from Kedi: product spec for the rebuild
 
+> **This describes the old game, which is at `/old/` since 24 December 2026.** The game at the root is described in
+> [superpowers/specs/2026-12-23-travelling-cats-design.md](superpowers/specs/2026-12-23-travelling-cats-design.md).
+
 This is the plan the rebuild follows. `docs/facts.md` holds what the old engine did, with numbers and
 old line references (`old:NNNN` points into the frozen copy at
 `/private/tmp/claude-502/s/662247854211/scratchpad/old-index.html`). Where this file and the facts
