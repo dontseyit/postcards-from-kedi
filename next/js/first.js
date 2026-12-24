@@ -5,7 +5,7 @@ import { line, GIFT_NAMES } from '../../js/content/lines.js';
 import { cellsFor } from '../../js/world/query.js';
 import { BOND, AWAY } from '../../js/sim/cat/tuning.js';
 import { dayOf, pack } from './travel/record.js';
-import { openStorage, createKeep } from './keep/store.js';
+import { openStorage, createKeep, WORLDS } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
 import { adopt, story, befriend, isHere, leave, warm, keepGift, take, ROOM } from './keep/mine.js';
 import { needsNow, whileAway, DOINGS, MISSED } from './mind/day.js';
@@ -19,6 +19,8 @@ const SAY_GAP = 5000;   // ms between two lines about what the cats do
 
 const debug = new URLSearchParams(location.search), clock = () => Date.now() + (debug.has('debug') ? Number(debug.get('ahead')) || 0 : 0) * 3600e3;   // ?debug&ahead=9: nine hours later, for the checks
 const now = clock(), day = dayOf(now), storage = openStorage(), keep = createKeep(storage);
+/** Somebody who played the old game brings their Kedi along. If that can't be loaded, the next opening tries again. */
+const moved = storage?.getItem(WORLDS) && !keep.me().cats.length ? await import('./keep/old.js').then(({ bringOver }) => bringOver(keep, storage, now)).catch(() => null) : null;
 const arrival = arrive({ hash: location.hash, keep, rnd: Math.random, now }), { mine, guests, owner, news, saved, asked, known, newer, waits } = arrival;
 const visitor = news === 'home' ? null : guests.at(-1) ?? null;
 const past = visitor && story(keep, mine.id, visitor.id, day);
@@ -88,6 +90,8 @@ function greet() {
   if (news !== 'visit') catchUp();
   if (visitor) strip.print(`${visitor.name} is visiting`, true); else strip.print(line(greets ? 'visit.arrive' : 'look', { name: mine.name }), greets);
   if (waits?.kind === 'gift') strip.print(line('gift.leave', { name: mine.name, gift: GIFT_NAMES[waits.gift] }), true);
+  if (moved) strip.print('Your Kedi moved here with you', true);
+  if (moved?.redrawn) strip.print('It looks a little different now. Your drawing is still in its garden', true);
   if (known) strip.print(`${known.name} is already yours`, true);   // it may be asleep, and not in sight
   if (news === 'unread') strip.print(UNREAD, true);
   if (!saved && !owner) strip.print(NOT_KEPT, true);
@@ -183,7 +187,7 @@ requestAnimationFrame((at) => {
 
 if (saved && news && !asked) cleanAddress();   // the visit is stored; keep the link while it isn't, or while a passport waits for its answer
 addEventListener('hashchange', () => location.reload());
-if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival, garden };
+if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival, garden, keep };
 
 greet();
 fit();   // the first picture; last, so everything else is in place if it fails

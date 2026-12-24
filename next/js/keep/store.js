@@ -47,8 +47,8 @@ function readFriend(entry) {
 }
 
 /** Where the old game keeps its worlds; and the name of a garden of the game that nobody has changed yet, with its kind. */
-const WORLDS = 'garden-cat:worlds', SPOTS = 3;
-export const WORLD = 'garden-cat:world:', STARTER = 'starter-';
+const SPOTS = 3;
+export const WORLDS = 'garden-cat:worlds', WORLD = 'garden-cat:world:', STARTER = 'starter-';
 /** What lies in a garden, from storage or a file. Without a list, the usual things. @returns {{things: import('../mind/things.js').Thing[], spots: number[]}} */
 export function readBeside({ things, spots }, world) {
   const lying = Array.isArray(things) ? things.map((t) => ({ kind: t?.[0], x: t?.[1], y: t?.[2] })) : thingsOf(closestStarter(world));

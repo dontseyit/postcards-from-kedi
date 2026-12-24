@@ -530,6 +530,29 @@ async function building() {
   await calm.close();
 }
 
+/** Someone who played the old game: the old page itself fills the storage, and in the new one they find their Kedi. */
+async function oldPlayers() {
+  await Promise.all([['', false], ['', true], [`#${pack(BONCUK)}`, false]].map(async ([hash, redrawn], n) => {
+    const p = await browser.page(), old = `JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('garden-cat:')).sort())`, kedis = `kedi.sim.state.cats.map((c) => c.cat.name + ':' + c.role).join()`, at = `old player ${n + 1}`;
+    await p.go(browser.url); check(`${at}: the old game opens`, await p.until(`document.body.dataset.mode === 'play' && localStorage.getItem('garden-cat:worlds')`));
+    await p.go(`${browser.url}next/codes.html`); await p.until(`document.querySelector('[data-code]')`);        // the same storage, and no game running
+    await p.evaluate(`(() => { const { active } = JSON.parse(localStorage.getItem('garden-cat:worlds')), key = 'garden-cat:world:' + active, w = JSON.parse(localStorage.getItem(key)); w.meta.life = { ...w.meta.life, bond: 64, gifts: { leaf: 2 } }; w.meta.name = 'Our balcony';
+      if (${redrawn}) { const s = w.sprites.find((o) => o.id === w.cat.sit); s.rows = s.rows.map((r, y) => (y > 7 ? r.replaceAll('w', 'm') : r)); } localStorage.setItem(key, JSON.stringify(w)); })()`);
+    const before = await p.evaluate(old);
+    await p.go(next + hash); await p.until(READY); await sleep(700); const log = await p.evaluate(LOG);
+    check(`${at}: Kedi moved here, and it is said${redrawn ? ', with its new look' : ''}`, log.includes('Your Kedi moved here with you') && log.includes('It looks a little different now. Your drawing is still in its garden') === redrawn, log);
+    check(`${at}: their Kedi, their garden, no kitten`, (await p.evaluate(`kedi.garden.world.meta.name`)) === 'Our balcony' && (await p.evaluate(`kedi.arrival.owner`)) && (await p.evaluate(kedis)) === (hash ? 'Kedi:mine,Boncuk:guest' : 'Kedi:mine'), await p.evaluate(kedis));
+    check(`${at}: the bond and the gifts came along`, await p.evaluate(`(({ life }) => life.bond >= 64 && life.gifts[0] === 2)(kedi.keep.me().cats[0])`));
+    check(`${at}: the old game's things are as they were`, (await p.evaluate(old)) === before);
+    await p.shot(`shots/old-${n + 1}.png`);
+    if (hash) check(`${at}: the visit is played`, await p.until(`${BUTTON} === 'Send yours back'`, 15), await p.evaluate(LOG));
+    await p.go(next); await p.until(READY); await sleep(300);
+    check(`${at}: it is said once`, !(await p.evaluate(LOG)).includes('moved here') && (await p.evaluate('kedi.keep.me().cats.length')) === 1);
+    check(`${at}: no page error`, !p.errors.length, p.errors.join('\n'));
+    await p.close();
+  }));
+}
+
 /** A tab that slept for an hour starts a new visit. */
 async function slept() {
   const p = await browser.page({ before: owning(KEDI) });
@@ -598,6 +621,6 @@ async function sizes() {
   }));
 }
 
-const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, lostAndFound, things, hand, slept, comeBack, gardens, building, friends, postcard, sizes].filter((part) => !only || part.name === only);
+const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, lostAndFound, things, hand, slept, comeBack, gardens, building, oldPlayers, friends, postcard, sizes].filter((part) => !only || part.name === only);
 try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();
