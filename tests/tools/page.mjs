@@ -144,6 +144,32 @@ async function today() {
   await p.close();
 }
 
+/** Drawing at every size, a piece of 8 pixels, one of 16, and the cat: the garden stays in sight, and every control can be reached. */
+async function piece() {
+  await Promise.all([[320, 568, 2], [340, 640, 2], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
+    const p = await browser.page({ width, height, dpr, before: owning({ ...SAMPLES[0], style: n % 3 }) });
+    await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
+    const small = await p.evaluate(`(({ world }) => world.byId.get(world.map.find((id) => id && world.byId.get(id).px.length === 64)).name)(kedi.garden)`);
+    for (const [words, what] of [[`draw ${small}`, '8'], ['draw hut', '16'], ['draw', 'cat']]) {
+      const at = `draw ${what} at ${width}×${height}`;
+      await p.evaluate(`document.querySelector('#word').focus()`); await p.type(words); await p.press('Enter');
+      check(`${at}: the easel is there`, await p.until(`document.querySelector('.easel') && !!document.querySelector('.inks') === ${what !== 'cat'} && (${what === 'cat'} || document.querySelector('.easel').dataset.side === '${what}')`, 5));
+      await p.evaluate(`document.activeElement.blur()`); await sleep(300); await p.shot(`shots/piece-${what}-${width}.png`);
+      const seen = await p.evaluate(`(() => {
+        const box = (e) => e.getBoundingClientRect(), strip = box(document.querySelector('[data-strip]')), page = ${PAGE}, all = [...page.querySelectorAll('button, input, select, .easel')], found = { sky: Math.max(strip.top, strip.left), wide: page.scrollWidth - page.clientWidth, away: [], small: 0, colours: !page.querySelector('.inks') || box(page.querySelector('.inks label')).bottom <= box(page).bottom, said: (() => { const a = document.querySelector('[data-answer]'); return a.scrollWidth <= a.clientWidth; })() };
+        for (const e of all) { e.scrollIntoView({ block: 'nearest' }); const r = box(e), o = box(page); if (r.bottom > o.bottom + 1 || r.right > o.right + 1 || r.left < o.left - 1 || (r.top < o.top - 1 && r.height < o.height)) found.away.push(e.getAttribute('aria-label') ?? e.textContent); }
+        found.small = [...page.querySelectorAll('.inks label')].map(box).filter((r) => Math.min(r.width, r.height) < 22).length; page.scrollTop = 0;
+        return found;
+      })()`);
+      check(`${at}: at least 130px of garden`, seen.sky >= 130, seen.sky);
+      check(`${at}: a colour is in sight at once, for the easel takes every finger, and the answer is whole`, seen.colours && seen.said, JSON.stringify(seen));
+      check(`${at}: nothing wider than the paper, everything can be reached, 22px for a colour`, seen.wide <= 0 && !seen.away.length && !seen.small, JSON.stringify(seen));
+    }
+    check(`draw at ${width}×${height}: no page error`, !p.errors.length, p.errors.join('\n'));
+    await p.close();
+  }));
+}
+
 /** Build and the map at every size, one garden after the other: the garden stays in sight, and every good can be reached. */
 async function build() {
   await Promise.all([[320, 568, 2], [360, 780, 3], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
@@ -313,6 +339,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, build, ownerVisited, passports, keyboard, badFrames, still, others, addresses, oldGame, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, build, piece, ownerVisited, passports, keyboard, badFrames, still, others, addresses, oldGame, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

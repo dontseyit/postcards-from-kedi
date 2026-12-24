@@ -7,14 +7,16 @@ import { todayBlocks } from './todaypage.js';
 import { catPage } from './catpage.js';
 import { drawPage, createUndo } from './drawpage.js';
 import { sendPage, savePage } from './sendpage.js';
+import { quoted } from './kit.js';
 import { catsPage, visitorsPage, bringPage, forgetPage, aboutPage, helpPage } from './lists.js';
 
 const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Try again later';
 /** The pages about the garden, with the old game's editor: most visits don't need them. */
 const late = (page) => (...all) => import('./gardenpages.js').then((pages) => pages[page](...all));
+const piecePage = (...all) => import('./piecepage.js').then((page) => page.piecePage(...all));
 
 /**
- * Every word and the page it opens. A page is made anew each time: (app, desk, what followed the word) → its nodes, or a promise of them, or null to show the log.
+ * Every word and the page it opens. A page is made anew each time: (app, desk, what followed the word) → its nodes, or a promise of them, or null to show the log. A promise of undefined changes nothing.
  * @type {Record<string, (app: object, desk: ReturnType<typeof createDesk>, rest: string) => Node[]|Promise<Node[]>|null>}
  */
 export const WORDS = {
@@ -22,7 +24,7 @@ export const WORDS = {
   build: late('buildPage'),
   map: late('mapPage'),
   cat: catPage,
-  draw: drawPage,
+  draw: (app, desk, rest) => (rest ? piecePage : drawPage)(app, desk, rest),
   send: sendPage,
   cats: catsPage,
   visitors: visitorsPage,
@@ -59,17 +61,14 @@ export function parse(text) {
   return { word, rest: word ? typed.slice(word.length + 1) : typed };
 }
 
-export function noWord(text) {
-  const letters = [...text.trim()];
-  return `No word “${letters.slice(0, 12).join('')}${letters.length > 12 ? '…' : ''}”. Try help`;
-}
+export const noWord = (text) => `No word ${quoted(text)}. Try help`;
 
 /** Shows pages, also those that come later, as long as no other was asked for meanwhile. @param {(nodes: Node[]|null, word: string) => void} show @param {(why: string) => void} fail */
 export function lateShow(show, fail) {
   let turn = 0;
   return (page, word) => {
     const mine = ++turn;
-    if (page instanceof Promise) page.then((nodes) => { if (mine === turn) show(nodes, word); }, () => { if (mine === turn) fail(NOT_LOADED); }); else show(page, word);
+    if (page instanceof Promise) page.then((nodes) => { if (mine === turn && nodes !== undefined) show(nodes, word); }, () => { if (mine === turn) fail(NOT_LOADED); }); else show(page, word);
   };
 }
 
@@ -94,8 +93,9 @@ export function createDesk(app) {
     /** Where codes and links lead: the copy of the game this page came from. */
     site: `${location.origin}/`,
     undo: createUndo(),
-    /** What was built, and with what. */
-    built: createUndo(), good: null,
+    /** What was built and drawn in the garden, with what, and the piece that is drawn: its id. */
+    built: createUndo(), good: null, piece: null,
+    drawPiece(id) { desk.piece = id; show(piecePage(app, desk, ''), 'draw'); },
     run(text) {
       const { word, rest } = parse(text);
       if (ACTS[word]) { desk.run('today'); strip.answer(ACTS[word](app)); }

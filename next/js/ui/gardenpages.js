@@ -7,7 +7,7 @@ import { bakePixels } from '../../../js/render/bake.js';
 import { tooBig } from '../../../js/world/store.js';
 import { download } from '../../../js/core/download.js';
 import { openGardens, goods, place, takeAway, copyOf, putBack } from '../keep/garden.js';
-import { namesOf, findPiece } from '../keep/pieces.js';
+import { namesOf, findPiece, newPiece } from '../keep/pieces.js';
 import { THINGS } from '../mind/things.js';
 import { el, act, button, thing, radios, capital } from './kit.js';
 import { again, note } from './lists.js';
@@ -43,7 +43,7 @@ export function stepBack(app, desk) {
 /** What there is to build with: choose one, and tap where it goes. Every change is saved at once. */
 export function buildPage(app, desk, rest) {
   const { strip, sim, garden, world, hold } = app, all = goods(world), names = namesOf(world), W = world.width;
-  const nameOf = ({ word, tile }) => (tile ? names.get(tile) : capital(word)), find = (good) => all.findIndex(({ word, tile }) => word === good?.word && tile === good.tile);
+  const nameOf = ({ word, tile }) => (tile ? names.get(tile) : capital(word)), find = (good) => all.findIndex(({ word, tile }) => (good?.tile ? tile === good.tile : !tile && word === good?.word));   // a piece may have another name by now
   /** What was typed after "build": one of the words, or a piece by its name. */
   const asked = () => { const piece = findPiece(world, rest); return all.find(({ word }) => word === rest) ?? all.find(({ tile }) => tile === piece?.id) ?? all.find(({ word }) => rest.endsWith(` ${word}`)); };
   desk.good = (rest && asked()) || all[Math.max(0, find(desk.good))];
@@ -66,12 +66,22 @@ export function buildPage(app, desk, rest) {
     else { keepChange(app, desk, before); back.disabled = false; }
   }
 
-  const choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: find(desk.good), pick(i) { desk.good = all[i]; },
+  /** An empty piece, on the easel at once. */
+  function fresh() {
+    const before = copyOf(garden), id = newPiece(world);
+    if (!id) { strip.answer('There is no room for it'); return; }
+    keepChange(app, desk, before);
+    if (choice.isConnected) desk.drawPiece(id);
+  }
+
+  const easel = button('Draw it', () => desk.drawPiece(desk.good.tile), 'tag');
+  easel.disabled = !desk.good.tile;
+  const choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: find(desk.good), pick(i) { desk.good = all[i]; easel.disabled = !all[i].tile; },
     options: all.map((good) => ({ name: nameOf(good), looks: [picture(good), el('span', { textContent: nameOf(good) })] })) });
   hold(choice, build);
   strip.answer('Tap where it goes');
   requestAnimationFrame(() => choice.querySelector(':checked')?.closest('label').scrollIntoView({ block: 'nearest' }));   // once it is on the page
-  return [choice, el('div', { className: 'row' }, back, button('Done', () => desk.run('today'), 'tag'))];
+  return [choice, el('div', { className: 'row' }, back, easel, button('New', fresh, 'tag'), button('Done', () => desk.run('today'), 'tag'))];
 }
 
 const INK = { land: '#fbfbf8', wet: '#4b8aa2', tall: '#4d7a5d', line: '#1d1d1b' }, MAP = 240;   // the map's colours, and its CSS pixels at most

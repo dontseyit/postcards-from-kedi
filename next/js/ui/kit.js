@@ -20,6 +20,8 @@ export const button = (label, onclick, className = '') => el('button', { type: '
 export const act = (label, onclick, className = '') => el('div', { className: 'act' }, button(label, onclick, className));
 
 export const capital = (word) => word[0].toUpperCase() + word.slice(1);
+/** What somebody typed, to be said back: not more than fits in a line. */
+export const quoted = (text) => { const letters = [...text.trim()]; return `“${letters.slice(0, 12).join('')}${letters.length > 12 ? '…' : ''}”`; };
 /** Seven bars, `value` of them full. For a screen reader the number is said elsewhere. */
 export const cells = (value) => el('b', { 'aria-hidden': 'true' }, ...Array.from({ length: 7 }, (_, i) => el('u', { className: i < value ? 'on' : '' })));
 

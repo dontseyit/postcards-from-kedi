@@ -9,6 +9,7 @@ import { createUndo } from '../next/js/ui/drawpage.js';
 import { pack, linkFor, PASSPORT } from '../next/js/travel/record.js';
 import { CODE } from '../next/js/count.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
+import { site } from './tools/garden.mjs';
 
 export default [
   ['words', () => {
@@ -46,6 +47,14 @@ export default [
     show(gone.promise); gone.reject(new Error('offline')); await gone.promise.catch(() => {}); await null; await null;
     assert.deepEqual(shown, [['cat'], 'Could not load this. Try again later']);
     show(null); assert.equal(shown.at(-1), null);
+  }],
+  ['draw is the cat, draw pine is the pine', async () => {
+    const said = [], app = { world: site(0).world, mine: SAMPLES[0], strip: { answer: (text) => said.push(text) } };
+    assert.deepEqual(parse('Draw  Pine'), { word: 'draw', rest: 'pine' });
+    assert.throws(() => WORDS.draw(app, { own() { throw new Error('the cat'); } }, ''), /the cat/);
+    const page = WORDS.draw(app, {}, 'abcdefghijklmnop'); assert.ok(page instanceof Promise, 'it loads late');
+    const shown = [], show = lateShow((nodes) => shown.push(nodes), (why) => shown.push(why)); show(['build']); show(page); await page; await null;
+    assert.deepEqual([said, shown], [['No piece called “abcdefghijkl…”'], [['build']]], 'and what was open stays');
   }],
   ['an unknown word is answered, however long', () => {
     assert.equal(noWord('buidl'), 'No word “buidl”. Try help');

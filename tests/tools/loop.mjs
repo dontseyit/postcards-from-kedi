@@ -14,6 +14,7 @@ import { meet } from '../../next/js/mind/meeting.js';
 import { MEETINGS } from '../../next/js/mind/scenes.js';
 import { waiting, whileAway, DOINGS } from '../../next/js/mind/day.js';
 import { dayOf } from '../../next/js/travel/record.js';
+import { lineCells } from '../../js/core/grid.js';
 
 const [KEDI, BONCUK, DUMAN] = SAMPLES;
 /** The clipboard and the share sheet, noted instead of used. globalThis.sheet decides what the person does with the sheet. */
@@ -487,6 +488,76 @@ async function gardens() {
   await p.close();
 }
 
+/** Drawing a piece of the garden: by finger, by keyboard, a new one, a full storage, another tab, and somebody else's file. */
+async function pieces() {
+  const p = await browser.page({ before: `${owning(KEDI)}\n${FULL_LATER}` }), start = async () => { await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await sleep(400); };
+  const W = 'kedi.garden.world.width', px = (id) => p.evaluate(`kedi.garden.world.byId.get('${id}').px`), chosen = `document.querySelector('.goods :checked')?.getAttribute('aria-label')`, back = '.page .side .undo';
+  const press = (text) => p.evaluate(`[...document.querySelectorAll('.page button')].find((b) => b.textContent === '${text}').click()`), key = `'garden-cat:world:' + JSON.parse(localStorage.getItem('garden-cat:worlds')).active`, kept = () => p.evaluate(`localStorage.getItem('garden-cat:worlds') && localStorage.getItem(${key})`);
+  const cell = async (x, y, n = 8) => { const [l, t, w] = await p.evaluate(`(() => { const e = document.querySelector('.easel'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.left, r.top, r.width]; })()`); return [l + (x + 0.5) * w / n, t + (y + 0.5) * w / n]; };
+  const ink = async (n) => { await p.tap(`.inks label:nth-child(${n})`); return p.evaluate(`kedi.garden.world.slots[${n - 2}]?.key ?? null`); };
+  await p.go(next); await start(); await p.evaluate('kedi.sim.pause(true)');
+  /** Every piece of 8 pixels in sight with nothing on or near it: its id, and its tiles; the most common first. */
+  const inSight = () => p.evaluate(`(() => { const { world } = kedi.garden, s = kedi.scene.seen(), w = ${W}, { things, creatures } = kedi.sim.state, busy = [...kedi.sim.taken(), ...[...things, ...creatures].map((t) => Math.floor(t.y) * w + Math.floor(t.x))], found = {};
+    world.map.forEach((id, i) => { const x = i % w, y = Math.floor(i / w); if (id && world.byId.get(id).px.length === 64 && !world.byId.get(id).frames && x > s.x && x < s.x + s.w - 1 && y > s.y + 1 && y < s.y + s.h - 1 && !busy.some((b) => Math.abs(b % w - x) < 3 && Math.abs(Math.floor(b / w) - y) < 3)) (found[id] ??= []).push([x, y]); });
+    return Object.entries(found).sort((a, b) => b[1].length - a[1].length); })()`);
+  const [[id]] = await inSight(), name = await p.evaluate(`kedi.garden.world.byId.get('${id}').name`); let tiles;
+  /** The colours the garden's canvas has at one pixel of the piece, on each of those tiles. */
+  const inGarden = async (x, y) => { await sleep(150); return p.evaluate(`(() => { const c = document.querySelector('[data-world]'), r = c.getBoundingClientRect(), a = kedi.scene.tileAt(r.left, r.top); return ${JSON.stringify(tiles)}.map(([tx, ty]) => [...c.getContext('2d').getImageData(Math.round((tx - a.x) * 16) + ${x * 2 + 1}, Math.round((ty - a.y) * 16) + ${y * 2 + 1}, 1, 1).data].join()); })()`); };
+
+  await type(p, `draw ${name}`); check(`draw ${name}: its easel`, await p.until(`${OPEN} === 'draw' && !!document.querySelector('.inks')`, 5), await p.evaluate(ANSWER));
+  check('it says what changes', (await p.evaluate(ANSWER)).startsWith('Every ') && (await p.evaluate(ANSWER)).endsWith(' here changes'), await p.evaluate(ANSWER));
+  await sleep(1500); tiles = Object.fromEntries(await inSight())[id];                         // the view has moved up from under the paper
+  const before = await px(id), was = await inGarden(4, 4), other = await p.evaluate(`kedi.garden.world.slots.findIndex(({ key }) => key !== kedi.garden.world.background && !kedi.garden.world.byId.get('${id}').px.includes(key))`), colour = await ink(other + 2);
+  await p.drag([await cell(0, 1), await cell(7, 7)]);                                          // in one jump, as a quick finger
+  const line = lineCells(0, 1, 7, 7), after = await px(id);
+  check('a finger draws a line without gaps', line.every(([x, y]) => after[y * 8 + x] === colour) && after.filter((k, i) => k !== before[i]).length <= line.length, after.join());
+  const [mx, my] = line.find(([x]) => x === 4), then = await inGarden(mx, my), text = await kept();
+  check(`in the garden at once, on all ${tiles.length}`, tiles.length > 1 && new Set(then).size === 1 && then[0] !== was[0], `${mx},${my} ${was[0]} ${[...new Set(then)]}`);
+  check('and stored', text && text === await p.evaluate('kedi.garden.text')); await p.shot('shots/pieces-line.png');
+  await p.tap(back); check('one step takes the whole line away', (await px(id)).join() === before.join() && (await kept()) !== text);
+  await ink(1); await p.drag([await cell(0, 3), await cell(7, 3)]); check('the first colour rubs out', (await px(id)).slice(24, 32).every((k) => k === null), (await px(id)).join());
+  await p.drag([await cell(2, 2), [5, 300], await cell(2, 5)]); check('a finger may leave the easel', (await px(id))[42] === null);
+
+  await p.evaluate(`document.querySelector('.easel').focus()`); await ink(other + 2); await p.evaluate(`document.querySelector('.easel').focus()`);
+  await p.press('ArrowRight'); await p.press('ArrowDown'); await p.press('ArrowDown'); const [kx, ky] = await p.evaluate(`document.querySelector('[data-status]') && [...${ANSWER}.matchAll(/\\d+/g)].map((m) => m[0] - 1).reverse()`); await p.press(' ');
+  check('by keyboard: arrows, space, and it is read out', (await px(id))[ky * 8 + kx] === colour && kx === 1 && ky === 2 && /^Row 3, column 2, ./.test(await p.evaluate(ANSWER)) && await p.until(`${STATUS}.includes('Row 3, column 2')`, 2), await p.evaluate(ANSWER));
+  await p.shot('shots/pieces-keys.png');
+
+  /* pictures */
+  const shown = `document.querySelectorAll('.pictures label').length`; await press('One more'); check('one more picture, and it is the one to draw', (await p.evaluate(shown)) === 2 && (await p.evaluate(`document.querySelector('.pictures :checked').getAttribute('aria-label')`)) === 'Picture 2');
+  await ink(other + 2); await p.tap('.easel', [15 / 16, 1 / 16]); check('only that one changes', (await px(id))[7] !== colour && await p.evaluate(`kedi.garden.world.byId.get(kedi.garden.world.byId.get('${id}').frames[1]).px[7] === '${colour}'`));
+  await press('Remove it'); check('and it can go', (await p.evaluate(shown)) === 1 && !(await p.evaluate(`kedi.garden.world.byId.get('${id}').frames`)));
+
+  const last = (await px(id)).join(); await p.reload(); await start(); check('after a reload the drawing is there', (await px(id)).join() === last);
+
+  /* a new one */
+  await word(p, 'Build'); await press('New'); check('New: an empty easel', await p.until(`${OPEN} === 'draw' && kedi.garden.world.byId.get('custom_1')?.px.every((k) => !k)`, 5));
+  await p.tap(back); check('undone while it is open: back to Build', await p.until(`${OPEN} === 'build' && !kedi.garden.world.byId.has('custom_1')`, 5), await p.evaluate(OPEN));
+  await press('New'); await p.until(`${OPEN} === 'draw'`, 5); await ink(4); await p.drag([await cell(1, 1), await cell(6, 6)]); await press('Build');
+  check('Build has it chosen', await p.until(`${OPEN} === 'build' && ${chosen} === 'Piece'`, 5), await p.evaluate(chosen)); await sleep(900);
+  const spot = await p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))], a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 2; y++) for (let x = Math.ceil(s.x) + 1; x < s.x + s.w - 2; x++) if (!kedi.garden.world.map[y * w + x] && !busy.includes(y * w + x)) return [y * w + x, (x + 0.5 - a.x) / (b.x - a.x), (y + 0.5 - a.y) / (b.y - a.y)]; })()`);
+  await p.tap('[data-garden]', spot.slice(1)); check('and a tap puts it there', (await p.evaluate(`kedi.garden.world.map[${spot[0]}]`)) === 'custom_1'); await sleep(200); await p.shot('shots/pieces-new.png');
+  await press('Draw it'); check('Draw it: its easel again', await p.until(`${OPEN} === 'draw'`, 5));
+
+  /* what may go wrong */
+  const good = await kept(); await p.evaluate(`localStorage.setItem('full', '1')`); await p.reload(); await start(); await type(p, `draw ${name}`); await p.until(`!!document.querySelector('.inks')`, 5); await ink(5); await p.drag([await cell(0, 0), await cell(7, 0)]);
+  check('storage is full: said, and what is stored is the last good garden', (await p.evaluate(ANSWER)) === 'This change was not saved' && (await kept()) === good, await p.evaluate(ANSWER));
+  await p.evaluate(`localStorage.removeItem('full')`); await p.reload(); await start(); await type(p, `draw ${name}`); await p.until(`!!document.querySelector('.inks')`, 5);
+  await p.evaluate(`(() => { const other = JSON.parse(kedi.garden.text); other.meta.note = 'another tab'; localStorage.setItem(${key}, JSON.stringify(other)); })()`);
+  await ink(6); await p.drag([await cell(0, 0), await cell(7, 0)]);
+  check('another tab changed the garden: it says so, and saves nothing', await p.until(`${BUTTON} === 'Open it again' && ${PAGE}.hidden && ${LOG}.includes('another tab')`, 3) && (await kept()).includes('another tab'), await p.evaluate(LOG));
+
+  /* a file with as much in it as can be, and a name that is none */
+  await p.evaluate(`(() => { const file = JSON.parse(localStorage.getItem(${key})), own = file.sprites.find((s) => s.id === '${id}');
+    own.name = '<img src onerror=bad()>'; own.frames = ['${id}']; for (let k = 1; k < 64; k++) { file.sprites.push({ ...own, id: 'q' + k, name: 'q', hidden: true, frames: null }); own.frames.push('q' + k); }
+    localStorage.setItem(${key}, JSON.stringify(file)); })()`);
+  await p.reload(); await start(); await p.evaluate(`(async () => { const { addSlot } = await import('/js/world/palette.js'); while (kedi.garden.world.slots.length < 64 && addSlot(kedi.garden.world)); })()`);
+  await type(p, 'draw <img src onerror=bad()>'); check("somebody else's file: all the colours it can have, 64 pictures, and the name is only a name", await p.until(`document.querySelectorAll('.pictures label').length === 64 && document.querySelectorAll('.inks label').length === kedi.garden.world.slots.length + 1 && kedi.garden.world.slots.length > 60`, 5) && !(await p.evaluate(`document.querySelectorAll('img').length`)), await p.evaluate(`[document.querySelectorAll('.pictures label').length, document.querySelectorAll('.inks label').length].join()`));
+  check('nothing is wider than the paper', await p.evaluate(`${PAGE}.scrollWidth <= ${PAGE}.clientWidth`)); await p.shot('shots/pieces-full.png');
+  check('pieces: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
 /** A rock by touch, a drag, a step back, the map, closer and further, time standing still, and a second tab. */
 async function building() {
   const p = await browser.page({ before: owning({ ...KEDI, habit: 7, traits: { curious: 7, lively: 0, bold: 7, friendly: 4, bossy: 0 } }) }), W = 'kedi.garden.world.width', count = 'kedi.garden.things.length';
@@ -678,6 +749,6 @@ async function sizes() {
   }));
 }
 
-const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, oldPlayers, friends, postcard, sizes].filter((part) => !only || part.name === only);
+const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, pieces, oldPlayers, friends, postcard, sizes].filter((part) => !only || part.name === only);
 try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();
