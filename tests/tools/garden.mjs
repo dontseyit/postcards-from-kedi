@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { createSim } from '../../next/js/sim/sim.js';
-import { furniture } from '../../next/js/mind/things.js';
+import { thingsOf } from '../../next/js/mind/things.js';
 import { newborn } from '../../next/js/travel/newborn.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 import STARTERS from '../../js/content/starters.js';
@@ -16,8 +16,8 @@ export const [, BONCUK, DUMAN] = SAMPLES;
 export const styleOf = (world) => STARTERS.findIndex((file) => file.meta.name === world.meta.name);
 export const cell = (c) => `${Math.floor(c.x)},${Math.floor(c.y)}`;
 
-/** A garden with a new kitten and these guests, furnished as in the game. `each` sees the state after every step. */
-export function garden(guests, { world = fromJSON(STARTERS[0]), now = NOON, seed = 1, name = 'Kedi', mine = {}, meeting = 1, things = furniture(styleOf(world)) } = {}) {
+/** A garden with a new kitten and these guests, with the things of the game in it. `each` sees the state after every step. */
+export function garden(guests, { world = fromJSON(STARTERS[0]), now = NOON, seed = 1, name = 'Kedi', mine = {}, meeting = 1, things = thingsOf(styleOf(world)) } = {}) {
   const rnd = mulberry32(seed), kitten = { ...newborn(rnd, 356, guests.at(-1) ?? null), name, ...mine };
   const sim = createSim(world, [{ cat: kitten, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: typeof now === 'function' ? now : () => now, random: rnd, things, meeting });
   const said = [], met = [];

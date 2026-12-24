@@ -11,21 +11,19 @@ export function createThings(list, { w, h, open, time }) {
   const tile = ({ x, y }) => y * w + x, levels = new Uint8Array(w * h);
   for (const t of list) levels[tile(t)] = Math.max(levels[tile(t)], THINGS[t.kind].level);
   const all = list.map((t) => ({ ...t, home: tile(t), level: THINGS[t.kind].level ? 0 : levels[tile(t)] }));
-  const closed = new Set(all.filter((t) => t.kind === 'vase').map(tile));   // also while it is down, so that nobody stands there when it comes back
+  const closed = new Set(all.filter((t) => t.kind === 'pot').map(tile));   // also while it is down, so that nobody stands there when it comes back
   const things = {
     get list() { return all; },
     tile,
     /** How high a cat stands there. */
     level: (i) => levels[i],
     closed: (i) => closed.has(i),
-    /** The tile a shelf hides from view. */
-    hidden: (i) => levels[i + w] === 2,
     has: (thing) => all.includes(thing),
-    /** Room to put something down: flat, in sight and empty. */
-    free: (i) => open(i) && !levels[i] && !closed.has(i) && !things.hidden(i) && !all.some((t) => tile(t) === i),
+    /** Room to put something down: flat and empty. */
+    free: (i) => open(i) && !levels[i] && !closed.has(i) && !all.some((t) => tile(t) === i),
 
-    /** Off the shelf, onto the nearest free tile. */
-    fall(vase) { const i = nearestFree(tile(vase)); if (i >= 0) { put(vase, i); vase.kind = 'fallen'; } },
+    /** Off the stump, onto the nearest free tile. */
+    fall(pot) { const i = nearestFree(tile(pot)); if (i >= 0) { put(pot, i); pot.kind = 'fallen'; } },
     /** Up to n tiles in one direction. @returns {boolean} whether it moved */
     roll(thing, dx, dy, n) {
       let i = tile(thing);
@@ -39,7 +37,7 @@ export function createThings(list, { w, h, open, time }) {
     /** Onto tile i, or the nearest free one. */
     drop(thing, i) { const at = things.free(i) ? i : nearestFree(i); all.push(put(thing, at < 0 ? i : at, 0)); },
     add(kind, i) { const thing = { kind }; things.drop(thing, i); thing.home = tile(thing); return thing; },
-    putBack(thing) { if (thing.kind === 'fallen') thing.kind = 'vase'; put(thing, thing.home); thing.level = levels[thing.home]; },
+    putBack(thing) { if (thing.kind === 'fallen') thing.kind = 'pot'; put(thing, thing.home); thing.level = levels[thing.home]; },
     /** Everything back in its place, and the leaves away. @returns {boolean} whether there was anything to do */
     tidy() {
       const leaves = all.filter((t) => t.kind === 'leaf'), moved = all.filter((t) => ['fallen', 'yarn'].includes(t.kind) && t.home !== tile(t));

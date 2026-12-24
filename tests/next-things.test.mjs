@@ -1,9 +1,9 @@
 // Heights, ways around water, and things a cat can use. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { reach, route } from '../next/js/sim/nav.js';
+import { route } from '../next/js/sim/nav.js';
 import * as copy from '../next/js/sim/creatures.js';
-import { THINGS, furniture } from '../next/js/mind/things.js';
+import { THINGS, thingsOf } from '../next/js/mind/things.js';
 import { garden, walled, NIGHT, BONCUK, DUMAN } from './tools/garden.mjs';
 import { tellings } from './tools/strip.mjs';
 import STARTERS from '../js/content/starters.js';
@@ -44,27 +44,17 @@ export default [
     for (let k = 0; k < 500; k++) {
       const from = pick(rnd, free), to = Math.floor(rnd() * w * h), x = from % w + rnd(), y = Math.floor(from / w) + rnd();
       assert.deepEqual(route(g, x, y, to), live.route(w, h, g.open, x, y, to), `${file.meta.name}: ${from} to ${to}`);
-      if (k % 10) continue;
-      const { dist, order } = bfs(w, h, from, g.open);
-      assert.deepEqual(reach(g, from), { dist, order });
     }
   })],
-  ['a shelf needs a crate beside it', () => {
-    const shelf = (rows) => { const g = ground(rows), i = rows.join('').indexOf('2'); return [reach(g, 0).dist[i], route(g, 0.5, 0.5, i)?.length ?? null]; };
-    assert.deepEqual(shelf(['.....', '..2..', '.....']), [-1, null], 'alone');
-    const [steps, points] = shelf(['.....', '..21.', '.....']);
-    assert.ok(steps === 5 && points >= 2, 'beside a crate');
-    assert.deepEqual(shelf(['...1.', '..2..', '.....']), [-1, null], 'the crate at a corner');
-  }],
   ['no shortcut through a height', () => {
-    const g = gardenOf(STARTERS[0], { '9,7': 1, '8,7': 2, '7,7': 2 }), rnd = mulberry32(5), { order } = reach(g, 9 + 8 * g.w);
+    const g = gardenOf(STARTERS[0], { '9,7': 1, '8,7': 1 }), rnd = mulberry32(5), { order } = bfs(g.w, g.h, 9 + 8 * g.w, g.open);
     const near = order.filter((i) => Math.abs(i % g.w - 8) <= 4 && Math.abs(Math.floor(i / g.w) - 7) <= 4);
     let climbs = 0;
     for (let k = 0; k < 200; k++) {
       const from = pick(rnd, near), to = k % 4 ? pick(rnd, near) : 8 + 7 * g.w, x = from % g.w + 0.5, y = Math.floor(from / g.w) + 0.5;
       tilesOf(g, x, y, route(g, x, y, to)).forEach((i, n, all) => {
         const before = all[n - 1] ?? i, step = Math.abs(i % g.w - before % g.w) + Math.abs(Math.floor(i / g.w) - Math.floor(before / g.w)), up = Math.abs(g.level(i) - g.level(before));
-        assert.ok(g.open(i) && up <= 1 && (!up || step === 1), `from ${from} to ${to}: ${before} to ${i}`);
+        assert.ok(g.open(i) && (!up || step === 1), `from ${from} to ${to}: ${before} to ${i}`);
         climbs += up;
       });
     }
@@ -93,40 +83,40 @@ export default [
     assert.deepEqual(now, places(creatures));
     assert.ok(now.list.length > 0, file.meta.name);
   })],
-  ['the furniture fits', () => STARTERS.forEach((file, style) => {
-    const world = fromJSON(file), things = furniture(style), { width: w, height: h } = world, at = ({ x, y }) => y * w + x, open = (i) => isOpenIdx(world, i), a = catActor(world);
-    assert.deepEqual(things.map((t) => t.kind).sort(), ['crate', 'shelf', 'shelf', 'vase', 'yarn'], file.meta.name);
-    const heights = Object.fromEntries(things.filter((t) => THINGS[t.kind].level).map((t) => [at(t), THINGS[t.kind].level])), vase = at(things.find((t) => t.kind === 'vase'));
+  ['only things of the outdoors, and they fit', () => STARTERS.forEach((file, style) => {
+    const world = fromJSON(file), things = thingsOf(style), { width: w, height: h } = world, at = ({ x, y }) => y * w + x, open = (i) => isOpenIdx(world, i), a = catActor(world);
+    assert.deepEqual(things.map((t) => t.kind).sort(), ['pot', 'rock', 'stump', 'yarn'], file.meta.name);
+    const heights = Object.fromEntries(things.filter((t) => THINGS[t.kind].level).map((t) => [at(t), THINGS[t.kind].level])), pot = at(things.find((t) => t.kind === 'pot'));
     things.forEach((t) => assert.ok(open(at(t)), `${file.meta.name}: ${t.kind}`));
-    assert.equal(heights[vase], 2, 'the vase stands on a shelf');
+    assert.equal(pot, at(things.find((t) => t.kind === 'stump')), 'the pot stands on the stump');
     const from = bfs(w, h, at(a), (i) => open(i) && !heights[i]).order.find((i) => open(i) && !heights[i]);
-    const { dist } = reach({ w, h, open: (i) => open(i) && i !== vase, level: (i) => heights[i] ?? 0 }, from);
-    assert.ok([vase - 1, vase + 1].some((i) => dist[i] > 0 && heights[i] === 2), 'and can be reached from the one beside it');
-    bfs(w, h, from, open).order.forEach((i) => assert.ok(i === vase || dist[i] >= 0, `${file.meta.name}: ${i % w},${Math.floor(i / w)} is cut off`));
+    const { dist } = bfs(w, h, from, (i) => open(i) && i !== pot);
+    assert.ok([pot - 1, pot + 1].some((i) => dist[i] > 0 && heights[i]), 'and can be reached from the rock beside it');
+    bfs(w, h, from, open).order.forEach((i) => assert.ok(i === pot || dist[i] >= 0, `${file.meta.name}: ${i % w},${Math.floor(i / w)} is cut off`));
   })],
   ['it falls and comes back', () => {
     const kinds = (g) => g.sim.state.things.map((t) => t.kind).sort().join(), find = (g, kind) => g.sim.state.things.find((t) => t.kind === kind);
     const pusher = { habit: 0, traits: { curious: 0, lively: 7, bold: 4, friendly: 4, bossy: 7 } };
     for (const style of [0, 1, 2]) for (const how of ['tap', 'tidy', 'morning', 'a day later']) {
       let now = NIGHT;
-      const g = garden([], { world: fromJSON(STARTERS[style]), mine: pusher, now: () => now }), before = structuredClone(g.sim.state.things), vase = find(g, 'vase');
-      assert.equal(vase.level, 2);
-      assert.equal(g.sim.tap(vase.x + 0.5, vase.y + 0.5), false, 'nothing to put back');
+      const g = garden([], { world: fromJSON(STARTERS[style]), mine: pusher, now: () => now }), before = structuredClone(g.sim.state.things), pot = find(g, 'pot');
+      assert.equal(pot.level, 1);
+      assert.equal(g.sim.tap(pot.x + 0.5, pot.y + 0.5), false, 'nothing to put back');
       for (let k = 0; k < 60 && !find(g, 'fallen'); k++) g.run(10);
       g.run(1);
       const down = find(g, 'fallen');
-      assert.ok(down && !find(g, 'vase') && down.level === 0, `garden ${style}: ${kinds(g)}`);
-      assert.ok(Math.abs(down.x - vase.x) + Math.abs(down.y - vase.y) <= 2 && isOpenIdx(g.world, down.y * g.world.width + down.x) && !before.some((t) => t.x === down.x && t.y === down.y), JSON.stringify(down));
+      assert.ok(down && !find(g, 'pot') && down.level === 0, `garden ${style}: ${kinds(g)}`);
+      assert.ok(Math.abs(down.x - pot.x) + Math.abs(down.y - pot.y) <= 2 && isOpenIdx(g.world, down.y * g.world.width + down.x) && !before.some((t) => t.x === down.x && t.y === down.y), JSON.stringify(down));
       if (how === 'tap') { assert.equal(g.sim.tap(down.x + 2.6, down.y + 0.5), false, 'too far off'); assert.equal(g.sim.tap(down.x + 1.4, down.y + 0.5), true); }
       if (how === 'tidy') { assert.equal(g.sim.tidy(), true); assert.equal(g.sim.tidy(), false); }
       if (how === 'morning') now = NIGHT + 11 * 3600e3;
       if (how === 'a day later') now = NIGHT + 24 * 3600e3;   // the same hour: a tab that slept through the morning
       g.run(0.5);
-      const back = find(g, 'vase');
-      assert.ok(back && !find(g, 'fallen') && back.x === vase.x && back.y === vase.y && back.level === 2, `${how}: ${kinds(g)}`);
+      const back = find(g, 'pot');
+      assert.ok(back && !find(g, 'fallen') && back.x === pot.x && back.y === pot.y && back.level === 1, `${how}: ${kinds(g)}`);
     }
   }],
-  ['who pushes the vase off', () => {
+  ['who pushes the pot off', () => {
     const falls = (mine) => Array.from({ length: 40 }, (_, seed) => {
       const g = garden([], { seed, mine: { ...mine, traits: { curious: 4, lively: 4, bold: 4, friendly: 4, bossy: 4, ...mine.traits } } });
       for (let k = 0; k < 600; k++) { g.run(1); if (g.sim.state.things.some((t) => t.kind === 'fallen')) return k; }
@@ -179,7 +169,7 @@ export default [
   ['a line by the owner, or else the word', () => {
     const g = garden([], { mine: { habit: 0 } });
     g.run(600);
-    const may = tellings('use.knock', { name: 'Kedi' }, 'Kedi: pushing the vase off');
+    const may = tellings('use.knock', { name: 'Kedi' }, 'Kedi: pushing the flowerpot off');
     assert.ok(g.said.some((s) => may.includes(s.text)), g.said.map((s) => s.text).join(' / '));
   }],
 ];

@@ -8,7 +8,7 @@ import { dayOf, pack } from './travel/record.js';
 import { openStorage, createKeep } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
 import { adopt, story, befriend, isHere, ROOM } from './keep/mine.js';
-import { furniture } from './mind/things.js';
+import { thingsOf } from './mind/things.js';
 import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
 import { createStrip } from './ui/strip.js';
@@ -24,7 +24,7 @@ const staged = visitor && !asked && (news === 'visit' || !past.today);   // a pa
 const meeting = staged && (news === 'visit' || !owner);                   // the strip waits until the two have met
 
 const world = fromJSON(STARTERS[mine.style]);
-const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { things: furniture(mine.style), meeting: staged ? past.n : null });
+const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { things: thingsOf(mine.style), meeting: staged ? past.n : null });
 let height = null;                                       // the last meeting at its best, for the picture
 sim.on('moment', (state) => { height = { state, other: visitor, date: new Date() }; });
 const moment = () => height ?? { state: sim.state, other: guests.at(-1) ?? null, date: new Date() };

@@ -52,10 +52,10 @@ try {
   const page = await browser.page({ width: 400, height: 300, dpr: 1 });
   await page.go(`${browser.url}next/codes.html`); await page.until(`document.readyState === 'complete'`);
   const made = await page.evaluate(`(async () => {
-    const [{ picture }, { codeCanvas }, { createSim }, { furniture }, { default: STARTERS }, { fromJSON }] = await Promise.all(['/next/js/render/picture.js', '/next/js/ui/kit.js', '/next/js/sim/sim.js', '/next/js/mind/things.js', '/js/content/starters.js', '/js/world/format.js'].map((f) => import(f)));
+    const [{ picture }, { codeCanvas }, { createSim }, { thingsOf }, { default: STARTERS }, { fromJSON }] = await Promise.all(['/next/js/render/picture.js', '/next/js/ui/kit.js', '/next/js/sim/sim.js', '/next/js/mind/things.js', '/js/content/starters.js', '/js/world/format.js'].map((f) => import(f)));
     const text = async (blob) => (await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(blob); })).split(',')[1];
     return Promise.all(${JSON.stringify(any)}.map(async (cat, i, all) => {
-      const world = fromJSON(STARTERS[i % 3]), other = all[(i + 1) % all.length], sim = createSim(world, [{ cat, role: 'mine' }, { cat: other, role: 'guest' }], { things: furniture(i % 3), now: () => new Date(2026, 11, 24, i < 5 ? 13 : 23).getTime() });
+      const world = fromJSON(STARTERS[i % 3]), other = all[(i + 1) % all.length], sim = createSim(world, [{ cat, role: 'mine' }, { cat: other, role: 'guest' }], { things: thingsOf(i % 3), now: () => new Date(2026, 11, 24, i < 5 ? 13 : 23).getTime() });
       let state = null; sim.on('moment', (s) => { state = s; });
       for (let k = 0; k < 300 && !state; k++) sim.update(0.1);
       const blob = await picture({ world, state, cat, other, day: 357, date: new Date(2026, 11, 24), code: codeCanvas({ cat }, { site: '${SITE}' }), site: '${SITE}' }), image = await createImageBitmap(blob);

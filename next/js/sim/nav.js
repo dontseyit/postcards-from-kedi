@@ -1,30 +1,13 @@
 // Ways through the garden for a cat: as in js/sim/nav.js, and it knows heights and tiles that a cat would rather not walk
-// on. A cat steps up or down one level at a time, and only straight ahead, never across a corner. On flat ground where
-// every tile costs the same it finds the very same ways.
+// on. A cat steps up or down only straight ahead, never across a corner. On flat ground where every tile costs the same it
+// finds the very same ways.
 
-import { N4 } from '../../../js/core/grid.js';
 import { clearLine } from '../../../js/sim/nav.js';
 
-/** @typedef {{w:number, h:number, open:(i:number) => boolean, level:(i:number) => 0|1|2, cost:(i:number) => number}} Ground cost is 1 or more */
+/** @typedef {{w:number, h:number, open:(i:number) => boolean, level:(i:number) => 0|1, cost:(i:number) => number}} Ground cost is 1 or more */
 
 const SQRT2 = Math.SQRT2;
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, SQRT2], [1, -1, SQRT2], [-1, 1, SQRT2], [-1, -1, SQRT2]];
-
-/**
- * How many steps it is to each tile, and the tiles in that order. The start counts even when it isn't open.
- * @param {Ground} ground @param {number} from
- * @returns {{dist: Int32Array, order: number[]}} dist -1 is out of reach
- */
-export function reach({ w, h, open, level }, from) {
-  const dist = new Int32Array(w * h).fill(-1), order = [from];
-  dist[from] = 0;
-  for (const i of order) for (const [dx, dy] of N4) {   // it grows while it is read
-    const x = i % w + dx, y = Math.floor(i / w) + dy, j = y * w + x;
-    if (x < 0 || y < 0 || x >= w || y >= h || dist[j] !== -1 || !open(j) || Math.abs(level(j) - level(i)) > 1) continue;
-    dist[j] = dist[i] + 1; order.push(j);
-  }
-  return { dist, order };
-}
 
 /** A* from one tile to another. @returns {number[]|null} the tiles after the start */
 function astar({ w, h, open, level, cost }, from, to) {
@@ -69,8 +52,7 @@ function astar({ w, h, open, level, cost }, from, to) {
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const j = ny * w + nx;
       if (closed[j] || !open(j)) continue;
-      if (dx && dy) { if ([j, y * w + nx, ny * w + x].some((k) => !open(k) || level(k) !== here)) continue; }   // no corner is cut
-      else if (Math.abs(level(j) - here) > 1) continue;
+      if (dx && dy && [j, y * w + nx, ny * w + x].some((k) => !open(k) || level(k) !== here)) continue;   // no corner is cut
       const ng = g[i] + length * cost(j);
       if (ng < g[j]) { g[j] = ng; prev[j] = i; push(ng + left(j), j); }
     }

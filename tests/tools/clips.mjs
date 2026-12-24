@@ -1,8 +1,8 @@
 // Films the first 30 seconds of five visits, to ask people what kind of cat they see: node tests/tools/clips.mjs writes
 // shots/clips/a.mp4 to e.mp4. The visitors look the same, in the same garden with the same kitten and the same luck; one
 // trait at the end of its scale is all that sets each apart. The answers are printed here and are not in the pictures.
-// With --samples it films the five sample cats as they are instead, each on its first visit to a new kitten in a furnished
-// garden, as 1-kedi.mp4 to 5-şeker.mp4. Needs ffmpeg.
+// With --samples it films the five sample cats as they are instead, each on its first visit to a new kitten in the garden
+// of the game, as 1-kedi.mp4 to 5-şeker.mp4. Needs ffmpeg.
 
 import fs from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
@@ -16,20 +16,20 @@ const SECONDS = 30, FPS = 30, BATCH = 60, DIR = 'shots/clips';
 const MIDDLE = { curious: 4, lively: 4, bold: 4, friendly: 4, bossy: 4 }, called = ({ traits }) => { const { trait, high } = natureOf(traits); return `${trait} ${high ? 'high' : 'low'}`; };
 /** name → who comes, to whom (what is fixed about the kitten), whether there are things, and the luck. */
 const CLIPS = process.argv.includes('--samples')
-  ? Object.fromEntries(SAMPLES.map((cat, i) => [`${i + 1}-${cat.name.toLowerCase()}`, { visitor: cat, kitten: {}, furnished: true, seed: i + 1 }]))
+  ? Object.fromEntries(SAMPLES.map((cat, i) => [`${i + 1}-${cat.name.toLowerCase()}`, { visitor: cat, kitten: {}, seed: i + 1 }]))
   : Object.fromEntries(Object.entries({ a: ['bossy', 7], b: ['curious', 7], c: ['bold', 0], d: ['lively', 7], e: ['friendly', 7] })
-    .map(([name, [trait, value]]) => [name, { visitor: { ...SAMPLES[2], habit: 0, traits: { ...MIDDLE, [trait]: value } }, kitten: { traits: MIDDLE, habit: 0 }, furnished: false, seed: 1 }]));
+    .map(([name, [trait, value]]) => [name, { visitor: { ...SAMPLES[2], habit: 0, traits: { ...MIDDLE, [trait]: value } }, kitten: { traits: MIDDLE, habit: 0 }, bare: true, seed: 1 }]));
 
 if (spawnSync('ffmpeg', ['-version']).error) { console.error('This needs ffmpeg: brew install ffmpeg'); process.exit(1); }
 
 /** Runs in the page: sets up one visit and gives `film(n)`, the next n frames as PNG. Drawn as the game draws it, on a phone's scale. */
-const STAGE = async ({ visitor, kitten: fixed, furnished, seed }, fps) => {
-  const [{ createSim }, { createScene }, { newborn }, { furniture }, { dayOf }, { default: STARTERS }, { fromJSON }, { mulberry32 }] = await Promise.all([
+const STAGE = async ({ visitor, kitten: fixed, bare, seed }, fps) => {
+  const [{ createSim }, { createScene }, { newborn }, { thingsOf }, { dayOf }, { default: STARTERS }, { fromJSON }, { mulberry32 }] = await Promise.all([
     '/next/js/sim/sim.js', '/next/js/render/scene.js', '/next/js/travel/newborn.js', '/next/js/mind/things.js', '/next/js/travel/record.js',
     '/js/content/starters.js', '/js/world/format.js', '/js/core/rng.js'].map((file) => import(file)));
   const noon = new Date(2026, 11, 24, 13).getTime(), day = dayOf(noon), random = mulberry32(seed), world = fromJSON(STARTERS[0]);
   const kitten = { ...newborn(mulberry32(seed), day), ...fixed };
-  const sim = createSim(world, [{ cat: kitten, role: 'mine' }, { cat: visitor, role: 'guest' }], { now: () => noon, random, things: furnished ? furniture(0) : [] });
+  const sim = createSim(world, [{ cat: kitten, role: 'mine' }, { cat: visitor, role: 'guest' }], { now: () => noon, random, things: bare ? [] : thingsOf(0) });
   sim.on('over', ({ outcome }) => { globalThis.outcome = outcome; });
   const canvas = document.createElement('canvas'), scene = createScene(canvas, world, { day, reduced: false }), dpr = 2;
   scene.resize({ width: 360, height: 480, dpr, zoom: 'arrival', inset: { top: 0, right: 0, bottom: 0, left: 0 } });

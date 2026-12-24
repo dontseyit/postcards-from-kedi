@@ -70,15 +70,15 @@ export default [
     g.run(30, ({ cats: [mine, guest] }) => { if (!over.length && Math.hypot(mine.x - guest.x, mine.y - guest.y) < 0.6) both++; });
     assert.ok(both <= 5, `${where}: ${both / 10} s in one tile`);   // passing by is fine
   })],
-  ['one swat at most, and only from a bossy cat or in a stand-off', () => [true, false].forEach((furnished) => everywhere(EXTREMES, ({ sim, run }, where) => {
-    let swats = 0, since = null, outcome = ''; sim.on('over', (e) => { outcome = e.outcome; });   // whether the vase was down when the paw went out
+  ['one swat at most, and only from a bossy cat or in a stand-off', () => [true, false].forEach((bare) => everywhere(EXTREMES, ({ sim, run }, where) => {
+    let swats = 0, since = null, outcome = ''; sim.on('over', (e) => { outcome = e.outcome; });   // whether the pot was down when the paw went out
     run(60, ({ cats: [, guest], things }) => {
       const down = things.some((t) => t.kind === 'fallen');
-      if (guest.pose === 'swat') since ??= { down }; else if (since) { if (since.down === down) swats++; since = null; }   // or else it was meant for the vase
+      if (guest.pose === 'swat') since ??= { down }; else if (since) { if (since.down === down) swats++; since = null; }   // or else it was meant for the pot
     });
     assert.ok(swats <= 1 && (swats === 0 || outcome === 'stand-off' || sim.state.cats[1].cat.traits.bossy === 7), `${where}: ${swats}`);
-    if (!furnished && sim.state.cats[1].cat.traits.bossy === 7) assert.equal(swats, 1, where);
-  }, furnished ? {} : { things: [] }))],
+    if (bare && sim.state.cats[1].cat.traits.bossy === 7) assert.equal(swats, 1, where);
+  }, bare ? { things: [] } : {}))],
   ['a cat that was shoved away keeps its distance', () => everywhere([only('bossy', 7)], (g, where) => {
     const { met } = listen(g); let shoved = false, near = 0;
     g.run(14.2, ({ cats: [mine, guest] }) => {

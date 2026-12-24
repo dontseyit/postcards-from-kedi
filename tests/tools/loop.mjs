@@ -336,7 +336,7 @@ async function lostAndFound() {
   for (const q of [p, two]) { check('lost and found: no page error', !q.errors.length, q.errors.join('\n')); await q.close(); }
 }
 
-/** A fish by button, everything in its place by word, and the vase by a finger. */
+/** A fish by button, everything in its place by word, and the pot by a finger. */
 async function things() {
   const p = await browser.page({ before: owning({ ...KEDI, habit: 0, traits: { curious: 0, lively: 7, bold: 7, friendly: 0, bossy: 7 } }) }), kinds = `kedi.sim.state.things.map((t) => t.kind).join()`;
   const push = (label) => p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === '${label}').click()`);
@@ -351,15 +351,15 @@ async function things() {
   check('Play: the yarn is close, and the cat goes to it', await p.until(`['Here is the yarn', 'The yarn is there already'].includes(${ANSWER}) && kedi.sim.state.things.some((t) => t.kind === 'yarn')`, 2), await p.evaluate(ANSWER));
   await sleep(1500); await p.shot('shots/things-play.png');
 
-  /** Time passes until the vase is down, and the cat has come to rest in the picture. */
+  /** Time passes until the pot is down, and the cat has come to rest in the picture. */
   const knock = async () => { await p.evaluate(`(() => { for (let k = 0; k < 6000 && !${kinds}.includes('fallen'); k++) kedi.sim.update(0.1); })()`); await sleep(1200); };
   await knock(); await p.shot('shots/things-fallen.png');
   const at = await p.evaluate(`(() => { const v = kedi.sim.state.things.find((t) => t.kind === 'fallen'), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(v.x + 0.5 - a.x) / (b.x - a.x), (v.y + 0.7 - a.y) / (b.y - a.y)]; })()`);
-  check('the vase on the ground is in sight', at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 0.7, at.join());
+  check('the pot on the ground is in sight', at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 0.7, at.join());
   await p.tap('[data-garden]', [Math.min(0.98, at[0]), at[1]]);
-  check('a finger on it puts it back', await p.until(`${kinds}.includes('vase') && !${kinds}.includes('fallen')`, 2), await p.evaluate(kinds));
+  check('a finger on it puts it back', await p.until(`${kinds}.includes('pot') && !${kinds}.includes('fallen')`, 2), await p.evaluate(kinds));
   await knock(); await type(p, 'tidy');
-  check('tidy, typed: everything is in its place', await p.until(`${kinds}.includes('vase') && ${ANSWER} === 'Everything is in its place'`, 2), await p.evaluate(`[${kinds}, ${ANSWER}].join()`));
+  check('tidy, typed: everything is in its place', await p.until(`${kinds}.includes('pot') && ${ANSWER} === 'Everything is in its place'`, 2), await p.evaluate(`[${kinds}, ${ANSWER}].join()`));
   check('things: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
 }

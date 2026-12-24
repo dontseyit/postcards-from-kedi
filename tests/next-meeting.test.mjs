@@ -31,7 +31,7 @@ function visit({ guest, mine, n }, { file, seed = 1, ...more } = {}) {
   g.run(31, (state) => { sound(g.world, state, guest.name); seen.push({ t: state.t, cats: state.cats.map(({ x, y, pose, holds }) => ({ x, y, pose, holds })), things: state.things.map((t) => t.kind) }); });
   return { ...heard, seen, said: g.said };
 }
-/** Swats at a cat, not at the vase. */
+/** Swats at a cat, not at the pot. */
 function swats(seen, k) {
   let n = 0, since = null;
   for (const { cats, things } of seen) {

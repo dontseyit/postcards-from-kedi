@@ -232,10 +232,11 @@ The current decision model is kept: each possible action gets a score, the cat c
 - **A list of cats.** Each cat owns its needs, feelings and timers. At most three share a garden: yours and two visitors.
 - **Four needs:** food, play, rest, company. They set the cat's rhythm and never fall below a comfortable floor. The world can meet all of them without the player.
 - **Things advertise their uses.** One table says what each object offers, what need it fills, which traits raise or lower it, and its effect. A new object is one row. The effects are a closed list: fall, take, eaten.
-- **Height.** Every tile is at level 0, 1 or 2. A cat steps between neighbouring tiles that differ by at most one level, so a high shelf needs a crate beside it. A knocked-off thing lands on the nearest free tile, a tap puts it back, and everything is back the next morning.
+- **It is an outdoor world.** No furniture: nothing that belongs in a house stands in a garden (the owner's rule, 24 December 2026).
+- **Height.** A rock or a stump is one step up from the ground, and a cat steps up or down only straight ahead. A knocked-off thing lands on the nearest free tile, a tap puts it back, and everything is back the next morning.
 - **Places attract or repel.** Beside water costs more to walk through, less for a curious cat. Cats visibly go around ponds.
 
-**Things a cat uses at launch:** water, bowl, fish, home, hiding place, yarn, crate, shelf, vase. **Build places:** water, pine, tree, flower, fish, yarn, crate, shelf, vase, and clear.
+**Things a cat uses at launch:** water, bowl, fish, home, hiding place, yarn, rock, and a flowerpot on a stump. **Build places:** water, pine, tree, flower, fish, yarn, rock, stump, flowerpot, and clear.
 
 **Creatures stay.** Butterflies, crabs and the rest keep their rules, and cats still watch, chase or fear them. They react to the nearest cat.
 
@@ -349,7 +350,7 @@ Each step ends with something to open on a phone and judge.
   Passed on 24 December 2026, on the owner's word; the answers per clip were not written down.
 - Before printing anything: three phones, on paper at 3 cm and 5 cm.
 
-**Automatic checks:** record round trip on random cats; at least 99.99% of single wrong digits rejected; one pinned link per version; meetings equal from both sides and matching a stored table of 20 pairs; every pair friendly within 12 meetings; a lone shelf unreachable; no nap in a visitor's first two minutes; one migration test per starter world and one for a customised world; the budgets above; codes decoded with Vision.
+**Automatic checks:** record round trip on random cats; at least 99.99% of single wrong digits rejected; one pinned link per version; meetings equal from both sides and matching a stored table of 20 pairs; every pair friendly within 12 meetings; no nap in a visitor's first two minutes; one migration test per starter world and one for a customised world; the budgets above; codes decoded with Vision.
 
 ## 13. Risks
 

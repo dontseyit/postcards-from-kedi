@@ -116,12 +116,12 @@ function canSteal(ctx, thing) {
 const strength = (ctx, trait) => (trait === 'hungry' ? ctx.needs.hunger / 100 : ctx.cat.traits[trait] / 7);
 
 /** The thing here that this cat would most like to use that way. @returns {{thing: object, score: number, steps: number}|null} */
-export function offer(ctx, name, worth = () => 0) {
+export function offer(ctx, name) {
   const use = USES[name], keen = use.base * (1 + Object.entries(use.traits).reduce((sum, [trait, weight]) => sum + weight * strength(ctx, trait), 0));
   let top = null;
   for (const thing of ctx.things.list) {
     if (!THINGS[thing.kind].offers.includes(name) || (name === 'steal' && !canSteal(ctx, thing))) continue;
-    const place = nearestPlace(ctx, use, thing), steps = place < 0 ? -1 : ctx.dist()[place], score = keen / (1 + steps / 8) + worth(thing);
+    const place = nearestPlace(ctx, use, thing), steps = place < 0 ? -1 : ctx.dist()[place], score = keen / (1 + steps / 8);
     if (steps >= 0 && (!top || score > top.score)) top = { thing, steps, score };
   }
   return top;
@@ -156,12 +156,12 @@ function using(name, thing, { sec = USES[name].sec, gait = 'walk', times = USES[
   return Array.from({ length: times }, (_, k) => once(!k)).flat();
 }
 /** The same, when the way there takes no longer than `within` seconds. @returns {object[]|null} */
-export function soon(ctx, name, within = Infinity, more = {}, worth) {
-  const found = offer(ctx, name, worth);
+export function soon(ctx, name, within = Infinity, more = {}) {
+  const found = offer(ctx, name);
   return found && found.steps / GAIT.trot <= within ? using(name, found.thing, { gait: 'trot', ...more }) : null;
 }
-/** Up to the highest seat there is. */
-export const climb = (ctx, within, sec) => soon(ctx, 'perch', within, { sec }, (thing) => 10 * THINGS[thing.kind].level);
+/** Up to the nearest high seat. */
+export const climb = (ctx, within, sec) => soon(ctx, 'perch', within, { sec });
 
 /* ---------- signs between two cats in a story ---------- */
 
@@ -204,10 +204,10 @@ const run = () => [then((ctx) => { const { run: me } = ctx.brain; me.laps = (me.
   walk((ctx, other) => best(ctx, (_, d) => d >= 5 && d <= 8, (i, d) => (d < other.dist()[i] ? 2 : 0) + (apart(ctx, i, other) <= 6 ? 1 : 0)), 'dash', 'tailup'), hold('crouch', 3, { until: near(2) })];
 /** After the other cat, once it is off on that lap. */
 const follow = (lap) => [hold('crouch', 2, { until: (_, other) => other.brain.run?.laps >= lap }), hold('crouch', 0.3), walk(after, 'trot', 'tailup'), hold('sit', 0.3)];
-/** Half hidden by a crate, or beside a hiding place. */
+/** Half hidden by a rock or a stump, or beside a hiding place. */
 function cover(ctx, other) {
-  const hides = new Set(ctx.targets('hide')), crate = (i) => ctx.things.level(i + ctx.w) === 1;
-  const den = best(ctx, (i, d) => (hides.has(i) || crate(i)) && d <= 5 && apart(ctx, i, other) >= 2, (i, d) => (crate(i) ? 5 : 0) - d);
+  const hides = new Set(ctx.targets('hide')), behind = (i) => ctx.things.level(i + ctx.w) === 1;
+  const den = best(ctx, (i, d) => (hides.has(i) || behind(i)) && d <= 5 && apart(ctx, i, other) >= 2, (i, d) => (behind(i) ? 5 : 0) - d);
   return den >= 0 ? den : outOfTheWay(ctx, other);
 }
 const oneStepOut = (ctx, other) => best(ctx, (i, d) => d === 1 && apart(ctx, i, other) >= 2, (i) => -apart(ctx, i, other));
