@@ -3,7 +3,7 @@
 // makeCat, so it offers exactly what they ask for. No DOM, no timers.
 
 import { createEmitter } from '../../../js/core/emitter.js';
-import { N4 } from '../../../js/core/grid.js';
+import { bfs, N4 } from '../../../js/core/grid.js';
 import { CAT_TAGS, cellsFor, catActor, sprite, spriteAt, isOpenIdx, inBounds, hasTag } from '../../../js/world/query.js';
 import { line } from '../../../js/content/lines.js';
 import { STEP, MAX_FRAME, EMOTION, MARK, SCARY, PAUSE } from '../../../js/sim/cat/tuning.js';
@@ -15,25 +15,29 @@ import { createBody, setRoute, stop, advance, stepOf } from '../../../js/sim/cat
 import { createBrain } from '../../../js/sim/cat/brain.js';
 import { reach, route } from './nav.js';
 import { createCreatures, habitatFields, stepCreatures } from './creatures.js';
+import { createThings } from './things.js';
 import { PARTS, behavioursFor, oldTraits, visitPlan } from '../mind/visit.js';
 import { shownName } from '../travel/record.js';
 
 const AWAKE = 120;                     // seconds during which nobody naps, so that nobody sleeps through a visit
 const cheb = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-const SHORE = 1.5;                     // how much more a tile beside water costs the least curious cat
+const SHORE = 1.5, HIDDEN = 3, UP = 8; // how much more a tile beside water costs the least curious cat; what one behind a shelf costs, and one on top of a thing, which is no way to anywhere else
+const NEAR = 3;                        // steps from my cat at which Feed and Play put things
 const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
 
 /**
  * @param {object} world from format.fromJSON
  * @param {{cat: import('../travel/record.js').Cat, role: 'mine'|'guest'}[]} residents mine first, the newest guest last
+ * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[]}} [o]
  */
-export function createSim(world, residents, { now = Date.now, random: rnd = Math.random } = {}) {
+export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: furniture = [] } = {}) {
   const W = world.width, H = world.height, events = createEmitter();
-  const openTile = (i) => isOpenIdx(world, i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
+  const openGround = (i) => isOpenIdx(world, i), things = createThings(furniture, { w: W, h: H, open: openGround, time: () => t + acc });
+  const openTile = (i) => openGround(i) && !things.closed(i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
   const cells = Object.fromEntries([...CAT_TAGS, 'home'].map((tag) => [tag, cellsFor(world, tag)]));
   const hab = habitatFields(world), creatures = createCreatures(world, rnd);
   /** The ground as one cat sees it: the less curious, the wider its way around water. */
-  const shore = new Set(cells.water), groundFor = (open, curious = 7) => ({ w: W, h: H, open, level: () => 0, cost: (i) => (shore.has(i) ? 1 + SHORE * (1 - curious / 7) : 1) });
+  const shore = new Set(cells.water), groundFor = (open, curious = 7) => ({ w: W, h: H, open, level: things.level, cost: (i) => (things.level(i) ? UP : things.hidden(i) ? HIDDEN : shore.has(i) ? 1 + SHORE * (1 - curious / 7) : 1) });
   const called = (s) => (s?.name || '').toLowerCase();
   let t = 0, acc = 0, phase = phaseAt(now());
 
@@ -44,7 +48,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     const ground = () => groundFor(c.open, cat.traits.curious);
     const traits = oldTraits(cat), body = createBody(xOf(at) + 0.5, yOf(at) + 0.5);
     const c = {
-      cat, role, traits, body, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0,
+      cat, role, traits, body, things, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0,
+      floor: 0, lift: 0, pLift: 0, leaping: false, holds: null, holdsFor: null,   // the height it stands on, how high it is just now; what it carries, and during which run
       em: createEmotion(), brain: createBrain(behavioursFor(residents.length > 1 ? AWAKE : 0)),
       needs: { energy: 85, hunger: 20, thirst: 25, fun: 70, love: 65 }, flags: {}, novel: [], items: {}, carry: null, wish: null,
       w: W, h: H, world, creatures, rnd,
@@ -58,7 +63,11 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       open: (i) => openTile(i) && !cats.some((o) => o !== c && o.place() === i),
       flow() {
         const from = c.cell();
-        if (flow?.from !== from || t - flow.t > 1) flow = { from, t, ...reach(ground(), from) };
+        if (flow?.from !== from || t - flow.t > 1) {
+          const { dist, order } = reach(ground(), from);
+          order.filter(things.hidden).forEach((i) => { dist[i] = -1; });      // nobody goes where it can't be seen; walking past is fine
+          flow = { from, t, dist, order: order.filter((i) => !things.hidden(i)) };
+        }
         return flow;
       },
       dist: () => c.flow().dist, reachable: () => c.flow().order,
@@ -78,7 +87,10 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       say(key, vars) {
         const text = line(key, { name: shownName(cat, residents[0].cat), ...vars }, rnd);
         if (text) events.emit('say', { id: cat.id, text: text.replace(/(^|[.!?] )(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase()) });  // "the other Kedi" may open a sentence
+        return !!text;
       },
+      /** Begins something new: a line by the owner if there is one, or else its name and the word for it. */
+      tell(key, word) { if (!c.say(key)) events.emit('say', { id: cat.id, text: `${shownName(cat, residents[0].cat).replace(/^t/, 'T')}: ${word}` }); },
       sayAt(key, tag) {
         const zone = world.zones.find((z) => z.id === world.zoneMap[c.cell()] && z.tags?.includes(tag)), thing = c.thingBy(tag);
         if (zone) c.say(`${key}In`, { spot: zone.name }); else if (thing) c.say(`${key}By`, { thing }); else c.say(key);
@@ -89,17 +101,35 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
         if (points) setRoute(body, points, gait);
         return !!points;
       },
+      /** Along its way. To a point at another height it leaps, and rises or sinks as it goes. */
+      move(dt) {
+        const ahead = [...body.route], moved = advance(body, dt), passed = ahead[ahead.length - body.route.length - 1], next = body.route[0];
+        const heightAt = ([x, y]) => things.level(Math.floor(y) * W + Math.floor(x));
+        c.walking = true; c.moved += moved;
+        if (passed) c.floor = heightAt(passed);
+        const to = next ? heightAt(next) : c.floor;
+        c.leaping = to !== c.floor;
+        c.lift = c.leaping ? c.floor + (to - c.floor) * (1 - Math.min(1, Math.hypot(next[0] - body.x, next[1] - body.y))) : c.floor;
+        return moved;
+      },
       walk(dt, task) {
         c.walking = true;
         if (!body.route.length) return 'arrived';
-        if (task.pauses && body.pause <= 0 && body.route.length > 1 && rnd() < PAUSE.perSec * traits.curious * dt) body.pause = PAUSE.min + rnd() * (PAUSE.max - PAUSE.min);
-        const moved = advance(body, dt);
-        c.moved += moved;
+        if (task.pauses && !c.leaping && body.pause <= 0 && body.route.length > 1 && rnd() < PAUSE.perSec * traits.curious * dt) body.pause = PAUSE.min + rnd() * (PAUSE.max - PAUSE.min);
+        const moved = c.move(dt);
         body.pose = body.pause > 0 ? 'crouch' : 'walk';
         if (task.funPerTile) amuse(c.needs, task.funPerTile * moved);
         if (task.funPerSec) amuse(c.needs, task.funPerSec * dt);
         if (!openTile(c.cell())) { stop(body); return 'blocked'; }
         return body.route.length ? 'moving' : 'arrived';
+      },
+
+      hold(thing) { c.layDown(); things.take(thing); c.holds = thing; c.holdsFor = c.brain.run; },
+      /** Down with what it carries, in front of it if there is room. */
+      layDown() {
+        if (!c.holds) return;
+        const x = c.cx() + body.face, front = c.cy() * W + x;
+        things.drop(c.holds, x >= 0 && x < W && things.free(front) ? front : c.cell()); c.holds = null;
       },
 
       scared: () => ['flee', 'scared'].includes(c.brain.current?.id),
@@ -124,8 +154,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   /* ---------- the start: mine where the garden puts it, guests a few steps away and in view ---------- */
 
   function places() {
-    const a = catActor(world), wanted = a && inBounds(world, a.x, a.y) ? a.y * W + a.x : 0;
-    const mine = reach(groundFor(() => true), wanted).order.find(openTile) ?? wanted, { dist, order } = reach(groundFor(openTile), mine), taken = [mine];
+    const a = catActor(world), wanted = a && inBounds(world, a.x, a.y) ? a.y * W + a.x : 0, free = (i) => openTile(i) && !things.level(i) && !things.hidden(i);
+    const mine = bfs(W, H, wanted, () => true).order.find(free) ?? wanted, { dist, order } = bfs(W, H, mine, free), taken = [mine];
     const inView = (i) => { const dx = Math.abs(xOf(i) - xOf(mine)); return dist[i] >= 3 && dist[i] <= 6 && dx >= 1 && dx <= 3 && Math.abs(yOf(i) - yOf(mine)) <= 3; };
     for (let k = 1; k < residents.length; k++) {
       const free = order.filter((i) => !taken.includes(i)), seen = free.filter(inView);
@@ -154,19 +184,25 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     });
     settle(c.em, STEP, phase);
     c.walking = false; c.moved = 0;
-    c.brain.step(c, STEP);
+    if (c.leaping || (things.hidden(c.cell()) && c.body.route.length)) c.move(STEP);   // first it lands, and comes out from behind a shelf
+    else {
+      c.brain.step(c, STEP);
+      if (c.holds && c.holdsFor !== c.brain.run) c.layDown();
+    }
     if (!c.walking) stop(c.body);
   }
 
   function tick() {
+    const was = phase;
     t += STEP; phase = phaseAt(now());
+    if (phase !== was && (phase === 'dawn' || (phase === 'day' && was !== 'dawn'))) things.tidy();   // a new morning, also when nobody saw the dawn
     for (const cr of creatures) {
       cr.px = cr.x; cr.py = cr.y;
       const from = (c) => Math.hypot(c.body.x - 0.5 - cr.x, c.body.y - 0.5 - cr.y), c = cats.reduce((a, b) => (from(b) < from(a) ? b : a));
       // during a visit creatures leave the cats alone: nothing may cut it short
-      stepCreatures({ world, rnd, hab, open: openTile, cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
+      stepCreatures({ world, rnd, hab, open: (i) => openTile(i) && !things.level(i), cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
     }
-    for (const c of cats) { c.px = c.body.x; c.py = c.body.y; stepCat(c); }
+    for (const c of cats) { c.px = c.body.x; c.py = c.body.y; c.pLift = c.lift; stepCat(c); }
     if (story.part) tell();
   }
 
@@ -180,8 +216,45 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     if (done === 'habit') events.emit('over');
   }
 
+  /* ---------- what the player does ---------- */
+
+  const kept = (kind) => things.list.find((thing) => thing.kind === kind), held = (kind) => cats.some((c) => c.holds?.kind === kind);
+  const stepsTo = (thing) => mine.dist()[things.tile(thing)];
+  /** My cat goes to it at once, unless it is in the middle of a visit's story or frightened. */
+  const call = (use) => { if (!story.part && !mine.scared()) mine.brain.force(`use.${use}`, null, mine); };
+  /** A free tile close to my cat, not right under its nose if there is another. */
+  function spot() {
+    const d = mine.dist(), near = mine.reachable().filter((i) => d[i] >= 1 && d[i] <= NEAR && things.free(i)), far = near.filter((i) => d[i] > 1), among = far.length ? far : near;
+    return among.length ? among[Math.floor(rnd() * among.length)] : -1;
+  }
+
   return {
     on: events.on,
+    /** A fish near my cat. @returns {'here'|'already'|'nowhere'} */
+    feed() {
+      if (kept('fish') || held('fish')) return 'already';
+      const i = spot();
+      if (i < 0) return 'nowhere';
+      things.add('fish', i); call('eat');
+      return 'here';
+    },
+    /** The garden's one ball of yarn, brought near my cat. @returns {'here'|'already'|'nowhere'} */
+    play() {
+      const yarn = kept('yarn'), steps = yarn ? stepsTo(yarn) : -1;
+      if (held('yarn') || (steps >= 0 && steps <= NEAR)) { call('bat'); return 'already'; }
+      const i = spot();
+      if (i < 0) return 'nowhere';
+      if (yarn) { things.take(yarn); things.drop(yarn, i); } else things.add('yarn', i);
+      call('bat');
+      return 'here';
+    },
+    tidy: things.tidy,
+    /** A tap at a place in tiles puts back what fell there. @returns {boolean} whether something was */
+    tap(x, y) {
+      const fallen = things.list.find((thing) => thing.kind === 'fallen' && Math.max(Math.abs(thing.x + 0.5 - x), Math.abs(thing.y + 0.5 - y)) <= 1);
+      if (fallen) things.putBack(fallen);
+      return !!fallen;
+    },
     /** Advance by seconds, at most MAX_FRAME: time in a background tab is dropped, not caught up. */
     update(dt) {
       acc += Math.min(dt, MAX_FRAME);
@@ -192,10 +265,12 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       const a = acc / STEP, mid = (p, q) => p + (q - p) * a;
       return {
         t: t + acc, light: lightOf(phase),
-        cats: cats.map(({ cat, role, body: b, px, py, moved, brain, frightUntil }) => ({
-          cat, role, x: mid(px, b.x), y: mid(py, b.y), face: b.face, pose: STEPPING.has(b.pose) && !(b.v > 0 || moved > 0) ? 'sit' : b.pose, step: stepOf(b),
+        cats: cats.map(({ cat, role, body: b, px, py, pLift, lift, leaping, holds, moved, brain, frightUntil }) => ({
+          cat, role, x: mid(px, b.x), y: mid(py, b.y), face: b.face, pose: leaping ? 'pounce' : STEPPING.has(b.pose) && !(b.v > 0 || moved > 0) ? 'sit' : b.pose, step: stepOf(b),
+          level: mid(pLift, lift), holds: holds?.kind ?? null,
           marks: [...(brain.run?.asleep ? ['zzz'] : []), ...(t < frightUntil ? ['fright'] : [])],
         })),
+        things: things.drawn(),
         creatures: creatures.map((cr) => ({ sprite: cr.sprite, x: mid(cr.px ?? cr.x, cr.x) + 0.5, y: mid(cr.py ?? cr.y, cr.y) + 0.5, face: cr.face, frame: cr.frame })),
       };
     },

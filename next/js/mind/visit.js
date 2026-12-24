@@ -1,16 +1,21 @@
 // A visit is one story in five parts: the visitor walks in, shows its nature, meets the cat of the house, something
 // happens between them, and it shows its habit. Each part has a latest end, so nothing can hold the story up. Below the
-// story is what a cat can do on its own: the live game's behaviours that need no player, its nature and its habit.
+// story is what a cat can do on its own: the live game's behaviours that need no player, its nature, its habit, and what
+// the things around it offer.
 
 import { BEHAVIOURS } from '../../../js/sim/cat/behaviours.js';
 import { lookAt } from '../../../js/sim/cat/body.js';
 import { nearest } from '../../../js/sim/nav.js';
+import { GAIT } from '../../../js/sim/cat/tuning.js';
+import { N4 } from '../../../js/core/grid.js';
+import { THINGS, USES } from './things.js';
 
 /** The parts of a visit, and when each is over at the latest, in seconds from the start. */
 export const PARTS = { enter: 4, nature: 11, contact: 14, scene: 24, habit: 30 };
 
 const USED = new Set('drink eat nap groom loaf sit sitBy toy fish watch chase zoomies wander flee scared'.split(' '));
 const NATURE_SCORE = 0.45, HABIT_SCORE = 0.35;           // a nature counts the more, the further it is from the middle
+const SOON = 4, LEAVES = 3;                              // seconds a way may take within a visit; leaves lying about at most
 
 /** A cat's traits as those behaviours read them, 0 to 1 instead of 0 to 7. Looked up each time, so a changed cat changes at once. */
 export const oldTraits = (cat) => ({
@@ -28,6 +33,8 @@ export const walk = (pick, gait, pose = 'walk') => ({ pick, gait, pose });
 export const hold = (pose, sec, { until, turn = 1 } = {}) => ({ pose, sec, until, turn });
 /** Scenes that depend on the garden, chosen when their time comes: choose(ctx, other) → scenes, or null when it can't be done here. */
 const show = (what, name, choose) => ({ what, name, choose });
+/** Something that happens at once, between two scenes. do(ctx, other) may give more scenes, which come next. */
+const then = (act) => ({ choose: (ctx, other) => { const more = act(ctx, other); return Array.isArray(more) ? more : []; } });
 
 function setOff(ctx, other, { far, gait, pick }) {
   let goal;
@@ -65,9 +72,9 @@ function play(ctx, run, dt, other = null) {
 
 /* ---------- places ---------- */
 
-/** One of the reachable tiles that fit: the one with the highest worth, or any when nothing tells them apart. */
+/** One of the reachable tiles on the ground that fit: the one with the highest worth, or any when nothing tells them apart. */
 function best(ctx, fits, worth) {
-  const dist = ctx.dist(), tiles = ctx.reachable().filter((i) => dist[i] > 0 && fits(i, dist[i])).map((i) => [worth(i, dist[i]), i]);
+  const dist = ctx.dist(), tiles = ctx.reachable().filter((i) => dist[i] > 0 && !ctx.things.level(i) && fits(i, dist[i])).map((i) => [worth(i, dist[i]), i]);
   const top = Math.max(...tiles.map(([w]) => w)), among = tiles.filter(([w]) => w === top);
   return among.length ? among[Math.floor(ctx.rnd() * among.length)][1] : -1;
 }
@@ -75,7 +82,7 @@ const xy = (ctx, i) => [i % ctx.w, Math.floor(i / ctx.w)];
 const apart = (ctx, i, cat) => { const [x, y] = xy(ctx, i); return Math.max(Math.abs(x - cat.cx()), Math.abs(y - cat.cy())); };
 
 /** `steps` away from where it is, and as far from the other cat as that allows. */
-const aside = (steps) => (ctx, other) => best(ctx, (_, d) => d === steps, (i) => apart(ctx, i, other));
+const aside = (steps) => (ctx, other) => best(ctx, (_, d) => d === steps, (i) => (other ? apart(ctx, i, other) : 0));
 /** To the other side of the other cat, past it. */
 const around = (ctx, other) => { const from = other.dist(); return best(ctx, (i) => from[i] === 1, (i, d) => d); };
 /** Exactly `steps` from the other cat, by the shortest way. */
@@ -102,6 +109,65 @@ const something = (ctx) => {
   return best(ctx, (i, d) => named.has(i) && d >= 2, (_, d) => -d);
 };
 
+/* ---------- what things offer ---------- */
+
+/** The tiles a thing is used from. */
+function placesFor(ctx, { at }, thing) {
+  if (at === 'on') return [ctx.things.tile(thing)];
+  return N4.map(([dx, dy]) => [thing.x + dx, thing.y + dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < ctx.w && y < ctx.h).map(([x, y]) => y * ctx.w + x).filter((i) => ctx.things.level(i) === thing.level);
+}
+const nearestPlace = (ctx, use, thing) => nearest(ctx.dist(), placesFor(ctx, use, thing), ctx.rnd, Infinity, 1);
+/** It is stealing only when another cat is nearer to it. Nothing is stolen twice, or it would go back and forth forever. */
+function canSteal(ctx, thing) {
+  const place = nearestPlace(ctx, USES.steal, thing), theirs = ctx.other()?.dist()[ctx.things.tile(thing)] ?? -1;
+  return !thing.stolen && place >= 0 && theirs >= 0 && theirs < ctx.dist()[place];
+}
+const strength = (ctx, trait) => (trait === 'hungry' ? ctx.needs.hunger / 100 : ctx.cat.traits[trait] / 7);
+
+/** The thing here that this cat would most like to use that way. @returns {{thing: object, score: number, steps: number}|null} */
+function offer(ctx, name, worth = () => 0) {
+  const use = USES[name], keen = use.base * (1 + Object.entries(use.traits).reduce((sum, [trait, weight]) => sum + weight * strength(ctx, trait), 0));
+  let top = null;
+  for (const thing of ctx.things.list) {
+    if (!THINGS[thing.kind].offers.includes(name) || (name === 'steal' && !canSteal(ctx, thing))) continue;
+    const place = nearestPlace(ctx, use, thing), steps = place < 0 ? -1 : ctx.dist()[place], score = keen / (1 + steps / 8) + worth(thing);
+    if (steps >= 0 && (!top || score > top.score)) top = { thing, steps, score };
+  }
+  return top;
+}
+
+const EFFECT = {
+  fall: (ctx, thing) => ctx.things.fall(thing),
+  roll(ctx, thing) {
+    const away = [Math.sign(thing.x - ctx.cx()), Math.sign(thing.y - ctx.cy())], n = 1 + Math.floor(ctx.rnd() * 3);
+    [away, ...N4].some(([dx, dy]) => ctx.things.roll(thing, dx, dy, n));
+  },
+  eaten(ctx, thing) { ctx.things.take(thing); ctx.needs.hunger = Math.max(0, ctx.needs.hunger - 40); },
+  /** Away with it, and down with it somewhere else. */
+  take(ctx, thing) { thing.stolen = true; ctx.hold(thing); return [walk(aside(5), 'trot'), then(() => ctx.layDown()), ...using('eat', thing)]; },
+};
+
+/** Go to a thing and use it, `times` over. Skipped as soon as the thing is gone or out of reach. */
+function using(name, thing, { sec = USES[name].sec, gait = 'walk', times = USES[name].times ?? 1 } = {}) {
+  const use = USES[name], ready = (ctx) => ctx.things.has(thing) && placesFor(ctx, use, thing).includes(ctx.cell());
+  const once = (first) => [walk((ctx) => (ctx.things.has(thing) ? nearestPlace(ctx, use, thing) : -1), gait), then((ctx) => {
+    if (!ready(ctx)) return [];
+    if (first) ctx.tell(`use.${name}`, use.word);
+    lookAt(ctx.body, thing.x + 0.5);
+    const poses = use.poses.map((pose) => hold(pose, sec / use.poses.length, { turn: 0, until: (c) => use.effect === 'eaten' && !c.things.has(thing) }));
+    const effect = then((c) => (c.things.has(thing) && use.effect ? EFFECT[use.effect](c, thing) : [])), last = poses.pop();
+    return use.effect === 'eaten' ? [...poses, last, effect] : [...poses, { ...last, sec: 0.3 }, effect, last];
+  })];
+  return Array.from({ length: times }, (_, k) => once(!k)).flat();
+}
+/** The same, when the way there takes no longer than `within` seconds. @returns {object[]|null} */
+function soon(ctx, name, within = Infinity, more = {}, worth) {
+  const found = offer(ctx, name, worth);
+  return found && found.steps / GAIT.trot <= within ? using(name, found.thing, { gait: 'trot', ...more }) : null;
+}
+/** Up to the highest seat there is. */
+const climb = (ctx, within, sec) => soon(ctx, 'perch', within, { sec }, (thing) => 10 * THINGS[thing.kind].level);
+
 /* ---------- how it walks in, its nature and its habit ---------- */
 
 /** Come closer the way it is: a friend with its tail up, a shy cat slowly and low. */
@@ -119,7 +185,7 @@ export function natureOf(traits) {
   return { trait, high: traits[trait] > 3.5 };
 }
 
-/** What shows a nature, in about six seconds: trait → [a high number, a low one], each (ctx, other, first). */
+/** What shows a nature, in about six seconds: trait → [a high number, a low one], each (ctx, other, first). first: in a visit's story. */
 const NATURE = {
   curious: [
     () => [walk(something, 'walk'), hold('crouch', 1.6, { turn: 0 }), walk(something, 'walk'), hold('crouch', 2, { turn: 0 })],
@@ -130,7 +196,7 @@ const NATURE = {
     () => [hold('stretch', 1.4, { turn: 0 }), hold('loaf', 5, { turn: 0 })],
   ],
   bold: [
-    () => [walk(inTheOpen, 'trot'), hold('sit', 4, { turn: 0 })],
+    (ctx, other, first) => climb(ctx, first ? SOON : Infinity, 4) ?? [walk(inTheOpen, 'trot'), hold('sit', 4, { turn: 0 })],
     () => [walk(outOfTheWay, 'sneak', 'crouch'), hold('crouch', 5)],
   ],
   friendly: [
@@ -139,15 +205,23 @@ const NATURE = {
   ],
   bossy: [
     (ctx, other, first) => {                             // one swat in a whole visit is enough
-      const seat = other.cell();
-      return [go(1, 'trot'), hold('crouch', 0.6), ...first ? [hold('swat', 0.7)] : [], hold('sit', 2, { until: () => other.cell() !== seat }), walk(() => seat, 'walk'), hold('groom', 3, { turn: 0 })];
+      const seat = other.cell(), push = first && soon(ctx, 'knock', SOON);
+      return push ? [...push, hold('groom', 4, { turn: 0 })] : [go(1, 'trot'), hold('crouch', 0.6), ...first ? [hold('swat', 0.7)] : [], hold('sit', 2, { until: () => other.cell() !== seat }), walk(() => seat, 'walk'), hold('groom', 3, { turn: 0 })];
     },
     () => [go(2, 'walk'), hold('crouch', 1.5), walk(aside(1), 'sneak'), hold('crouch', 2.5)],
   ],
 };
 
-/** What shows a habit, in about five seconds, by its number. The first three need things to climb, push and carry. */
+/** What shows a habit, in about five seconds, by its number: (ctx, other, within), where other may be null. */
 const HABITS = {
+  0: (ctx, other, within) => soon(ctx, 'knock', within),                                       // pushes things off
+  1: (ctx, other, within) => climb(ctx, within, 6),                                            // takes the highest seat
+  2: (ctx, other) => {                                                                         // brings gifts: a leaf from close by
+    if (ctx.things.list.filter((t) => t.kind === 'leaf').length >= LEAVES) return null;
+    const home = other ? -1 : nearest(ctx.dist(), ctx.targets('home'), ctx.rnd, Infinity, 1);
+    if (!other && home < 0) return null;
+    return [walk(aside(2), 'trot'), hold('crouch', 0.5, { turn: 0 }), then(() => ctx.hold({ kind: 'leaf' })), other ? go(1, 'trot', 'tailup') : walk(() => home, 'walk'), hold('crouch', 0.4), then(() => ctx.layDown()), hold('sit', 2)];
+  },
   3: (ctx) => {                                                                                // follows people: comes to the front
     const at = ctx.cy() + 3;
     return [walk(() => best(ctx, (i, d) => d <= 6, (i) => { const [x, y] = xy(ctx, i); return -Math.abs(y - at) - Math.abs(x - ctx.cx()) / 2; }), 'trot'), hold('sit', 4, { turn: 0 })];
@@ -172,7 +246,7 @@ const rests = (ctx, other) => !!other.brain.run?.rests;
 const watching = () => hold('sit', 30, { until: rests });
 /** Leaves its place to a cat that stands before it, low or with its paw out, and won't go away. */
 const pressed = (ctx, other) => inPart(ctx, other) && Math.abs(ctx.cx() - other.cx()) + Math.abs(ctx.cy() - other.cy()) <= 1 && ['swat', 'sit'].includes(other.body.pose);
-const yielding = () => [hold('sit', 5, { until: pressed }), walk(aside(2), 'trot'), hold('crouch', 1), watching()];
+const yielding = () => [hold('sit', 30, { until: (ctx, other) => rests(ctx, other) || pressed(ctx, other) }), then((ctx, other) => (pressed(ctx, other) ? [walk(aside(2), 'trot'), hold('crouch', 1)] : [])), watching()];
 /** The other has come as close as it means to: it holds its last pose in this part. Only then does mine go: two that walk at once end up in one tile. */
 const settled = (ctx, other) => inPart(ctx, other) && other.brain.run.scenes.length <= 1;
 
@@ -190,7 +264,7 @@ export function visitPlan(guest, mine) {
       enter: entering(guest.traits),
       nature: [show('nature', trait, act(true))],
       contact: [...approach(guest.traits, shy ? 3 : 2), hold(shy ? 'crouch' : 'sit', 3, { until: rests })],
-      habit: [show('habit', guest.habit, (ctx) => HABITS[guest.habit]?.(ctx)), again],
+      habit: [show('habit', guest.habit, (ctx, other) => HABITS[guest.habit]?.(ctx, other, SOON)), again],
     },
     mine: {
       enter: [hold('sit', 0.6, { turn: 0 }), hold('crouch', 1), watching()],
@@ -208,7 +282,7 @@ const visit = {
   step(ctx, run, dt) {
     const { other, story } = run.data;
     if (!story.part) return 'done';
-    if (run.part !== story.part) { run.part = story.part; run.scenes = [...story.plan[ctx.role][story.part] ?? []]; }
+    if (run.part !== story.part) { ctx.layDown(); run.part = story.part; run.scenes = [...story.plan[ctx.role][story.part] ?? []]; }
     run.rests = !play(ctx, run, dt, other);
     return 'running';
   },
@@ -224,12 +298,19 @@ const nature = {
 const habit = {
   id: 'habit', label: 'Its habit', interruptible: true,
   score: (ctx) => (HABITS[ctx.cat.habit] && !(ctx.cat.habit === 6 && ctx.phase === 'day') ? HABIT_SCORE : 0),
-  start(ctx, run) { run.scenes = HABITS[ctx.cat.habit]?.(ctx); return !!run.scenes; },
-  step: (ctx, run, dt) => (play(ctx, run, dt) ? 'running' : 'done'),
+  start(ctx, run) { run.other = ctx.other(); run.scenes = HABITS[ctx.cat.habit]?.(ctx, run.other); return !!run.scenes; },
+  step: (ctx, run, dt) => (play(ctx, run, dt, run.other) ? 'running' : 'done'),
 };
+/** One for each use a thing can have. */
+const uses = Object.keys(USES).map((name) => ({
+  id: `use.${name}`, label: USES[name].word, interruptible: true, need: !!USES[name].need,
+  score: (ctx) => offer(ctx, name)?.score ?? 0,
+  start(ctx, run) { run.other = ctx.other(); run.scenes = soon(ctx, name, Infinity, { gait: USES[name].need ? 'trot' : 'walk' }); return !!run.scenes; },
+  step: (ctx, run, dt) => (play(ctx, run, dt, run.other) ? 'running' : 'done'),
+}));
 
 /** The list for createBrain. @param {number} awakeFor seconds without a nap, so nobody sleeps through a visit */
 export function behavioursFor(awakeFor = 0) {
   const list = BEHAVIOURS.filter((b) => USED.has(b.id)).map((b) => (b.id === 'nap' ? { ...b, score: (ctx) => (ctx.t < awakeFor ? 0 : b.score(ctx)) } : b));
-  return [...list, visit, nature, habit];
+  return [...list, visit, nature, habit, ...uses];
 }

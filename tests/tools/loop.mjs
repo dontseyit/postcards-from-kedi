@@ -290,11 +290,41 @@ async function lostAndFound() {
   for (const q of [p, two]) { check('lost and found: no page error', !q.errors.length, q.errors.join('\n')); await q.close(); }
 }
 
+/** A fish by button, everything in its place by word, and the vase by a finger. */
+async function things() {
+  const p = await browser.page({ before: owning({ ...KEDI, habit: 0, traits: { curious: 0, lively: 7, bold: 7, friendly: 0, bossy: 7 } }) }), kinds = `kedi.sim.state.things.map((t) => t.kind).join()`;
+  const push = (label) => p.evaluate(`[...document.querySelectorAll('[data-words] button')].find((b) => b.textContent === '${label}').click()`);
+  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`);
+  await word(p, 'Cat'); await push('Feed');
+  check('Feed: a fish, the page closes, and it is said', await p.until(`${kinds}.includes('fish') && ${PAGE}.hidden && ${ANSWER} === 'Here is a fish' && ${STATUS}.includes('Here is a fish')`, 5), await p.evaluate(ANSWER));
+  await sleep(700); await p.shot('shots/things-feed.png');
+  await push('Feed');
+  check('Feed again: one is enough', await p.until(`${ANSWER} === 'There is a fish already'`, 2), await p.evaluate(ANSWER));
+  check('the cat eats it', await p.until(`!${kinds}.includes('fish')`, 20), await p.evaluate(kinds));
+  await push('Play');
+  check('Play: the yarn is close, and the cat goes to it', await p.until(`['Here is the yarn', 'The yarn is there already'].includes(${ANSWER}) && kedi.sim.state.things.some((t) => t.kind === 'yarn')`, 2), await p.evaluate(ANSWER));
+  await sleep(1500); await p.shot('shots/things-play.png');
+
+  /** Time passes until the vase is down, and the cat has come to rest in the picture. */
+  const knock = async () => { await p.evaluate(`(() => { for (let k = 0; k < 6000 && !${kinds}.includes('fallen'); k++) kedi.sim.update(0.1); })()`); await sleep(1200); };
+  await knock(); await p.shot('shots/things-fallen.png');
+  const at = await p.evaluate(`(() => { const v = kedi.sim.state.things.find((t) => t.kind === 'fallen'), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(v.x + 0.5 - a.x) / (b.x - a.x), (v.y + 0.7 - a.y) / (b.y - a.y)]; })()`);
+  check('the vase on the ground is in sight', at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 0.7, at.join());
+  await p.tap('[data-garden]', [Math.min(0.98, at[0]), at[1]]);
+  check('a finger on it puts it back', await p.until(`${kinds}.includes('vase') && !${kinds}.includes('fallen')`, 2), await p.evaluate(kinds));
+  await knock(); await type(p, 'tidy');
+  check('tidy, typed: everything is in its place', await p.until(`${kinds}.includes('vase') && ${ANSWER} === 'Everything is in its place'`, 2), await p.evaluate(`[${kinds}, ${ANSWER}].join()`));
+  check('things: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
 /** Every page at every size: nothing wider than the paper, and enough garden left. */
 async function sizes() {
   await Promise.all([[390, 844, 3], [360, 640, 3], [852, 340, 3], [1440, 900, 1]].map(async ([width, height, dpr]) => {
     const p = await browser.page({ width, height, dpr, before: owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN) });
     await p.go(next); await p.until(READY);
+    const row = await p.evaluate(`(() => { const all = [...document.querySelectorAll('[data-words] button')].map((b) => b.getBoundingClientRect()), paper = document.querySelector('.paper').getBoundingClientRect(); return [all.length, new Set(all.map((r) => Math.round(r.top))).size, Math.min(...all.slice(1).map((r, i) => r.left - all[i].right)), paper.right - all.at(-1).right]; })()`);
+    check(`the words at ${width}×${height}: five in one row`, row[0] === 5 && row[1] === 1 && row[2] >= 9 && row[3] > 0, row.join());
     for (const label of ['Cat', 'Draw', 'Send', 'Save', 'Cats', 'Bring', 'Forget everything', 'Help']) {
       if (['Cat', 'Draw', 'Send'].includes(label)) await word(p, label); else { await type(p, label); await p.until(`${OPEN} === '${label.toLowerCase()}'`, 5); }
       await sleep(250);
@@ -312,5 +342,5 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), sizes()]); } finally { await browser.close(); }
 end();

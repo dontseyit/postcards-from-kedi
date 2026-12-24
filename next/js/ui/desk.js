@@ -8,6 +8,8 @@ import { drawPage, createUndo } from './drawpage.js';
 import { sendPage, savePage } from './sendpage.js';
 import { catsPage, visitorsPage, bringPage, forgetPage, helpPage } from './lists.js';
 
+const NO_ROOM = 'There is no room for it';
+
 /**
  * Every word and the page it opens. A page is made anew each time: (app, desk) → its nodes, or null to show the log.
  * @type {Record<string, (app: object, desk: ReturnType<typeof createDesk>) => Node[]|null>}
@@ -22,13 +24,20 @@ export const WORDS = {
   save: savePage,
   bring: bringPage,
   'forget everything': forgetPage,
-  help: (app, desk) => helpPage(WORDS)(app, desk),
+  help: (app, desk) => helpPage({ ...ACTS, ...WORDS })(app, desk),
+};
+
+/** What happens in the garden on a word, and the answer to it: (app) → text. No page opens, and an open one closes: the garden is what there is to see. */
+export const ACTS = {
+  feed: ({ sim }) => ({ here: 'Here is a fish', already: 'There is a fish already', nowhere: NO_ROOM })[sim.feed()],
+  play: ({ sim }) => ({ here: 'Here is the yarn', already: 'The yarn is there already', nowhere: NO_ROOM })[sim.play()],
+  tidy({ sim }) { sim.tidy(); return 'Everything is in its place'; },
 };
 
 /** What was typed, as a word of ours and what follows it. @returns {{word:string|null, rest:string}} */
 export function parse(text) {
   const typed = text.trim().toLowerCase().replace(/\s+/g, ' ');
-  const word = Object.keys(WORDS).find((w) => typed === w || typed.startsWith(`${w} `)) ?? null;
+  const word = [...Object.keys(ACTS), ...Object.keys(WORDS)].find((w) => typed === w || typed.startsWith(`${w} `)) ?? null;
   return { word, rest: word ? typed.slice(word.length + 1) : typed };
 }
 
@@ -37,7 +46,7 @@ export function noWord(text) {
   return `No word “${letters.slice(0, 12).join('')}${letters.length > 12 ? '…' : ''}”. Try help`;
 }
 
-/** @param {{keep, storage, strip, mine: import('../travel/record.js').Cat, day: number, changed: () => void}} app changed: call it when mine has new values */
+/** @param {{keep, storage, strip, sim, mine: import('../travel/record.js').Cat, day: number, changed: () => void}} app changed: call it when mine has new values */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
   const take = (cat) => { if (pack(cat) !== pack(mine)) { Object.assign(mine, cat); app.changed(); } };
@@ -56,7 +65,8 @@ export function createDesk(app) {
     undo: createUndo(),
     run(text) {
       const { word } = parse(text);
-      if (word) { strip.show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
+      if (ACTS[word]) { desk.run('today'); strip.answer(ACTS[word](app)); }
+      else if (word) { strip.show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
       else if (text.trim()) strip.answer(noWord(text));
     },
     /** My cat as it is stored now: another tab may have changed it. @returns {import('../keep/store.js').Own} */

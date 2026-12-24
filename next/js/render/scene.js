@@ -8,6 +8,7 @@ import { createBaker, bakePixels, bakeIcon, makeCanvas } from '../../../js/rende
 import { activePalette } from '../../../js/world/format.js';
 import { frameOf, isBig, bigBlocks } from '../../../js/world/query.js';
 import { ICONS } from '../../../js/content/icons.js';
+import { THINGS } from '../mind/things.js';
 import { catKeys, catHex, poseFrame, isKitten } from '../travel/look.js';
 
 const ART = 16, FRAME_S = 0.4, GLIDE_S = 0.5;           // pixels in a tile's drawing, seconds per frame, how lazily the camera follows
@@ -72,12 +73,19 @@ export function createScene(canvas, world, { day, reduced }) {
     ctx.save(); ctx.translate(px + size, py); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, size, size); ctx.restore();
   }
 
-  function drawCat({ cat, x, y, face, pose, step, marks }, tick) {
-    const px = Math.round(x * ART) - left, py = Math.round(y * ART) - top;
+  /** A thing with its tile's top left at (x, y); a level lifts it by half a tile. */
+  function drawThing(kind, x, y, level = 0) {
+    const px = Math.round(x * ART) - left, py = Math.round((y - level / 2) * ART) - top;
+    for (const [colour, dx, dy, w, h] of THINGS[kind].boxes) { ctx.fillStyle = colour; ctx.fillRect(px + dx, py + dy, w, h); }
+  }
+
+  function drawCat({ cat, x, y: ground, face, pose, step, marks, level = 0, holds }, tick) {
+    const y = ground - level / 2, px = Math.round(x * ART) - left, py = Math.round(y * ART) - top;
     ctx.globalAlpha = 0.16; ctx.fillStyle = '#1c1b19';   // a soft shadow on the ground
     ctx.fillRect(px - 6, py + 7, 12, 1); ctx.fillRect(px - 5, py + 8, 10, 1);
     ctx.globalAlpha = 1;
     blit(catImage(cat, poseFrame(pose, step, reduced ? 0 : tick + cat.id % 7)), x - 0.5, y - 0.5, ART, face < 0);  // cats don't blink together
+    if (holds) drawThing(holds, x - 0.5 + face * 0.35, y - 0.6);
     if (marks.includes('zzz') && world.cat?.zzz && (reduced || tick % 4 !== 3)) blit(baker.get(world, world.cat.zzz), x - (face < 0 ? 0.85 : 0.15), y - 1.4);
     if (marks.includes('fright')) blit(bakeIcon(ICONS.fright), x - 0.5, y - 1.5);
   }
@@ -106,7 +114,7 @@ export function createScene(canvas, world, { day, reduced }) {
     },
     draw(state, dt) {
       const tick = reduced ? 0 : Math.floor(state.t / FRAME_S), whole = (v) => (reduced ? Math.floor(v) + 0.5 : v);
-      const cats = state.cats.map((c) => ({ ...c, x: whole(c.x), y: whole(c.y) }));
+      const cats = state.cats.map((c) => ({ ...c, x: whole(c.x), y: whole(c.y), level: reduced ? Math.round(c.level ?? 0) : c.level })), still = (v) => (reduced ? Math.round(v) : v);
       if (painted !== tick) { paintGround(tick); painted = tick; }
       follow(cats, dt);
       const unit = tile / ART, x = Math.round(corner.x), y = Math.round(corner.y);
@@ -118,6 +126,7 @@ export function createScene(canvas, world, { day, reduced }) {
       ctx.drawImage(ground, -left, -top);
       const bodies = [
         ...state.creatures.map((c) => ({ y: c.y, draw: () => blit(baker.get(world, frameOf(world, world.byId.get(c.sprite), reduced ? 0 : c.frame)), whole(c.x) - 0.5, whole(c.y) - 0.5, ART, c.face < 0) })),
+        ...(state.things ?? []).map((t) => ({ y: t.y + (t.level ? 0.5005 : 0.5), draw: () => drawThing(t.kind, still(t.x), still(t.y), still(t.level)) })),
         ...cats.map((c) => ({ y: c.y + 0.001, draw: () => drawCat(c, tick) })),
       ];
       bodies.sort((a, b) => a.y - b.y).forEach((b) => b.draw());
@@ -126,6 +135,11 @@ export function createScene(canvas, world, { day, reduced }) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.globalAlpha = 1;
       }
+    },
+    /** The place in the garden under a point of the window, in tiles. */
+    tileAt(clientX, clientY) {
+      const r = canvas.getBoundingClientRect(), pixel = r.width / canvas.width;
+      return { x: ((clientX - r.left) / pixel + left) / ART, y: ((clientY - r.top) / pixel + top) / ART };
     },
     /** After the look of a cat, or the world's drawings or colours changed. */
     invalidate() { baker.clear(); baked.clear(); painted = null; },

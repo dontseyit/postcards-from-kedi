@@ -33,7 +33,7 @@ export default [
     assert.equal(acts.length, 1, where);
     assert.ok(acts[0].t < 11 && acts[0].id === guest.id && acts[0].name === natureOf(guest.traits).trait, `${where}: ${JSON.stringify(acts[0])}`);
   })],
-  ['its habit shows', () => {
+  ['its habit shows', () => {                    // the first three: in next-things.test.mjs
     everywhere([3, 4, 5, 6, 7].map((habit) => only('bold', 4, { habit, name: `habit ${habit}` })), (g, where) => {
       const { did } = listen(g);
       g.run(30);
@@ -70,11 +70,15 @@ export default [
     g.run(30, ({ cats: [mine, guest] }) => { if (!over.length && Math.hypot(mine.x - guest.x, mine.y - guest.y) < 0.6) both++; });
     assert.ok(both <= 5, `${where}: ${both / 10} s in one tile`);   // passing by is fine
   })],
-  ['one swat at most, and only from a bossy cat', () => everywhere(EXTREMES, ({ sim, run }, where) => {
-    let swats = 0, before = '';
-    run(60, ({ cats: [mine, guest] }) => { assert.notEqual(mine.pose, 'swat', where); if (guest.pose === 'swat' && before !== 'swat') swats++; before = guest.pose; });
-    assert.equal(swats, sim.state.cats[1].cat.traits.bossy === 7 ? 1 : 0, where);
-  })],
+  ['one swat at most, and only from a bossy cat', () => [true, false].forEach((furnished) => everywhere(EXTREMES, ({ sim, run }, where) => {
+    let swats = 0, since = null;                         // whether the vase was down when the paw went out
+    run(60, ({ cats: [, guest], things }) => {
+      const down = things.some((t) => t.kind === 'fallen');
+      if (guest.pose === 'swat') since ??= { down }; else if (since) { if (since.down === down) swats++; since = null; }   // or else it was meant for the vase
+    });
+    assert.ok(swats <= 1 && (swats === 0 || sim.state.cats[1].cat.traits.bossy === 7), `${where}: ${swats}`);
+    if (!furnished && sim.state.cats[1].cat.traits.bossy === 7) assert.equal(swats, 1, where);
+  }, furnished ? {} : { things: [] }))],
   ['a cat that was shoved away keeps its distance', () => everywhere([only('bossy', 7)], (g, where) => {
     const { met } = listen(g); let shoved = false, near = 0;
     g.run(14.2, ({ cats: [mine, guest] }) => {
@@ -83,7 +87,7 @@ export default [
       if (shoved && !met.length && far < 1.3) near++;
     });
     assert.ok(shoved && near <= 3, `${where}: ${near / 10} s side by side`);
-  })],
+  }, { things: [] })],
   ['a nature lasts longer than the first act', () => {
     const nature = behavioursFor().find((b) => b.id === 'nature'), score = (traits, other = {}) => nature.score({ cat: { traits }, other: () => other });
     EXTREMES.forEach(({ traits, name }) => assert.ok(score(traits) >= 0.4, name));

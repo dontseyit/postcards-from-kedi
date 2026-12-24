@@ -1,7 +1,7 @@
 // The words on the strip and what the pages share, as far as they work without a page. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { parse, noWord, WORDS } from '../next/js/ui/desk.js';
+import { parse, noWord, WORDS, ACTS } from '../next/js/ui/desk.js';
 import { helpWords, findCode } from '../next/js/ui/lists.js';
 import { share } from '../next/js/ui/sendpage.js';
 import { bornOn } from '../next/js/ui/catpage.js';
@@ -16,8 +16,16 @@ export default [
     for (const text of ['', '   ', 'helpme', 'constructor', '__proto__', 'toString', 'buidl']) assert.equal(parse(text).word, null, text);
   }],
   ['help lists every other word', () => {
-    assert.deepEqual([...helpWords(WORDS), 'help'].sort(), Object.keys(WORDS).sort());
-    for (const word of Object.keys(WORDS)) assert.deepEqual([typeof WORDS[word], parse(word)], ['function', { word, rest: '' }]);
+    const all = { ...ACTS, ...WORDS };
+    assert.equal(Object.keys(all).length, Object.keys(ACTS).length + Object.keys(WORDS).length, 'no word twice');
+    assert.deepEqual([...helpWords(all), 'help'].sort(), Object.keys(all).sort());
+    for (const word of Object.keys(all)) assert.deepEqual([typeof all[word], parse(word)], ['function', { word, rest: '' }]);
+  }],
+  ['feed, play and tidy say what happened', () => {
+    const with_ = (answer) => ({ sim: { feed: () => answer, play: () => answer, tidy: () => false } });
+    assert.deepEqual(['here', 'already', 'nowhere'].map((a) => ACTS.feed(with_(a))), ['Here is a fish', 'There is a fish already', 'There is no room for it']);
+    assert.deepEqual(['here', 'already', 'nowhere'].map((a) => ACTS.play(with_(a))), ['Here is the yarn', 'The yarn is there already', 'There is no room for it']);
+    assert.equal(ACTS.tidy(with_()), 'Everything is in its place');
   }],
   ['an unknown word is answered, however long', () => {
     assert.equal(noWord('buidl'), 'No word “buidl”. Try help');

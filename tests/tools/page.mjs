@@ -93,14 +93,14 @@ async function words() {
   check('Escape closes the page and keeps the focus on the strip', await p.until(`${PAGE}.hidden && document.activeElement.matches('[data-name]')`, 2), await p.evaluate(FOCUS));
   await p.evaluate(`document.querySelector('#word').focus()`); await p.type('help'); await p.press('Enter'); await p.until(`!${PAGE}.hidden`);
   await p.tap('[data-page] button');
-  check('a word tapped in help runs', await p.until(`${PAGE}.hidden`, 2));
+  check('a word tapped in help runs', await p.until(`${PAGE}.hidden && ${STATUS} === 'Here is a fish'`, 2), await p.evaluate(STATUS));
   await p.evaluate(`document.querySelector('#word').focus()`); await p.type('buidl<b>'); await p.press('Enter');
   check('an unknown word is answered in its line', await p.until(`document.querySelector('[data-answer]').textContent === 'No word “buidl<b>”. Try help'`, 2));
   check('and a screen reader says so', await p.until(`${STATUS} === 'No word “buidl<b>”. Try help'`, 2), await p.evaluate(STATUS));
   check('the answer goes away', await p.until(`document.querySelector('[data-answer]').hidden && !document.querySelector('[data-prompt]').hidden`, 4));
   await p.evaluate(`document.querySelector('[data-name]').focus()`);
-  const order = []; for (let i = 0; i < 4; i++) { await p.press('Tab'); order.push(await p.evaluate(FOCUS)); }
-  check('Tab goes through the prompt and the words', order.join() === 'Type a word, or help,Cat,Draw,Send', order.join());
+  const order = []; for (let i = 0; i < 6; i++) { await p.press('Tab'); order.push(await p.evaluate(FOCUS)); }
+  check('Tab goes through the prompt and the words', order.join() === 'Type a word, or help,Feed,Play,Cat,Draw,Send', order.join());
   check('words: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
 }

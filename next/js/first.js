@@ -8,6 +8,7 @@ import { dayOf, pack } from './travel/record.js';
 import { openStorage, createKeep } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
 import { adopt, ROOM } from './keep/mine.js';
+import { furniture } from './mind/things.js';
 import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
 import { createStrip } from './ui/strip.js';
@@ -21,7 +22,7 @@ const visitor = news === 'home' ? null : guests.at(-1) ?? null;
 const meeting = visitor && !asked && (news === 'visit' || !owner);   // the strip waits until the two have met
 
 const world = fromJSON(STARTERS[mine.style]);
-const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))]);
+const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { things: furniture(mine.style) });
 const garden = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(garden.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper);
@@ -38,7 +39,7 @@ const run = (text) => desk.then(({ run: act }) => act(text), () => strip.answer(
 
 /** The words at the foot of the strip, and my cat's name at its head: from here on the page is mine. */
 function begin() {
-  strip.name(mine.name); strip.begin(['Cat', 'Draw', 'Send'], run);
+  strip.name(mine.name); strip.begin(['Feed', 'Play', 'Cat', 'Draw', 'Send'], run);
   zoom = 'home';
 }
 
@@ -77,6 +78,8 @@ function greet() {
 let quietUntil = now + SAY_GAP;
 sim.on('say', ({ text }) => { if (Date.now() >= quietUntil) { quietUntil = Date.now() + SAY_GAP; strip.print(text); } });
 
+garden.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.tap(x, y); });
+
 /* ---------- drawing ---------- */
 
 function fit() {
@@ -96,7 +99,7 @@ const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at);
   styles('css/fonts.css');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, mine, day, changed })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, mine, day, changed })));
   const watch = new ResizeObserver(fit);
   watch.observe(garden); watch.observe(paper);
 });

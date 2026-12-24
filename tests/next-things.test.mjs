@@ -3,7 +3,10 @@
 import assert from 'node:assert/strict';
 import { reach, route } from '../next/js/sim/nav.js';
 import * as copy from '../next/js/sim/creatures.js';
+import { THINGS, furniture } from '../next/js/mind/things.js';
+import { garden, walled, NIGHT, BONCUK, DUMAN } from './tools/garden.mjs';
 import STARTERS from '../js/content/starters.js';
+import { SAMPLES } from '../next/js/travel/samples.js';
 import { fromJSON } from '../js/world/format.js';
 import { isOpenIdx, catActor } from '../js/world/query.js';
 import { bfs } from '../js/core/grid.js';
@@ -89,4 +92,91 @@ export default [
     assert.deepEqual(now, places(creatures));
     assert.ok(now.list.length > 0, file.meta.name);
   })],
+  ['the furniture fits', () => STARTERS.forEach((file, style) => {
+    const world = fromJSON(file), things = furniture(style), { width: w, height: h } = world, at = ({ x, y }) => y * w + x, open = (i) => isOpenIdx(world, i), a = catActor(world);
+    assert.deepEqual(things.map((t) => t.kind).sort(), ['crate', 'shelf', 'shelf', 'vase', 'yarn'], file.meta.name);
+    const heights = Object.fromEntries(things.filter((t) => THINGS[t.kind].level).map((t) => [at(t), THINGS[t.kind].level])), vase = at(things.find((t) => t.kind === 'vase'));
+    things.forEach((t) => assert.ok(open(at(t)), `${file.meta.name}: ${t.kind}`));
+    assert.equal(heights[vase], 2, 'the vase stands on a shelf');
+    const from = bfs(w, h, at(a), (i) => open(i) && !heights[i]).order.find((i) => open(i) && !heights[i]);
+    const { dist } = reach({ w, h, open: (i) => open(i) && i !== vase, level: (i) => heights[i] ?? 0 }, from);
+    assert.ok([vase - 1, vase + 1].some((i) => dist[i] > 0 && heights[i] === 2), 'and can be reached from the one beside it');
+    bfs(w, h, from, open).order.forEach((i) => assert.ok(i === vase || dist[i] >= 0, `${file.meta.name}: ${i % w},${Math.floor(i / w)} is cut off`));
+  })],
+  ['it falls and comes back', () => {
+    const kinds = (g) => g.sim.state.things.map((t) => t.kind).sort().join(), find = (g, kind) => g.sim.state.things.find((t) => t.kind === kind);
+    const pusher = { habit: 0, traits: { curious: 0, lively: 7, bold: 4, friendly: 4, bossy: 7 } };
+    for (const style of [0, 1, 2]) for (const how of ['tap', 'tidy', 'morning']) {
+      let now = NIGHT;
+      const g = garden([], { world: fromJSON(STARTERS[style]), mine: pusher, now: () => now }), before = structuredClone(g.sim.state.things), vase = find(g, 'vase');
+      assert.equal(vase.level, 2);
+      assert.equal(g.sim.tap(vase.x + 0.5, vase.y + 0.5), false, 'nothing to put back');
+      for (let k = 0; k < 60 && !find(g, 'fallen'); k++) g.run(10);
+      g.run(1);
+      const down = find(g, 'fallen');
+      assert.ok(down && !find(g, 'vase') && down.level === 0, `garden ${style}: ${kinds(g)}`);
+      assert.ok(Math.abs(down.x - vase.x) + Math.abs(down.y - vase.y) <= 2 && isOpenIdx(g.world, down.y * g.world.width + down.x) && !before.some((t) => t.x === down.x && t.y === down.y), JSON.stringify(down));
+      if (how === 'tap') { assert.equal(g.sim.tap(down.x + 2.6, down.y + 0.5), false, 'too far off'); assert.equal(g.sim.tap(down.x + 1.4, down.y + 0.5), true); }
+      if (how === 'tidy') { assert.equal(g.sim.tidy(), true); assert.equal(g.sim.tidy(), false); }
+      if (how === 'morning') now = NIGHT + 11 * 3600e3;
+      g.run(0.5);
+      const back = find(g, 'vase');
+      assert.ok(back && !find(g, 'fallen') && back.x === vase.x && back.y === vase.y && back.level === 2, `${how}: ${kinds(g)}`);
+    }
+  }],
+  ['who pushes the vase off', () => {
+    const falls = (mine) => Array.from({ length: 40 }, (_, seed) => {
+      const g = garden([], { seed, mine: { ...mine, traits: { curious: 4, lively: 4, bold: 4, friendly: 4, bossy: 4, ...mine.traits } } });
+      for (let k = 0; k < 600; k++) { g.run(1); if (g.sim.state.things.some((t) => t.kind === 'fallen')) return k; }
+      return null;
+    }).filter((t) => t !== null).sort((a, b) => a - b);
+    const bossy = falls({ habit: 8, traits: { bossy: 7, lively: 6 } }), meek = falls({ habit: 8, traits: { bossy: 0, lively: 1 } }), habit = falls({ habit: 0 });
+    assert.ok(bossy.length >= 30 && bossy[bossy.length >> 1] > 45, `bossy and lively: ${bossy.length} of 40, median ${bossy[bossy.length >> 1]} s`);
+    assert.equal(meek.length, 0, 'meek and calm');
+    assert.ok(habit.length >= 35, `its habit: ${habit.length} of 40`);
+  }],
+  ['fish and yarn', () => {
+    for (const file of STARTERS) for (const guests of [[], [BONCUK], [SAMPLES[3], DUMAN]]) for (const seed of [1, 2]) {
+      const g = garden(guests, { world: fromJSON(file), seed }), where = `${file.meta.name}, ${guests.length} guests, seed ${seed}`, W = g.world.width;
+      const fish = () => g.sim.state.things.find((t) => t.kind === 'fish') ?? g.sim.state.cats.find((c) => c.holds === 'fish');
+      g.run(guests.length ? 40 : 5);
+      const at = (c) => Math.floor(c.y) * W + Math.floor(c.x), steps = (t) => bfs(W, g.world.height, at(g.sim.state.cats[0]), (i) => isOpenIdx(g.world, i)).dist[at(t)];
+      assert.equal(g.sim.feed(), 'here', where);
+      assert.ok(fish() && steps(fish()) <= 4, where);   // 3, and the cat may have taken a step since the picture
+      assert.equal(g.sim.feed(), 'already', where);
+      let k = 0;
+      while (fish() && k++ < 60) g.run(1);
+      assert.ok(!fish(), `${where}: still there after a minute`);
+      const answer = g.sim.play();
+      assert.ok(['here', 'already'].includes(answer) && g.sim.play() === 'already', `${where}: ${answer}`);
+      assert.equal(g.sim.state.things.filter((t) => t.kind === 'yarn').length + g.sim.state.cats.filter((c) => c.holds === 'yarn').length, 1, 'there is one ball of yarn');
+      g.run(20);
+      assert.ok(g.sim.state.things.some((t) => t.kind === 'yarn'), where);
+    }
+    const g = garden([], walled());
+    assert.deepEqual([g.sim.feed(), g.sim.play(), g.sim.state.things.length], ['nowhere', 'nowhere', 0]);
+  }],
+  ['fed while asleep: it wakes for a fish', () => {
+    const g = garden([], { now: NIGHT });
+    let k = 0;
+    while (!g.sim.state.cats[0].marks.includes('zzz') && k++ < 1200) g.run(1);
+    g.run(5); assert.equal(g.sim.feed(), 'here'); g.run(20);
+    assert.ok(!g.sim.state.things.some((t) => t.kind === 'fish'));
+  }],
+  ['the first habits', () => STARTERS.forEach((file) => [0, 1, 2].forEach((habit) => {
+    const guest = { ...DUMAN, habit, traits: { curious: 4, lively: 4, bold: 4, friendly: 4, bossy: 4 } }; let shown = 0, leaves = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const g = garden([guest], { world: fromJSON(file), seed });
+      g.sim.on('did', (e) => { if (e.what === 'habit') shown++; });
+      g.run(30);
+      if (g.sim.state.things.some((t) => t.kind === 'leaf')) leaves++;
+    }
+    assert.ok(shown >= 18, `${file.meta.name}, habit ${habit}: ${shown} of 20`);
+    if (habit === 2) assert.ok(leaves >= 18, `${file.meta.name}: ${leaves} leaves`);
+  }))],
+  ['a line by the owner, or else the word', () => {
+    const g = garden([], { mine: { habit: 0 } });
+    g.run(600);
+    assert.ok(g.said.some((s) => s.text === 'Kedi: pushing the vase off'), g.said.map((s) => s.text).join(' / '));
+  }],
 ];

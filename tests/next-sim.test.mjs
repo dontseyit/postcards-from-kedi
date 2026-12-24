@@ -69,10 +69,10 @@ export default [
     assert.ok(poses.has('walk') && poses.size > 3, `${file.meta.name}: ${[...poses]}`);
   })],
   ['two visitors', () => STARTERS.forEach((file) => {
-    const { sim, world, met, run } = garden([BONCUK, DUMAN], { world: fromJSON(file) }), [mine, , late] = sim.state.cats;
-    run(3);
-    const [, , after] = sim.state.cats;
-    assert.ok(Math.hypot(after.x - mine.x, after.y - mine.y) < Math.hypot(late.x - mine.x, late.y - mine.y), 'the new one walks in');
+    const { sim, world, met, run } = garden([BONCUK, DUMAN], { world: fromJSON(file) }), [mine, , late] = sim.state.cats, far = (c) => Math.hypot(c.x - mine.x, c.y - mine.y);
+    let closest = Infinity;
+    run(3, ({ cats }) => { closest = Math.min(closest, far(cats[2])); });
+    assert.ok(closest < far(late) - 0.5, 'the new one walks in');
     run(597, (state) => sound(world, state, file.meta.name));
     assert.equal(met.length, 1);
     assert.equal(new Set(sim.state.cats.map((c) => c.cat.id)).size, 3);
