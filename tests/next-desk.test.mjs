@@ -2,11 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { parse, noWord, lateShow, WORDS, ACTS } from '../next/js/ui/desk.js';
-import { helpWords, findCode } from '../next/js/ui/lists.js';
+import { helpWords, findCode, aboutText } from '../next/js/ui/lists.js';
 import { share } from '../next/js/ui/sendpage.js';
 import { bornOn } from '../next/js/ui/catpage.js';
 import { createUndo } from '../next/js/ui/drawpage.js';
 import { pack, linkFor, PASSPORT } from '../next/js/travel/record.js';
+import { CODE } from '../next/js/count.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 
 export default [
@@ -21,6 +22,16 @@ export default [
     assert.equal(Object.keys(all).length, Object.keys(ACTS).length + Object.keys(WORDS).length, 'no word twice');
     assert.deepEqual([...helpWords(all), 'help'].sort(), Object.keys(all).sort());
     for (const word of Object.keys(all)) assert.deepEqual([typeof all[word], parse(word)], ['function', { word, rest: '' }]);
+  }],
+  ['help has every word of the design', () => {
+    const design = ['feed', 'play', 'build', 'cat', 'draw', 'send', 'today', 'visitors', 'map', 'cats', 'call', 'stroke', 'zoom in', 'zoom out', 'tidy', 'save', 'bring', 'worlds', 'export', 'import', 'pause', 'forget everything', 'about'];
+    assert.deepEqual(helpWords({ ...ACTS, ...WORDS }).sort(), design.sort());     // `family` comes with step 6
+  }],
+  ['about says what is counted, and whose work is in it', () => {
+    const on = aboutText('garden').join('\n'), off = aboutText('').join('\n');
+    for (const text of [on, off]) for (const name of ['Lospec', 'Lost Century', 'SurrealEmber', 'EPHEMERA', 'K C', 'Japanese Woodblock', 'Polyducks', 'DM Mono', 'Doto', 'Open Font License', 'passport']) assert.ok(text.includes(name), name);
+    for (const word of ['GoatCounter', 'five', 'country', 'No cookies']) assert.ok(on.includes(word) && !off.includes(word), word);
+    assert.ok(off.includes('Nothing is counted')); assert.deepEqual(aboutText(), aboutText(CODE));
   }],
   ['feed, play and tidy say what happened', () => {
     const with_ = (answer) => ({ sim: { feed: () => answer, play: () => answer, tidy: () => false } });

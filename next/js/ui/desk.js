@@ -7,7 +7,7 @@ import { todayBlocks } from './todaypage.js';
 import { catPage } from './catpage.js';
 import { drawPage, createUndo } from './drawpage.js';
 import { sendPage, savePage } from './sendpage.js';
-import { catsPage, visitorsPage, bringPage, forgetPage, helpPage } from './lists.js';
+import { catsPage, visitorsPage, bringPage, forgetPage, aboutPage, helpPage } from './lists.js';
 
 const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Try again later';
 /** The pages about the garden, with the old game's editor: most visits don't need them. */
@@ -32,6 +32,7 @@ export const WORDS = {
   save: savePage,
   bring: bringPage,
   'forget everything': forgetPage,
+  about: aboutPage,
   help: (app, desk) => helpPage({ ...ACTS, ...WORDS })(app, desk),
 };
 

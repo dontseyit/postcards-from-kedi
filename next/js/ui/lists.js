@@ -1,8 +1,9 @@
-// The small pages: my cats, today's visitors, bringing a cat in, every word, and forgetting everything. Each step here that
+// The small pages: my cats, today's visitors, bringing a cat in, about, every word, and forgetting everything. Each step here that
 // changes who is in the garden is stored first, and then the page starts again.
 
 import { unpack, shownName } from '../travel/record.js';
 import { letOut, sendHome, forget, forgetAll } from '../keep/mine.js';
+import { CODE } from '../count.js';
 import { el, act, button, drawn } from './kit.js';
 
 /** Start again with what is stored now, or say that it wasn't. */
@@ -65,6 +66,16 @@ export const forgetPage = ({ storage, strip }, desk) => [
 ];
 
 export const helpWords = (words) => Object.keys(words).filter((word) => word !== 'help');
+
+/** What this is, where a cat lives, what is counted, and whose work is in here. @param {string} code the owner's at GoatCounter; without one nothing is counted */
+export const aboutText = (code = CODE) => [
+  'A pixel cat that lives on your device and visits your friends by QR code.',
+  'Your cats and gardens are kept on this device and nowhere else. A passport brings a cat back, here or on another one.',
+  code ? 'GoatCounter counts five things: who came by code, by link or without one, cats kept, and cats sent. With them it notes the browser, the system, the language and the country. No cookies, and never who you are.' : 'Nothing is counted.',
+  'Palettes from Lospec: “Lost Century” by SurrealEmber, “EPHEMERA” by K C and “Japanese Woodblock” by Polyducks.',
+  'Typefaces: DM Mono and Doto, both under the SIL Open Font License.',
+];
+export const aboutPage = () => aboutText().map(note);
 
 /** Every word, to tap. */
 export const helpPage = (words) => (app, desk) => [el('div', { className: 'tags' }, ...helpWords(words).map((word) => button(word, () => desk.run(word))))];

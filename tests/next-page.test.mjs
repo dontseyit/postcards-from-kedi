@@ -52,6 +52,14 @@ export default [
   ['the preview stays out of search', () => {
     assert.match(read('next/index.html'), /<meta name="robots" content="noindex">/);
   }],
+  ['a link in a chat has a picture', () => {
+    const page = read('next/index.html'), of = (name) => page.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)">`))?.[1], home = 'https://postcardsfromkedi.com/';
+    assert.deepEqual([of('og:title'), of('og:description'), of('og:type'), of('og:url'), of('twitter:card')], ['Postcards from Kedi', 'Scan my code, and my cat visits your world.', 'website', home, 'summary_large_image']);
+    assert.ok(of('og:image').startsWith(home) && of('og:image:alt'));
+    const file = fs.readFileSync(path.join(ROOT, of('og:image').slice(home.length)));
+    assert.equal(file.toString('latin1', 1, 4), 'PNG'); assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1200, 630]);
+    assert.deepEqual([of('og:image:width'), of('og:image:height')], ['1200', '630']); assert.ok(file.length < 300 * 1024, `${file.length} bytes`);
+  }],
   ['a cat link at the root is passed on', () => {
     const page = read('index.html'), found = page.match(/<script>.*?\/(.+?)\/\.test\(location\.hash\)/);
     assert.ok(found, 'the line is there');

@@ -95,6 +95,9 @@ async function words() {
   await p.evaluate(`document.querySelector('#word').focus()`); await p.type('help'); await p.press('Enter'); await p.until(`!${PAGE}.hidden`);
   await p.tap('[data-page] button');
   check('a word tapped in help runs', await p.until(`${PAGE}.hidden && ${STATUS} === 'Here is a fish'`, 2), await p.evaluate(STATUS));
+  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('about'); await p.press('Enter');
+  check('about, typed: what is counted and whose work is in it', await p.until(`!${PAGE}.hidden && /counted/.test(${PAGE}.textContent) && /Lospec/.test(${PAGE}.textContent)`, 2), await p.evaluate(`${PAGE}.textContent`));
+  await p.shot('shots/next-about.png'); await p.press('Escape');
   await p.evaluate(`document.querySelector('#word').focus()`); await p.type('buidl<b>'); await p.press('Enter');
   check('an unknown word is answered in its line', await p.until(`document.querySelector('[data-answer]').textContent === 'No word “buidl<b>”. Try help'`, 2));
   check('and a screen reader says so', await p.until(`${STATUS} === 'No word “buidl<b>”. Try help'`, 2), await p.evaluate(STATUS));
