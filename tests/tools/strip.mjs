@@ -1,6 +1,10 @@
 // What the browser checks look at on the strip, as script to evaluate in the page, and how they report.
 
 import { pack } from '../../next/js/travel/record.js';
+import { LINES, line } from '../../js/content/lines.js';
+
+/** What may be printed for an event: one of the owner's lines, or the plain words while there are none. */
+export const tellings = (key, vars, plain) => (LINES[key]?.map((_, i, all) => line(key, vars, () => i / all.length)) ?? [plain]).map((text) => text.replace(/(^|[.!?] )(\p{Ll})/gu, (_, before, letter) => before + letter.toUpperCase()));
 
 export const READY = `globalThis.kedi && document.querySelector('[data-name]').textContent`;
 export const BUTTON = `document.querySelector('[data-act] button')?.textContent`;

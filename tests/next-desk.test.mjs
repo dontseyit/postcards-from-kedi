@@ -37,7 +37,7 @@ export default [
     assert.deepEqual(seen, [data]);
     assert.equal(await share(data, {}), 'missing');
     assert.equal(await share(data, { canShare: () => false, share: async () => assert.fail('asked anyway') }), 'missing');
-    assert.equal(await share(data, { canShare: () => true, share: no('AbortError') }), 'cancelled');
+    for (const name of ['AbortError', 'InvalidStateError']) assert.equal(await share(data, { canShare: () => true, share: no(name) }), 'cancelled', name);   // the second: tapped twice, and the sheet is open already
     for (const name of ['NotAllowedError', 'TypeError', 'DataError']) assert.equal(await share(data, { share: no(name) }), 'missing', name);
   }],
   ['a birthday as a person would write it', () => {

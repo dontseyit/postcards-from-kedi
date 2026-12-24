@@ -74,6 +74,12 @@ export function story(keep, myId, friendId, day) {
   return { n: (past?.times ?? 0) + (today ? 0 : 1), today };
 }
 
+/** Whether a cat is still among the guests of that day. Another tab may have forgotten it, or be a day ahead. */
+export function isHere(keep, id, day) {
+  const visits = keep.visits();
+  return visits.day === day && visits.guests.some((c) => c.id === id);
+}
+
 /** They have met today: `cat` is a friend, as it is now. The one not seen for the longest time makes room. @returns {boolean} whether it is stored */
 export function befriend(keep, myId, cat, outcome, day) {
   const friends = keep.friends(), old = friends.find((f) => f.cat.id === cat.id), { n } = story(keep, myId, cat.id, day);

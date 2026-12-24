@@ -5,6 +5,7 @@ import { reach, route } from '../next/js/sim/nav.js';
 import * as copy from '../next/js/sim/creatures.js';
 import { THINGS, furniture } from '../next/js/mind/things.js';
 import { garden, walled, NIGHT, BONCUK, DUMAN } from './tools/garden.mjs';
+import { tellings } from './tools/strip.mjs';
 import STARTERS from '../js/content/starters.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { fromJSON } from '../js/world/format.js';
@@ -106,7 +107,7 @@ export default [
   ['it falls and comes back', () => {
     const kinds = (g) => g.sim.state.things.map((t) => t.kind).sort().join(), find = (g, kind) => g.sim.state.things.find((t) => t.kind === kind);
     const pusher = { habit: 0, traits: { curious: 0, lively: 7, bold: 4, friendly: 4, bossy: 7 } };
-    for (const style of [0, 1, 2]) for (const how of ['tap', 'tidy', 'morning']) {
+    for (const style of [0, 1, 2]) for (const how of ['tap', 'tidy', 'morning', 'a day later']) {
       let now = NIGHT;
       const g = garden([], { world: fromJSON(STARTERS[style]), mine: pusher, now: () => now }), before = structuredClone(g.sim.state.things), vase = find(g, 'vase');
       assert.equal(vase.level, 2);
@@ -119,6 +120,7 @@ export default [
       if (how === 'tap') { assert.equal(g.sim.tap(down.x + 2.6, down.y + 0.5), false, 'too far off'); assert.equal(g.sim.tap(down.x + 1.4, down.y + 0.5), true); }
       if (how === 'tidy') { assert.equal(g.sim.tidy(), true); assert.equal(g.sim.tidy(), false); }
       if (how === 'morning') now = NIGHT + 11 * 3600e3;
+      if (how === 'a day later') now = NIGHT + 24 * 3600e3;   // the same hour: a tab that slept through the morning
       g.run(0.5);
       const back = find(g, 'vase');
       assert.ok(back && !find(g, 'fallen') && back.x === vase.x && back.y === vase.y && back.level === 2, `${how}: ${kinds(g)}`);
@@ -177,6 +179,7 @@ export default [
   ['a line by the owner, or else the word', () => {
     const g = garden([], { mine: { habit: 0 } });
     g.run(600);
-    assert.ok(g.said.some((s) => s.text === 'Kedi: pushing the vase off'), g.said.map((s) => s.text).join(' / '));
+    const may = tellings('use.knock', { name: 'Kedi' }, 'Kedi: pushing the vase off');
+    assert.ok(g.said.some((s) => may.includes(s.text)), g.said.map((s) => s.text).join(' / '));
   }],
 ];

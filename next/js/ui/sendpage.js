@@ -9,7 +9,7 @@ import { el, act, codeCanvas } from './kit.js';
 /** Open the phone's share sheet. @returns {Promise<'shared'|'cancelled'|'missing'>} missing: there is none, or it refused */
 export async function share(data, nav = navigator) {
   if (!nav.share || nav.canShare?.(data) === false) return 'missing';
-  try { await nav.share(data); return 'shared'; } catch (err) { return err.name === 'AbortError' ? 'cancelled' : 'missing'; }
+  try { await nav.share(data); return 'shared'; } catch (err) { return ['AbortError', 'InvalidStateError'].includes(err.name) ? 'cancelled' : 'missing'; }   // the second: tapped twice, it is open already
 }
 
 const onPhone = () => matchMedia('(pointer: coarse)').matches;
@@ -37,7 +37,7 @@ async function handOver(made, strip) {
 }
 
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
-export function sendPage({ keep, mine, strip, world, day, moment }, desk) {
+export function sendPage({ keep, mine, strip, sim, world, day, moment }, desk) {
   const own = desk.own(), url = linkFor(mine, desk.site), canShare = !!navigator.share, code = codeCanvas(own, desk);
   markSent(keep, mine.id);                             // the next change makes a new version
   const field = el('input', { className: 'link', value: url, readOnly: true, hidden: true, 'aria-label': 'The link' }), big = el('div', { className: 'big' }, code);
@@ -46,8 +46,10 @@ export function sendPage({ keep, mine, strip, world, day, moment }, desk) {
       field.hidden = false; field.focus(); field.select(); strip.answer('Copy it from here');
     }
   }
-  /* made as soon as the page is seen: a share sheet opens only right after a tap */
-  const file = pngFile(`postcard-${mine.name}`, new Promise((seen) => { setTimeout(seen, 50); }).then(() => picture({ ...moment(), world, cat: mine, day, code, site: desk.site })));
+  /* made as soon as the page is seen: a share sheet opens only right after a tap. And once more when the meeting is at its height */
+  const make = () => pngFile(`postcard-${mine.name}`, new Promise((seen) => { setTimeout(seen, 50); }).then(() => picture({ ...moment(), world, cat: mine, day, code, site: desk.site })));
+  let file = make();
+  sim.on('moment', () => { if (big.isConnected) file = make(); });
   async function sendPicture() {
     if (await handOver(file, strip) !== 'unsure') return;
     const made = await file.catch(() => null);

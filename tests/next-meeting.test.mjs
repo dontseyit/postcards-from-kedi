@@ -6,6 +6,8 @@ import { MEETINGS } from '../next/js/mind/scenes.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { TRAITS } from '../next/js/travel/tables.js';
 import { garden, walled, sound } from './tools/garden.mjs';
+import { tellings } from './tools/strip.mjs';
+import { shownName } from '../next/js/travel/record.js';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON } from '../js/world/format.js';
 import { mulberry32 } from '../js/core/rng.js';
@@ -38,7 +40,7 @@ function swats(seen, k) {
   }
   return n;
 }
-const each = (fn) => Object.entries(PAIRS).forEach(([outcome, pairs]) => pairs.forEach((pair, k) => STARTERS.forEach((file) => [1, 2].forEach((seed) => fn(outcome, visit(pair, { file, seed }), `${outcome} ${k} in ${file.meta.name}, seed ${seed}`)))));
+const each = (fn) => Object.entries(PAIRS).forEach(([outcome, pairs]) => pairs.forEach((pair, k) => STARTERS.forEach((file) => [1, 2].forEach((seed) => fn(outcome, visit(pair, { file, seed }), `${outcome} ${k} in ${file.meta.name}, seed ${seed}`, pair)))));
 const onTime = (outcome, { met, moment, over }, where) => {
   assert.deepEqual([met.length, moment.length, over.length], [1, 1, 1], where);
   assert.ok(met[0].t < 14.2 && over[0].t < 30.2 && met[0].t <= moment[0].t && moment[0].t <= over[0].t, `${where}: ${met[0].t}, ${moment[0].t}, ${over[0].t}`);
@@ -68,13 +70,13 @@ export default [
   }],
   ['every outcome plays, and ends as it should', () => {
     const last = {};
-    each((outcome, v, where) => {
+    each((outcome, v, where, { guest }) => {
       onTime(outcome, v, where);
       const end = v.did.find((d) => d.e.what === 'habit').t, apart = v.seen.filter(({ t }) => t > end - 3 && t <= end).map(({ cats: [a, b] }) => Math.hypot(a.x - b.x, a.y - b.y));
       (last[outcome] ??= []).push([apart.reduce((sum, d) => sum + d, 0) / apart.length, where]);
       assert.ok(swats(v.seen, 0) + swats(v.seen, 1) <= 1, `${where}: more than one swat`);
-      const [guest] = v.said.filter((s) => s.loud);
-      assert.ok(guest?.text.endsWith(`: ${MEETINGS[outcome].word}`) && guest.text.includes(' and '), `${where}: ${guest?.text}`);
+      const loud = v.said.filter((s) => s.loud).map((s) => s.text), name = shownName(guest, { name: 'Kedi' });
+      assert.ok(loud.length === 1 && tellings(`meet.${outcome}`, { name, other: 'Kedi' }, `${name} and Kedi: ${MEETINGS[outcome].word}`).includes(loud[0]), `${where}: ${loud}`);
     });
     const within = (outcome, low, high) => last[outcome].forEach(([d, where]) => assert.ok(d >= low && d <= high, `${where}: ${d.toFixed(1)} tiles apart at the end`));
     within('cuddle', 0, 1.2); within('sit apart', 2, 4); within('stand-off', 1.5, 99); within('hide and peek', 2, 99);
@@ -94,6 +96,20 @@ export default [
     if (outcome === 'theft') assert.ok(e.cats.some((c) => c.holds), `${where}: ${poses}`);
     if (outcome === 'ignore') assert.ok(e.cats.some((c) => c.level > 0), `${where}: ${poses}`);
   })],
+  ['the moment belongs to the two who meet', () => Object.entries(PAIRS).filter(([outcome]) => ['cuddle', 'stand-off'].includes(outcome)).forEach(([outcome, pairs]) => pairs.forEach(({ guest, mine, n }, k) => STARTERS.forEach((file) => [1, 2, 3, 4, 5, 6, 7, 8].forEach((seed) => {
+    const lively = { ...SAMPLES[3], id: 77, traits: { curious: 4, lively: 7, bold: 4, friendly: 4, bossy: 7 } }, g = garden([lively, guest], { world: fromJSON(file), seed, mine, meeting: n });
+    g.sim.on('moment', ({ cats: [a, , b] }) => {
+      const poses = [a.pose, b.pose].join(), where = `${outcome} ${k} in ${file.meta.name}, seed ${seed}, with a third cat: ${poses}`;
+      assert.equal(poses, outcome === 'cuddle' ? 'loaf,loaf' : 'puff,puff', where);
+    });
+    g.run(31);
+  }))))],
+  ['after a long frame everyone is where they are', () => PAIRS.chase.concat(PAIRS.play).forEach((pair, k) => [1, 2, 3].forEach((seed) => {
+    const g = garden([pair.guest], { seed, mine: pair.mine, meeting: pair.n });
+    let last = null, frames = 0;
+    g.sim.on('moment', (state) => { sound(g.world, state, `visit ${k}, seed ${seed}`); last = state; });
+    while (frames++ < 70) { g.sim.update(0.5); if (last) { const now = g.sim.state; last.cats.forEach((c, i) => assert.ok(Math.hypot(c.x - now.cats[i].x, c.y - now.cats[i].y) <= 6 * 0.55, `visit ${k}, seed ${seed}: ${c.x},${c.y} and then ${now.cats[i].x},${now.cats[i].y}`)); last = null; } }
+  }))],
   ['without props: still on time', () => Object.entries(PAIRS).forEach(([outcome, pairs]) => pairs.forEach((pair, k) => {
     onTime(outcome, visit(pair, { things: [] }), `${outcome} ${k}, nothing there`);
     onTime(outcome, visit(pair, walled()), `${outcome} ${k}, walled in`);

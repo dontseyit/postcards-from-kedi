@@ -4,6 +4,7 @@
 import { unpack, dayOf, PASSPORT } from '../travel/record.js';
 import { newborn } from '../travel/newborn.js';
 import { newOwn } from './store.js';
+import { story } from './mine.js';
 
 const CAT_LINK = /^#\d{20}/, ROOM = 2;   // room for two guests
 
@@ -12,7 +13,7 @@ const CAT_LINK = /^#\d{20}/, ROOM = 2;   // room for two guests
  * @typedef {{cat: Cat, life: {bond:number, gifts:number[]}|null}} Sent
  * @param {{hash:string, keep:ReturnType<import('./store.js').createKeep>, rnd:() => number, now:number}} o
  * @returns {{mine: Cat, guests: Cat[], owner: boolean, news: 'visit'|'passport'|'unread'|'home'|null, saved: boolean, asked: Sent|null, known: Cat|null, newer: Sent|null}}
- *   guests: the newest last. owner: mine is kept, not a kitten just met or a passport's cat. asked: the cat of a passport,
+ *   guests: last the one that has a story now, which is the newest after a scan. owner: mine is kept, not a kitten just met or a passport's cat. asked: the cat of a passport,
  *   which may be mine. known: the one of my own cats that the link is about. newer: a later version of it. asked and newer
  *   go to adopt() when the person says so
  */
@@ -30,9 +31,11 @@ export function arrive({ hash, keep, rnd, now }) {
     const { cat, life } = sent;
     return { mine: first ?? cat, guests: owner ? joined() : today.filter((c) => c.id !== cat.id), owner, news: 'passport', saved: true, asked: { cat, life }, known: null, newer: null };
   }
-  const visit = sent && !known, kitten = owner ? null : met ?? newborn(rnd, day, visit ? sent.cat : null), guests = visit ? joined() : today;
+  const visit = sent && !known, kitten = owner ? null : met ?? newborn(rnd, day, visit ? sent.cat : null), mine = first ?? kitten;
+  /** One at a time: without a scan, a guest that mine hasn't met today has its turn. */
+  const inTurn = [true, false].flatMap((done) => today.filter((c) => story(keep, mine.id, c.id, day).today === done)), guests = visit ? joined() : inTurn;
   return {
-    mine: first ?? kitten, guests, owner, news: known ? 'home' : visit ? 'visit' : isLink ? 'unread' : null, saved: keep.saveVisits({ day, guests, kitten }),
+    mine, guests, owner, news: known ? 'home' : visit ? 'visit' : isLink ? 'unread' : null, saved: keep.saveVisits({ day, guests, kitten }),
     asked: null, known: known || null, newer: known && sent.cat.rev > known.rev ? { cat: sent.cat, life: sent.life } : null,
   };
 }

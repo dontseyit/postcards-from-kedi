@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { createKeep } from '../next/js/keep/store.js';
-import { FRIENDS, story, befriend, forget, forgetAll } from '../next/js/keep/mine.js';
+import { FRIENDS, story, befriend, forget, forgetAll, isHere } from '../next/js/keep/mine.js';
 import { pack } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
@@ -55,6 +55,13 @@ export default [
     assert.deepEqual([keep.friends().map((f) => f.cat), keep.visits()], [[DUMAN], { day: 1, guests: [DUMAN], kitten: ZEYTIN }]);
     assert.equal(forget(keep, BONCUK.id), true, 'twice does no harm');
     forgetAll(storage); assert.deepEqual(keep.friends(), []);
+  }],
+  ['whether a visit is still on', () => {
+    const { keep } = fresh();
+    keep.saveVisits({ day: 10, guests: [BONCUK, DUMAN], kitten: null });
+    assert.deepEqual([isHere(keep, BONCUK.id, 10), isHere(keep, KEDI.id, 10), isHere(keep, BONCUK.id, 11)], [true, false, false]);
+    forget(keep, BONCUK.id); assert.equal(isHere(keep, BONCUK.id, 10), false, 'another tab forgot it');
+    keep.saveVisits({ day: 11, guests: [DUMAN], kitten: null }); assert.equal(isHere(keep, DUMAN.id, 10), false, 'another tab is a day ahead');
   }],
   ['bad storage', () => {
     const entry = (more) => ({ code: pack(BONCUK), first: 1, met: { [KEDI.id]: { times: 2, last: 3, outcome: 'play', ...more } } });

@@ -7,7 +7,7 @@ import { fromJSON } from '../../js/world/format.js';
 import { dayOf, pack } from './travel/record.js';
 import { openStorage, createKeep } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
-import { adopt, story, befriend, ROOM } from './keep/mine.js';
+import { adopt, story, befriend, isHere, ROOM } from './keep/mine.js';
 import { furniture } from './mind/things.js';
 import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
@@ -28,7 +28,7 @@ const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) =
 let height = null;                                       // the last meeting at its best, for the picture
 sim.on('moment', (state) => { height = { state, other: visitor, date: new Date() }; });
 const moment = () => height ?? { state: sim.state, other: guests.at(-1) ?? null, date: new Date() };
-sim.on('over', ({ outcome }) => befriend(keep, mine.id, visitor, outcome, day));
+sim.on('over', ({ outcome }) => { if (isHere(keep, visitor.id, day)) befriend(keep, mine.id, visitor, outcome, day); });
 const garden = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(garden.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper);

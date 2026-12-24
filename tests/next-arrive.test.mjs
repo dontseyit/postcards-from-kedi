@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { newborn } from '../next/js/travel/newborn.js';
 import { createKeep } from '../next/js/keep/store.js';
 import { arrive, keepKitten } from '../next/js/keep/arrive.js';
-import { adopt } from '../next/js/keep/mine.js';
+import { adopt, befriend } from '../next/js/keep/mine.js';
 import { pack, PASSPORT, LINK } from '../next/js/travel/record.js';
 import { catKeys, catHex } from '../next/js/travel/look.js';
 import { COATS, TRAITS } from '../next/js/travel/tables.js';
@@ -30,6 +30,16 @@ function browser(storage = memoryStorage(), seed = 7) {
 }
 
 export default [
+  ['two friends one after the other: the one still to be met has its turn', () => {
+    const [KEDI, A, B] = SAMPLES, b = browser();
+    b.keep.saveMe({ cats: [{ cat: KEDI, life: LIFE }], out: KEDI.id });
+    b.open(link(A)); assert.deepEqual(ids(b.open(link(B)).guests), ids([A, B]), 'the newest is met first');
+    befriend(b.keep, KEDI.id, B, 'play', 356);
+    assert.deepEqual(ids(b.open().guests), ids([B, A]), 'opened again: now the other one');
+    befriend(b.keep, KEDI.id, A, 'play', 356);
+    assert.deepEqual(ids(b.open().guests).sort(), ids([A, B]).sort());
+    assert.deepEqual(ids(b.open(link(B)).guests), ids([A, B]), 'a scan always comes first');
+  }],
   ['a kitten takes after its visitor', () => SAMPLES.forEach((visitor) => {
     let same = 0;
     for (let seed = 0; seed < 500; seed++) {

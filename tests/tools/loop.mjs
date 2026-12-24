@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { open, sleep } from './browser.mjs';
-import { READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, WORDS, NO_STORAGE, owning, checks } from './strip.mjs';
+import { tellings, READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, WORDS, NO_STORAGE, owning, checks } from './strip.mjs';
 import { pack, unpack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
 import { SAMPLES } from '../../next/js/travel/samples.js';
 import { catKeys, catHex } from '../../next/js/travel/look.js';
@@ -224,19 +224,35 @@ async function otherTab() {
 
 /** Downloads, noted instead of done. */
 const FILES = `globalThis.canDownload = []; HTMLAnchorElement.prototype.click = function () { if (this.download) globalThis.canDownload.push(this.download); };`;
+/** Whether the garden in the shared file is, pixel by pixel, the one of the moment that the page noted. */
+const SAME_GARDEN = `(async () => {
+  const [{ picture }, { codeCanvas }, { default: STARTERS }, { fromJSON }, { dayOf }] = await Promise.all(['/next/js/render/picture.js', '/next/js/ui/kit.js', '/js/content/starters.js', '/js/world/format.js', '/next/js/travel/record.js'].map((f) => import(f)));
+  const { mine, guests } = kedi.arrival, site = location.origin + '/', code = codeCanvas({ cat: mine }, { site });
+  const garden = async (blob) => { const c = new OffscreenCanvas(1080, 600), g = c.getContext('2d'); g.drawImage(await createImageBitmap(blob), 0, 0); return g.getImageData(0, 0, 1080, 600).data; };
+  const [a, b] = await Promise.all([await picture({ world: fromJSON(STARTERS[mine.style]), state: noted, cat: mine, other: guests.at(-1), day: dayOf(), date: new Date(), code, site }), sharedFile].map(garden));
+  return a.every((v, i) => v === b[i]);
+})()`;
 /** The picture of the meeting, through a share sheet that takes it, is closed, refuses, or isn't there. */
 async function postcard() {
   const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}\n${FILES}` }), ahead = (what, seconds) => p.evaluate(`new Promise((done) => { let k = 0; kedi.sim.on('${what}', () => { k = 1e9; }); while (k++ < ${seconds * 10}) kedi.sim.update(0.1); done(); })`);
   await p.go(`${next}#${pack(BONCUK)}`); await p.until(READY); await ahead('met', 15); await p.until(`${BUTTON} === 'Send yours back' && document.querySelector('link[href="css/pages.css"]')`, 3);
   await word(p, 'Send'); await p.evaluate(`document.querySelector('[data-words] .go').click()`); await p.until(`!${OPEN}`, 2);
   check('Send, opened by its word: "Send yours back" has done its work', !(await p.evaluate(BUTTON)), await p.evaluate(BUTTON));
-  await ahead('moment', 20); await word(p, 'Send'); await sleep(300); await p.shot('shots/loop-picture.png');
+  await p.evaluate(`kedi.sim.on('moment', (state) => { globalThis.noted = state; })`);
+  await word(p, 'Send'); await sleep(300); await ahead('moment', 20); await sleep(300); await p.shot('shots/loop-picture.png');   // open before the height of the scene, as after "Send yours back"
   await p.tap(PICTURE); check('Send picture shares the picture alone', await p.until(`globalThis.shared === 'postcard-Kedi.png' && sharedFile.type === 'image/png'`, 5), await p.evaluate('globalThis.shared'));
   fs.writeFileSync('shots/postcard.png', Buffer.from(await p.evaluate(`(async () => btoa([...new Uint8Array(await sharedFile.arrayBuffer())].map((b) => String.fromCharCode(b)).join('')))()`), 'base64')); pictures.push({ file: 'shots/postcard.png', cat: await stored(p) });
+  check('it shows the height of the meeting, though Send was open before', await p.evaluate(SAME_GARDEN), 'another picture');
   await p.evaluate(`globalThis.shared = ''; globalThis.sheet = 'AbortError'`); await p.tap(PICTURE); await p.until('globalThis.shared', 2); await sleep(100);
   check('closing the share sheet is not an error, and nothing is downloaded', !(await p.evaluate(ANSWER)) && !(await p.evaluate(`canDownload.length || document.querySelector('.big img')`)), await p.evaluate(ANSWER));
   await p.evaluate(`globalThis.sheet = 'NotAllowedError'`); await p.tap(PICTURE);
   check('a refused share: a download is tried, and the picture is there to hold', await p.until(`canDownload.join() === 'postcard-Kedi.png' && ${ANSWER} === 'Not saved? Hold the picture' && document.querySelector('.big img')?.naturalHeight === 1350`, 3), await p.evaluate(ANSWER));
+  for (const [width, height] of [[390, 844], [360, 800], [320, 640], [852, 340]]) {
+    await p.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 3, mobile: true }); await sleep(150);
+    const [over, shape] = await p.evaluate(`(() => { const i = document.querySelector('.big img').getBoundingClientRect(), g = ${PAGE}; return [Math.max(i.right - g.getBoundingClientRect().left - g.clientWidth, g.scrollWidth - g.clientWidth), i.width / i.height]; })()`);
+    check(`the picture to hold at ${width}×${height}: all of it in its page`, over <= 0.5 && Math.abs(shape - 0.8) < 0.01, `${over} px too wide, shape ${shape}`);
+  }
+  await p.s('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
   await sleep(200); await photo(p, 'shots/loop-hold-picture.png', await stored(p));
   check('postcard: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
@@ -351,25 +367,33 @@ async function things() {
 /** Every page at every size: nothing wider than the paper, and enough garden left. */
 /** Two cats meet, and remember it. The garden's time runs ahead; the day stays. */
 async function friends() {
-  const p = await browser.page({ before: owning(KEDI) }), told = `Boncuk and Kedi: ${MEETINGS[meet(KEDI, BONCUK, 1).outcome].word}`, count = `(JSON.parse(localStorage.getItem('next:kedi:friends'))?.list ?? []).map((f) => f.met['${KEDI.id}'].times).join()`;
+  const p = await browser.page({ before: owning(KEDI) }), { outcome } = meet(KEDI, BONCUK, 1), may = tellings(`meet.${outcome}`, { name: 'Boncuk', other: 'Kedi' }, `Boncuk and Kedi: ${MEETINGS[outcome].word}`), told = (text) => may.some((t) => text.includes(t)), count = `(JSON.parse(localStorage.getItem('next:kedi:friends'))?.list ?? []).map((f) => f.met['${KEDI.id}'].times).join()`;
   const ahead = (seconds) => p.evaluate(`for (let k = 0; k < ${seconds * 10}; k++) kedi.sim.update(0.1)`), start = () => p.until(READY), log = () => p.evaluate(LOG);
   await p.go(`${next}#${pack(BONCUK)}`); await start(); await ahead(5);
-  check('five seconds are no meeting yet', (await p.evaluate(count)) === '' && !(await log()).includes(told));
+  check('five seconds are no meeting yet', (await p.evaluate(count)) === '' && !told(await log()));
   await p.reload(); await start();
   check('opened again: the words at once', await p.evaluate(WORDS));
-  await ahead(15); check('and the same meeting, told on the strip', (await log()).includes(told), await log());
+  await ahead(15); check('and the same meeting, told on the strip', told(await log()), await log());
   await sleep(200); await p.shot('shots/friends-meeting.png'); await ahead(16);
   check('they have met once', (await p.evaluate(count)) === '1', await p.evaluate(count));
   await p.evaluate(`location.hash = '${pack(BONCUK)}'`); await sleep(500); await start(); await ahead(31);
-  check('scanned again today: they meet once more, and it counts as one', (await log()).includes(told) && (await p.evaluate(count)) === '1', `${await log()}; ${await p.evaluate(count)}`);
+  check('scanned again today: they meet once more, and it counts as one', told(await log()) && (await p.evaluate(count)) === '1', `${await log()}; ${await p.evaluate(count)}`);
   await p.reload(); await start();
   check('opened again after that: the words at once', await p.evaluate(WORDS) && (await p.evaluate(BUTTON)) !== 'Send yours back');
-  await ahead(31); check('and no second meeting', !(await log()).includes(told) && (await p.evaluate(`kedi.sim.state.cats.length`)) === 2, await log());
+  await ahead(31); check('and no second meeting', !told(await log()) && (await p.evaluate(`kedi.sim.state.cats.length`)) === 2, await log());
   const gone = `document.querySelector('.pair button:last-child')`;
   await type(p, 'visitors'); await p.until(`${OPEN} === 'visitors'`, 3); await p.tap('.pair button:last-child'); await sleep(150); await p.shot('shots/friends-forget.png');
   check('Forget asks first', (await p.evaluate(`${gone}.textContent + ' ' + ${gone}.getAttribute('aria-label')`)) === 'Forget for good? Forget Boncuk for good?' && (await p.evaluate(count)) === '1');
   await p.tap('.pair button:last-child'); await p.until(`${READY} && kedi.arrival.guests.length === 0`, 5);
   check('forgotten', (await p.evaluate(count)) === '', await p.evaluate(count));
+  await p.evaluate(`location.hash = '${pack(DUMAN)}'`); await sleep(500); await start(); await ahead(20);
+  await p.evaluate(`localStorage.setItem('next:kedi:visits', JSON.stringify({ ...JSON.parse(localStorage.getItem('next:kedi:visits')), guests: [] }))`); await ahead(12);
+  check('forgotten in another tab while it plays: it stays forgotten', (await p.evaluate(count)) === '', await p.evaluate(count));
+  await p.evaluate(`location.hash = '${pack(BONCUK)}'`); await sleep(500); await start(); await ahead(5);
+  await p.evaluate(`location.hash = '${pack(DUMAN)}'`); await sleep(500); await start(); await ahead(31);
+  check('two friends, one after the other: the second is met', (await p.evaluate(count)) === '1' && (await log()).includes('Duman'), await log());
+  await p.reload(); await start(); await ahead(31);
+  check('opened again: so is the first', (await p.evaluate(count)) === '1,1' && (await log()).includes('Boncuk is visiting'), `${await p.evaluate(count)}; ${await log()}`);
   check('friends: no page error', !p.errors.length, p.errors.join());
   await p.close();
 }

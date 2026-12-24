@@ -75,7 +75,7 @@
 
 /* send: the whole code in sight, also on a phone held sideways */
 .big canvas { width: min(100%, 100dvh - 356px); margin: 0 auto; }
-.big img { display: block; height: min(100dvh - 356px, 440px); margin: 0 auto; }
+.big img { display: block; max-width: 100%; max-height: min(100dvh - 356px, 440px); margin: 0 auto; }
 .link { width: 100%; height: 32px; padding: 0 8px; background: none; box-shadow: inset 0 0 0 1px var(--ink); text-overflow: ellipsis; }
 
 /* save */
@@ -113,7 +113,7 @@
   .palette label { height: 20px; }
   .tags button { height: 28px; }
   .big canvas { width: min(100%, 100dvh - 166px); }
-  .big img { height: calc(100dvh - 166px); }
+  .big img { max-height: calc(100dvh - 166px); }
   .three { grid-template-columns: repeat(3, auto); }
   .three .act:first-child { grid-column: auto; }
   .card { width: max(120px, min(100%, 100dvh - 266px)); }

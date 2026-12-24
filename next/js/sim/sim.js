@@ -42,7 +42,9 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   /** The ground as one cat sees it: the less curious, the wider its way around water. */
   const shore = new Set(cells.water), groundFor = (open, curious = 7) => ({ w: W, h: H, open, level: things.level, cost: (i) => (things.level(i) ? UP : things.hidden(i) ? HIDDEN : shore.has(i) ? 1 + SHORE * (1 - curious / 7) : 1) });
   const called = (s) => (s?.name || '').toLowerCase();
-  let t = 0, acc = 0, phase = phaseAt(now());
+  /** Which day it is, when a day begins at dawn. A tab may sleep through the dawn itself. */
+  const dayFromDawn = () => new Date(now() - 6 * 3600e3).toDateString();
+  let t = 0, acc = 0, phase = phaseAt(now()), morning = dayFromDawn();
 
   /* ---------- a cat, as its behaviours see it ---------- */
 
@@ -86,8 +88,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       creatureName: (cr) => called(sprite(world, cr.sprite)) || 'creature',
       pointerFresh: () => null, level: () => 0, maybeGift: () => false, likeSpot: nothing, bond: nothing, heart: nothing, mark: nothing, emit: nothing,
       feel: (p) => push(c.em, p),
-      /** The story's scene is at its height in `sec` seconds; the first one counts. */
-      moment(sec = 0) { if (story.part === 'scene') story.height ??= t + sec; },
+      /** The story's scene is at its height in `sec` seconds; the first one counts. A third cat has no say. */
+      moment(sec = 0) { if (story.part === 'scene' && (c === mine || c === visitor)) story.height ??= t + sec; },
       did: (what, name) => events.emit('did', { id: cat.id, what, name }),   // an act of a visit that shows who it is
       say(key, vars) {
         const text = line(key, { name: shownName(cat, residents[0].cat), ...vars }, rnd);
@@ -198,9 +200,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   }
 
   function tick() {
-    const was = phase;
     t += STEP; phase = phaseAt(now());
-    if (phase !== was && (phase === 'dawn' || (phase === 'day' && was !== 'dawn'))) things.tidy();   // a new morning, also when nobody saw the dawn
+    if (morning !== (morning = dayFromDawn())) things.tidy();
     for (const cr of creatures) {
       cr.px = cr.x; cr.py = cr.y;
       const from = (c) => Math.hypot(c.body.x - 0.5 - cr.x, c.body.y - 0.5 - cr.y), c = cats.reduce((a, b) => (from(b) < from(a) ? b : a));
@@ -231,7 +232,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
 
   /** For drawing. Positions are centres in tiles (cell 3 is 3.5), between the last two steps. */
   function look() {
-    const a = acc / STEP, mid = (p, q) => p + (q - p) * a;
+    const a = Math.min(1, acc / STEP), mid = (p, q) => p + (q - p) * a;
     return {
       t: t + acc, light: lightOf(phase),
       cats: cats.map(({ cat, role, body: b, px, py, pLift, lift, leaping, holds, moved, brain, frightUntil }) => ({
