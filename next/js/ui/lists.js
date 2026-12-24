@@ -67,11 +67,11 @@ export const forgetPage = ({ storage, strip }, desk) => [
 
 export const helpWords = (words) => Object.keys(words).filter((word) => word !== 'help');
 
-/** What this is, where a cat lives, what is counted, and whose work is in here. @param {string} code the owner's at GoatCounter; without one nothing is counted */
+/** What this is, where a cat lives, what is counted, and whose work is in here. @param {string} code the owner's at GoatCounter; without one nothing is counted, and nothing said about it */
 export const aboutText = (code = CODE) => [
   'A pixel cat that lives on your device and visits your friends by QR code.',
   'Your cats and gardens are kept on this device and nowhere else. A passport brings a cat back, here or on another one.',
-  code ? 'GoatCounter counts five things: who came by code, by link or without one, cats kept, and cats sent. With them it notes the browser, the system, the language and the country. No cookies, and never who you are.' : 'Nothing is counted.',
+  ...(code ? ['GoatCounter counts five things: who came by code, by link or without one, cats kept, and cats sent. With them it notes the browser, the system, the language and the country. No cookies, and never who you are.'] : []),
   'Palettes from Lospec: “Lost Century” by SurrealEmber, “EPHEMERA” by K C and “Japanese Woodblock” by Polyducks.',
   'Typefaces: DM Mono and Doto, both under the SIL Open Font License.',
 ];

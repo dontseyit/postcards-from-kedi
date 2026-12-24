@@ -27,11 +27,11 @@ export default [
     const design = ['feed', 'play', 'build', 'cat', 'draw', 'send', 'today', 'visitors', 'map', 'cats', 'call', 'stroke', 'zoom in', 'zoom out', 'tidy', 'save', 'bring', 'worlds', 'export', 'import', 'pause', 'forget everything', 'about'];
     assert.deepEqual(helpWords({ ...ACTS, ...WORDS }).sort(), design.sort());     // `family` comes with step 6
   }],
-  ['about says what is counted, and whose work is in it', () => {
+  ['about says whose work is in it, and what is counted once something is', () => {
     const on = aboutText('garden').join('\n'), off = aboutText('').join('\n');
     for (const text of [on, off]) for (const name of ['Lospec', 'Lost Century', 'SurrealEmber', 'EPHEMERA', 'K C', 'Japanese Woodblock', 'Polyducks', 'DM Mono', 'Doto', 'Open Font License', 'passport']) assert.ok(text.includes(name), name);
     for (const word of ['GoatCounter', 'five', 'country', 'No cookies']) assert.ok(on.includes(word) && !off.includes(word), word);
-    assert.ok(off.includes('Nothing is counted')); assert.deepEqual(aboutText(), aboutText(CODE));
+    assert.doesNotMatch(off, /count(er|ed|s)\b/i, 'switched off, it is not mentioned'); assert.deepEqual(aboutText(), aboutText(CODE));
   }],
   ['feed, play and tidy say what happened', () => {
     const with_ = (answer) => ({ sim: { feed: () => answer, play: () => answer, tidy: () => false } });

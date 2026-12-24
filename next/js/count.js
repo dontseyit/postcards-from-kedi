@@ -3,7 +3,7 @@
 
 import { QR, LINK } from './travel/record.js';
 
-/** The owner's code at GoatCounter. Until there is one nothing is counted, and About says so. */
+/** The owner's code at GoatCounter. Without one nothing is counted: switched off by the owner on 24 December 2026. With one, About says what is counted. */
 export const CODE = '';
 const HOST = 'postcardsfromkedi.com', EVENTS = ['arrive-qr', 'arrive-link', 'arrive-new', 'made', 'sent'];
 

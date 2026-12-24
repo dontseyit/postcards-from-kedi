@@ -329,7 +329,7 @@ Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own laye
 
 ### Page counts
 
-GoatCounter through one image request, with no script and no cookies. Five events: arrived by QR, arrived by link, arrived without a cat, made a cat, sent a cat. The digits after `#` are never included. The About page says the counter exists. The owner opens the account; until then counting is off.
+GoatCounter through one image request, with no script and no cookies. Five events: arrived by QR, arrived by link, arrived without a cat, made a cat, sent a cat. The digits after `#` are never included. Counting is switched off (owner, 24 December 2026), and while it is, the game doesn't mention it. It starts when the owner puts an account's code into `next/js/count.js`; from then on the About page says what is counted.
 
 ## 12. Build order
 
