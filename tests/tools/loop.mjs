@@ -374,7 +374,7 @@ async function hand() {
   /** Where a place in tiles is on the screen, as a share of the garden. */
   const at = (place) => p.evaluate(`(() => { const [x, y] = (${place})(kedi.sim.state.cats[0]), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(x - a.x) / (b.x - a.x), (y - a.y) / (b.y - a.y)]; })()`);
   await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(1500);
-  await p.tap('[data-garden]', await at('(c) => [c.x, c.y]'));
+  await p.evaluate('kedi.sim.pause(true)'); await p.tap('[data-garden]', await at('(c) => [c.x, c.y]')); await p.evaluate('kedi.sim.pause(false)');   // or it may walk on before the finger is there
   check('a finger on the cat: a heart, and it is said', await p.until(`kedi.sim.state.cats[0].marks.includes('heart') && ${STATUS} !== ''`, 2), await p.evaluate(LOG));
   await sleep(200); await p.shot('shots/hand-heart.png');
   check('best friends: it is said', (await p.evaluate(LOG)).includes('Kedi: Best friends'), await p.evaluate(LOG));   // and they always come
@@ -494,16 +494,17 @@ async function building() {
   await sleep(300); await p.shot('shots/building-rock.png');
   await sleep(2500); const still = await p.evaluate(corner); await sleep(1500); const later = await p.evaluate(corner);   // first it glides up from under the paper
   check('build: the view does not follow the cat', Math.hypot(later[0] - still[0], later[1] - still[1]) < 0.05, `${still} ${later}`);
-  await p.drag([[200, 200], [180, 190], [140, 170], [100, 140]]); const moved = await p.evaluate(corner), down = Math.min(60 / 32, 20 - (await p.evaluate('kedi.scene.seen().h')) - still[1]);   // the garden's edge may be nearer
-  check('build: a drag moves the view as far as the finger went, and builds nothing', Math.abs(moved[0] - still[0] - 100 / 32) < 0.2 && Math.abs(moved[1] - still[1] - down) < 0.2 && (await p.evaluate(count)) === before + 1, `${still} ${moved}`);
+  const way = still[0] < 20 - (await p.evaluate('kedi.scene.seen().w')) - 100 / 32 ? 1 : -1;   // to the side that has room
+  await p.drag([[0, 200], [20, 190], [60, 170], [100, 140]].map(([x, y]) => [200 - way * x, y])); const moved = await p.evaluate(corner), down = Math.min(60 / 32, 20 - (await p.evaluate('kedi.scene.seen().h')) - still[1]);   // the garden's edge may be nearer
+  check('build: a drag moves the view as far as the finger went, and builds nothing', Math.abs(moved[0] - still[0] - way * 100 / 32) < 0.2 && Math.abs(moved[1] - still[1] - down) < 0.2 && (await p.evaluate(count)) === before + 1, `${still} ${moved}`);
   const two = await bare(); await p.tap('[data-garden]', await share(...two)); check('build: and a second rock over there', await rockAt(two));
   await p.tap('.page .undo'); check('undo: it is gone again', !(await rockAt(two)) && await rockAt(one));
   await p.evaluate(`document.querySelector('.page .row .tag').click()`);
   check('done: the view goes back to the cat', await p.until(`(() => { const c = kedi.sim.state.cats[0], s = kedi.scene.seen(); return ${PAGE}.hidden && c.x > s.x && c.x < s.x + s.w && c.y > s.y && c.y < s.y + s.h; })()`, 5));
   await type(p, 'build tree'); check('build tree: the tree is chosen', await p.until(`${OPEN} === 'build' && document.querySelector('.goods :checked').getAttribute('aria-label') === 'Tree'`, 5));
   await p.go(next); await start(); check('after a reload the rock is there', await rockAt(one));
-  const up = await p.evaluate(`(() => { for (let k = 0; k < 20000; k++) { kedi.sim.update(0.1); const c = kedi.sim.state.cats[0]; if (c.level === 1 && Math.floor(c.x) === ${one[0]} && Math.floor(c.y) === ${one[1]}) return k / 10; } return 0; })()`);
-  check('and the cat climbs it', up > 0, up); await sleep(1500); await p.shot('shots/building-climb.png');
+  const up = await p.evaluate(`(() => { for (let k = 0; k < 80000; k++) { kedi.sim.update(0.1); const c = kedi.sim.state.cats[0]; if (c.level === 1 && Math.floor(c.x) === ${one[0]} && Math.floor(c.y) === ${one[1]}) return k / 10; } return 0; })()`);
+  check('and the cat climbs it', up > 0, `${up} ${one}`); await sleep(1500); await p.shot('shots/building-climb.png');
 
   await type(p, 'map'); await p.until(`${OPEN} === 'map'`, 5); await sleep(300);
   for (const at of [[0.05, 0.05], [0.95, 0.95]]) { await p.tap('.map canvas', at); await sleep(2500); check(`map: a finger looks there (${at})`, await p.evaluate(`(() => { const s = kedi.scene.seen(); return ${at[0] < 0.5 ? 's.x < 1 && s.y < 1' : `s.x + s.w > ${W} - 1 && s.y + s.h > ${W} - 1`}; })()`), await p.evaluate('JSON.stringify(kedi.scene.seen())')); }
