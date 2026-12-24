@@ -19,9 +19,30 @@ const report = () => el('p', { className: 'note', role: 'status' });
 /** Change what is stored. It throws a sentence when that doesn't work. */
 function attempt(change, said, then) { try { then(change()); } catch (err) { said.textContent = err.message; } }
 
+/**
+ * The open garden has changed: it goes on as it is now, and is saved at once. @param {ReturnType<typeof copyOf>|null} before as it was, for a step back
+ * @returns {boolean} whether it is stored. If not, the strip says so
+ */
+export function keepChange({ keep, storage, strip, sim, mine, garden, changed }, desk, before = null) {
+  if (before) desk.built.push(before);
+  sim.survey(garden.things); changed();
+  const done = openGardens(storage, keep, mine.style).saveOpen(garden);
+  if (done === 'full') strip.answer('This change was not saved');
+  if (done === 'changed') {
+    desk.run('today'); strip.print('This garden was changed in another tab', true);
+    strip.actions([{ label: 'Open it again', fn: () => location.reload() }]);
+  }
+  return done === 'saved';
+}
+/** Undo the last change, on whichever page it was made. */
+export function stepBack(app, desk) {
+  const step = desk.built.pop(), done = putBack(app.garden, step, app.sim.taken());
+  if (done === true) keepChange(app, desk); else { desk.built.push(step); app.strip.answer(done); }
+}
+
 /** What there is to build with: choose one, and tap where it goes. Every change is saved at once. */
-export function buildPage({ keep, storage, strip, sim, mine, garden, world, hold, changed }, desk, rest) {
-  const gardens = openGardens(storage, keep, mine.style), all = goods(world), names = namesOf(world), W = world.width;
+export function buildPage(app, desk, rest) {
+  const { strip, sim, garden, world, hold } = app, all = goods(world), names = namesOf(world), W = world.width;
   const nameOf = ({ word, tile }) => (tile ? names.get(tile) : capital(word)), find = (good) => all.findIndex(({ word, tile }) => word === good?.word && tile === good.tile);
   /** What was typed after "build": one of the words, or a piece by its name. */
   const asked = () => { const piece = findPiece(world, rest); return all.find(({ word }) => word === rest) ?? all.find(({ tile }) => tile === piece?.id) ?? all.find(({ word }) => rest.endsWith(` ${word}`)); };
@@ -32,22 +53,9 @@ export function buildPage({ keep, storage, strip, sim, mine, garden, world, hold
     canvas.className = 'drawn'; canvas.style.width = canvas.style.height = '32px';
     return canvas;
   }
-  const back = button('Undo', () => {
-    const step = desk.built.pop(), done = putBack(garden, step, sim.taken());
-    if (done === true) save(); else { desk.built.push(step); strip.answer(done); }
-  }, 'undo');
+  const back = button('Undo', () => { stepBack(app, desk); back.disabled = !desk.built.size; }, 'undo');
   back.disabled = !desk.built.size;
 
-  function save() {
-    back.disabled = !desk.built.size;
-    sim.survey(garden.things); changed();
-    const done = gardens.saveOpen(garden);
-    if (done === 'full') strip.answer('This change was not saved');
-    if (done === 'changed') {
-      desk.run('today'); strip.print('This garden was changed in another tab', true);
-      strip.actions([{ label: 'Open it again', fn: () => location.reload() }]);
-    }
-  }
   function build(x, y) {
     if (!inBounds(world, x, y)) return;
     const { word, tile } = desk.good, tapped = y * W + x, clears = word === 'clear' && !tile, animal = clears && sim.creatureAt(tapped), i = clears && !animal ? sim.clear(tapped) : tapped;
@@ -55,7 +63,7 @@ export function buildPage({ keep, storage, strip, sim, mine, garden, world, hold
     const before = copyOf(garden), done = animal ? takeAway(garden, animal) : place(garden, desk.good, i % W, Math.floor(i / W), sim.taken());
     if (done !== true) strip.answer(done);
     else if (word === 'fish' && !tile) { if (sim.feed(i) === 'already') strip.answer('There is a fish already'); }
-    else { desk.built.push(before); save(); }
+    else { keepChange(app, desk, before); back.disabled = false; }
   }
 
   const choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: find(desk.good), pick(i) { desk.good = all[i]; },

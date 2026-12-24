@@ -97,13 +97,13 @@ export function takeAway({ world }, entry) {
   return true;
 }
 
-/** What building changes, for a step back. */
-export const copyOf = ({ world, things }) => ({ map: [...world.map], actors: world.actors, things });
-/** @returns {true|string} or why not */
-export function putBack(garden, { map, actors, things }, taken) {
-  const { world } = garden, on = (list, i) => list.filter((t) => t.y * world.width + t.x === i).map((t) => t.kind).join();
-  if (taken.some((i) => map[i] !== world.map[i] || on(things, i) !== on(garden.things, i))) return CAT_HERE;
-  world.map = map; world.actors = actors; garden.things = things;
+/** The whole garden as it is, for a step back: the text that is stored, and what lies in it. */
+export const copyOf = ({ world, things }) => ({ text: JSON.stringify(toJSON(world)), things });
+/** The same world object goes on, as it was: the sim and the scene hold it. @returns {true|string} or why not */
+export function putBack(garden, { text, things }, taken) {
+  const { world } = garden, was = fromJSON(JSON.parse(text)), on = (list, i) => list.filter((t) => t.y * world.width + t.x === i).map((t) => t.kind).join();
+  if (taken.some((i) => was.map[i] !== world.map[i] || isOpenIdx(was, i) !== isOpenIdx(world, i) || on(things, i) !== on(garden.things, i))) return CAT_HERE;
+  Object.assign(world, was); garden.things = things;
   return true;
 }
 

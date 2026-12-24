@@ -3,13 +3,16 @@
 import assert from 'node:assert/strict';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON, toJSON } from '../js/world/format.js';
-import { sprite, isBig, hasTag, bigBlocks, catActor } from '../js/world/query.js';
+import { sprite, isBig, hasTag, bigBlocks, catActor, moveOf } from '../js/world/query.js';
 import { newSprite, renameSprite, roomFor } from '../js/world/edit.js';
-import { goods } from '../next/js/keep/garden.js';
-import { piecesOf, namesOf, nameOf, findPiece } from '../next/js/keep/pieces.js';
+import { goods, copyOf, putBack } from '../next/js/keep/garden.js';
+import * as P from '../next/js/keep/pieces.js';
 import { createSim } from '../next/js/sim/sim.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
-import { site, textOf } from './tools/garden.mjs';
+import { mulberry32 } from '../js/core/rng.js';
+import { site, lying, textOf } from './tools/garden.mjs';
+
+const { piecesOf, namesOf, nameOf, findPiece } = P;
 
 const HERE = 'A cat is here', FIRST = 'Clear this first', animals = (world) => world.actors.filter((a) => a.type === 'creature');
 const pieceGood = (s, name) => goods(s.world).find(({ tile }) => tile && sprite(s.world, tile).name === name);
@@ -114,5 +117,94 @@ export default [
     world.map[crab.y * W + crab.x] = tree; world.map[heron.y * W + heron.x] = sea;                // built over while it was somewhere else; and put into the water with the old game's editor
     const { creatures } = createSim(world, [{ cat: SAMPLES[0], role: 'mine' }], { random: () => 0.5 }).state, at = (id) => creatures.find((c) => c.sprite === id);
     assert.notEqual(world.map[Math.floor(at('crab').y) * W + Math.floor(at('crab').x)], tree); assert.deepEqual([at('heron').x - 0.5, at('heron').y - 0.5], [heron.x, heron.y]);
+  }],
+  ['a step back is whole', () => {
+    for (const style of [0, 1, 2]) {
+      const s = site(style), { world, garden } = s, rnd = mulberry32(style + 5), pick = (list) => list[Math.floor(rnd() * list.length)], before = textOf(s), steps = [];
+      const changes = [
+        () => s.put(pick(goods(world).filter((g) => g.word !== 'fish')), pick([...world.map.keys()])),
+        () => P.paintLine(pick(piecesOf(world)), [pick([0, 3, 7]), 1], [5, pick([0, 3, 7])], pick(world.slots).key),
+        () => !!P.rename(world, pick(piecesOf(world)).id, `Name ${steps.length}`),
+        () => P.setUse(garden, pick(piecesOf(world)).id, pick(P.PIECE_USES).id, s.sim.taken()),
+        () => P.setGrows(world, pick(piecesOf(world)).id, pick(P.PIECE_GROWS).id),
+        () => !!P.newPiece(world), () => P.removePiece(garden, pick(piecesOf(world)).id), () => { const { id } = pick(piecesOf(world)); return !!P.addPicture(world, id, id); },
+      ];
+      while (steps.length < 50) { const copy = copyOf(garden); if (pick(changes)() === true) { steps.push(copy); s.sim.survey(garden.things); } }
+      assert.notEqual(textOf(s), before);
+      while (steps.length) { assert.equal(putBack(garden, steps.pop(), []), true); s.sim.survey(garden.things); s.run(0.3); }
+      assert.equal(textOf(s), before);
+    }
+  }],
+  ['never onto a cat', () => {
+    const s = site(2), i = s.at(), { world, garden } = s, grass = goods(world).find((g) => g.word === 'grass' || g.word === 'dune grass').tile;
+    world.map[i] = grass; assert.equal(P.setUse(garden, grass, 'around', s.sim.taken()), HERE); assert.equal(P.setUse(garden, grass, 'drink', s.sim.taken()), HERE);
+    world.map[i] = null; assert.equal(P.setUse(garden, grass, 'around', s.sim.taken()), true);
+    const solid = copyOf(garden); P.setUse(garden, grass, 'over', []); world.map[i] = grass; const now = textOf(s);
+    assert.equal(putBack(garden, solid, [i]), HERE, 'something else would be under it'); assert.equal(textOf(s), now);
+    const same = JSON.parse(copyOf(garden).text); same.sprites.find((o) => o.id === grass).solid = true;
+    assert.equal(putBack(garden, { text: JSON.stringify(same), things: garden.things }, [i]), HERE, 'its own tile would close'); assert.equal(textOf(s), now);
+  }],
+  ['each use there and back', () => {
+    assert.deepEqual(P.PIECE_USES.map((u) => u.id), ['over', 'play', 'hide', 'around', 'drink', 'eat', 'nap', 'fly', 'hop', 'walk', 'away']);
+    for (const style of [0, 1, 2]) for (const { id } of piecesOf(site(style).world)) {
+      const s = site(style), first = P.useOf(s.world, id), before = textOf(s);
+      if (first === 'home') { for (const u of P.PIECE_USES) assert.equal(P.setUse(s.garden, id, u.id, []), 'The cat lives here'); assert.equal(textOf(s), before); continue; }
+      for (const { id: use } of P.PIECE_USES) {
+        assert.equal(P.setUse(s.garden, id, use, []), true, `${id} ${use}`); assert.equal(P.useOf(s.world, id), use);
+        const back = reread(s.world); assert.equal(P.useOf(back, id), use); assert.equal(sprite(back, id).solid, ['hide', 'around', 'drink'].includes(use));
+      }
+      assert.equal(P.setUse(s.garden, id, first, []), true); assert.equal(P.useOf(s.world, id), first);
+    }
+    assert.equal(typeof P.setUse(site(0).garden, 'nobody', 'over', []), 'string');
+    const s = site(2); P.setUse(s.garden, 'swallowtail', 'away', []); assert.equal(moveOf(sprite(s.world, 'swallowtail')), 'fly', 'it still flies');
+  }],
+  ['a use changes the ground', () => {
+    const s = site(0), grass = 'grass', i = s.free().at(-1); s.put(goods(s.world).find((g) => g.tile === grass), i); assert.equal(s.put('yarn', i), true); assert.equal(lying(s, i), 'yarn');
+    assert.equal(P.setUse(s.garden, grass, 'around', s.sim.taken()), true); s.sim.survey(s.garden.things);
+    assert.equal(lying(s, i), ''); const yarn = s.sim.state.things.find((t) => t.kind === 'yarn'), j = Math.floor(yarn.y) * s.W + Math.floor(yarn.x); assert.ok(!sprite(s.world, s.world.map[j])?.solid);
+    assert.ok(Math.abs(j % s.W - i % s.W) + Math.abs(Math.floor(j / s.W) - Math.floor(i / s.W)) <= 4);
+  }],
+  ['what becomes an animal, and what is none any more', () => {
+    const s = site(0); s.world.recipe.grove.push('grass'); assert.equal(P.setUse(s.garden, 'grass', 'hop', []), true);
+    assert.ok(!s.world.map.includes('grass')); assert.ok(!Object.values(s.world.recipe).flat().includes('grass')); assert.equal(P.growsAs(s.world, 'grass'), null);
+    s.sim.survey(s.garden.things); assert.equal(s.put(goods(s.world).find((g) => g.tile === 'grass'), s.free().at(-1)), true); assert.equal(s.sim.state.creatures.filter((c) => c.sprite === 'grass').length, 1);
+    P.setUse(s.garden, 'grass', 'over', []); s.sim.survey(s.garden.things); assert.ok(!s.world.actors.some((a) => a.sprite === 'grass')); assert.ok(!s.sim.state.creatures.some((c) => c.sprite === 'grass')); s.run(1);
+  }],
+  ['grows as one thing', () => {
+    const { world } = site(0); assert.deepEqual(P.PIECE_GROWS.map((g) => g.id), [null, 'water', 'edge', 'grove', 'flower', 'grass', 'speck', 'rock']);
+    world.recipe.grove.push('grass');
+    for (const { id: as } of P.PIECE_GROWS) { assert.equal(P.setGrows(world, 'grass', as), true); assert.equal(P.growsAs(world, 'grass'), as); assert.equal(Object.values(world.recipe).flat().filter((id) => id === 'grass').length, as ? 1 : 0); }
+    assert.equal(P.growsAs(world, 'pine'), 'edge');
+  }],
+  ['pictures', () => {
+    const { world } = site(0), [id] = [goods(world)[1].tile];
+    assert.deepEqual(P.pictures(world, id), [id]);
+    for (let n = 2; n <= 4; n++) { const more = P.addPicture(world, id, P.pictures(world, id).at(-1)); assert.ok(more); assert.equal(P.pictures(world, id).length, n); assert.equal(P.pictures(world, id).at(-1), more); }
+    assert.equal(P.addPicture(world, id, id), null, 'four are enough'); assert.equal(P.removePicture(world, id), false, 'not the first');
+    assert.equal(P.removePicture(world, P.pictures(world, id)[1]), true); assert.equal(P.pictures(world, id).length, 3);
+    const file = toJSON(world), own = file.sprites.find((o) => o.id === id), [frame] = file.sprites.filter((o) => own.frames.includes(o.id) && o.id !== id); own.frames = [id];
+    for (let k = 0; k < 63; k++) { file.sprites.push({ ...frame, id: `p${k}` }); own.frames.push(`p${k}`); }
+    const many = fromJSON(file); assert.equal(P.pictures(many, id).length, 64); assert.equal(P.addPicture(many, id, id), null); assert.equal(P.removePicture(many, 'p5'), true); assert.equal(P.pictures(many, id).length, 63);
+    own.frames = ['nobody']; assert.deepEqual(P.pictures(fromJSON(file), id), [id], 'a file may name pictures that are not there');
+  }],
+  ['away with it', () => {
+    const s = site(2), { world, garden } = s, hut = piecesOf(world).find(isBig), before = textOf(s);
+    assert.equal(P.removePiece(garden, hut.id), 'The cat lives here'); assert.equal(textOf(s), before);
+    for (const id of ['ginkgo', 'crab', 'sea']) { assert.equal(P.removePiece(garden, id), true); assert.ok(!JSON.stringify(toJSON(world)).includes(`"${id}"`), `nothing is left of the ${id}`); }
+    s.sim.survey(garden.things); s.run(5);
+  }],
+  ['names that are given', () => {
+    const { world } = site(0); assert.equal(P.rename(world, 'grass', '  Clover '), 'Clover'); assert.equal(P.rename(world, 'grass', '   '), 'Clover', 'an empty one is none');
+    assert.notEqual(P.rename(world, 'pine', 'Clover'), 'Clover'); assert.equal(P.rename(world, 'grass', 'x'.repeat(80)).length, 24);
+  }],
+  ['a line without gaps', () => {
+    const { world } = site(0), piece = sprite(world, P.newPiece(world)); assert.equal(piece.name, 'New piece'); assert.equal(P.useOf(world, piece.id), 'over'); assert.ok(piece.px.every((k) => k === null));
+    assert.equal(P.paintLine(piece, [0, 0], [7, 5], 'g'), true); assert.ok(piece.px.filter(Boolean).length >= 8); assert.equal(piece.px[0], 'g'); assert.equal(piece.px[47], 'g');
+    assert.equal(P.paintLine(piece, [0, 0], [7, 5], 'g'), false, 'nothing new'); assert.equal(P.paintLine(piece, [-4, 3], [12, 3], 'k'), true, 'a finger may leave the easel'); assert.deepEqual(piece.px.slice(24, 32), Array(8).fill('k')); assert.equal(piece.px.length, 64);
+    assert.equal(P.paintLine(piece, [0, 3], [7, 3], null), true); assert.deepEqual(piece.px.slice(24, 32), Array(8).fill(null));
+  }],
+  ['full', () => {
+    const s = site(0); while (roomFor(s.world)) newSprite(s.world); const before = textOf(s);
+    assert.equal(P.newPiece(s.world), null); assert.equal(P.addPicture(s.world, 'grass', 'grass'), null); assert.equal(textOf(s), before);
   }],
 ];
