@@ -75,6 +75,15 @@ export default [
     run(60, ({ cats: [mine, guest] }) => { assert.notEqual(mine.pose, 'swat', where); if (guest.pose === 'swat' && before !== 'swat') swats++; before = guest.pose; });
     assert.equal(swats, sim.state.cats[1].cat.traits.bossy === 7 ? 1 : 0, where);
   })],
+  ['a cat that was shoved away keeps its distance', () => everywhere([only('bossy', 7)], (g, where) => {
+    const { met } = listen(g); let shoved = false, near = 0;
+    g.run(14.2, ({ cats: [mine, guest] }) => {
+      const far = Math.hypot(mine.x - guest.x, mine.y - guest.y);
+      if (guest.pose === 'groom') shoved = true;
+      if (shoved && !met.length && far < 1.3) near++;
+    });
+    assert.ok(shoved && near <= 3, `${where}: ${near / 10} s side by side`);
+  })],
   ['a nature lasts longer than the first act', () => {
     const nature = behavioursFor().find((b) => b.id === 'nature'), score = (traits, other = {}) => nature.score({ cat: { traits }, other: () => other });
     EXTREMES.forEach(({ traits, name }) => assert.ok(score(traits) >= 0.4, name));

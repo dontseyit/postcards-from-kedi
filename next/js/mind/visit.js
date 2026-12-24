@@ -195,7 +195,7 @@ export function visitPlan(guest, mine) {
     mine: {
       enter: [hold('sit', 0.6, { turn: 0 }), hold('crouch', 1), watching()],
       nature: pushy ? yielding() : [watching()],
-      contact: goes ? [hold('sit', 2, { until: settled }), go(1, 'sneak'), hold('crouch', 0.8), hold('sit', 0.6)] : [hold('sit', 2.5)],
+      contact: pushy ? [hold('crouch', 2.5)] : goes ? [hold('sit', 2, { until: settled }), go(1, 'sneak'), hold('crouch', 0.8), hold('sit', 0.6)] : [hold('sit', 2.5)],
       habit: pushy ? yielding() : [watching()],
     },
   };
