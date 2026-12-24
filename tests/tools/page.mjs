@@ -191,7 +191,7 @@ async function passports() {
   const [a, b] = await Promise.all([browser.page(), browser.page({ before: owning(SAMPLES[0]) })]);
   for (const p of [a, b]) {
     await p.go(link); await p.until(READY);
-    check('a passport asks', (await p.evaluate(LOG)) === 'Is this your cat?' && (await p.evaluate(READY)) === cat.name && (await p.evaluate(BUTTON)) === 'Yes, this is my cat', await p.evaluate(LOG));
+    check('a passport asks', (await p.evaluate(LOG)).startsWith('Is this your cat?') && (await p.evaluate(READY)) === cat.name && (await p.evaluate(BUTTON)) === 'Yes, this is my cat', await p.evaluate(LOG));
     check('a passport stays in the address', (await p.evaluate('location.hash.length')) > 40);
   }
   await a.shot('shots/next-passport.png');

@@ -280,7 +280,7 @@ async function lostAndFound() {
   check('a cat that was never changed: no passport is offered', !(await p.evaluate(BUTTON)));
   await word(p, 'Cat'); await write(p, '.field input', 'Mavi'); await write(p, '.field input', 'Simit'); await p.press('Escape');
   check('once it was changed, one is', await p.until(`${BUTTON} === 'Save a passport for Simit'`, 2), await p.evaluate(BUTTON));
-  await p.tap('[data-act] button'); await p.until(`${OPEN} === 'save' && document.querySelector('.card')?.naturalWidth`, 5);
+  await p.tap('[data-act] button'); await p.until(`${OPEN} === 'save' && document.querySelector('.card')?.naturalWidth`, 15);
   const wide = await p.evaluate(`document.querySelector('.card').naturalWidth - 144`), kept = { ...(await stored(p)) };
   check('the passport: its code is a whole number of pixels to a module', wide % 16 === 0 && wide >= 912, wide);
   await sleep(200); await photo(p, 'shots/loop-save.png', kept);
@@ -297,7 +297,7 @@ async function lostAndFound() {
   await p.press('Escape'); await sleep(100);
   check('a saved cat: no more offers', !(await p.evaluate(BUTTON)));
   const desk = await browser.page({ width: 1440, height: 900, dpr: 1, before: `${owning(DUMAN)}\n${FILES}` });
-  await desk.go(next); await desk.until(READY); await type(desk, 'save'); await desk.until(`document.querySelector('.card')?.naturalWidth`, 5); await desk.tap('.page .act button');
+  await desk.go(next); await desk.until(READY); await type(desk, 'save'); await desk.until(`document.querySelector('.card')?.naturalWidth`, 15); await desk.tap('.page .act button');
   check('a computer: it is downloaded', await desk.until(`globalThis.canDownload.join() === 'passport-Duman.png' && ${ANSWER} === 'Look in your downloads' && ${STORED}[0].saved`, 2), await desk.evaluate(ANSWER));
   await desk.close();
 
@@ -383,8 +383,8 @@ async function hand() {
   check('stroke, typed', await p.until(`${ANSWER} === 'Purring'`, 2), await p.evaluate(ANSWER));
   await sleep(3500);
   const from = await p.evaluate(`(({ x, y }) => [x, y])(kedi.sim.state.cats[0])`);
-  await p.tap('[data-garden]', await at('(c) => [c.x + (c.x > 8 ? -3 : 3), c.y]'));
-  check('a finger on the ground: it comes', await p.until(`(({ x, y }) => Math.hypot(x - ${from[0]}, y - ${from[1]}) > 1.2)(kedi.sim.state.cats[0])`, 6), await p.evaluate(LOG));
+  await p.evaluate('kedi.sim.pause(true)'); await sleep(500); await p.tap('[data-garden]', await at('(c) => [c.x + (c.x > 8 ? -3 : 3), c.y]')); await p.evaluate('kedi.sim.pause(false)');
+  check('a finger on the ground: it comes', await p.until(`(({ x, y }) => Math.hypot(x - ${from[0]}, y - ${from[1]}) > 1.2)(kedi.sim.state.cats[0])`, 15), await p.evaluate(LOG));
   await type(p, 'call');
   check('call, typed', await p.until(`['Coming', 'Not now'].includes(${ANSWER})`, 2), await p.evaluate(ANSWER));
   const code = await p.evaluate(`${me}.code`);

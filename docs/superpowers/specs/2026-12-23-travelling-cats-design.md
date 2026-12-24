@@ -192,13 +192,13 @@ Every command is a word. The common ones are always on the strip as buttons. All
 |---|---|
 | Feed, Play | puts a fish or a ball of yarn near the cat |
 | Build | prints the things you can place; `build pine` picks one directly |
-| Cat | name, traits, habit, family and the code |
+| Cat | name, traits, habit, how close you are, gifts and the code; family comes with step 6 |
 | Draw | colours, pattern, body parts, mark and accessory |
 | Send | the code large, then Send link, Send picture, Copy link; on a computer the picture is saved |
 
 | Typed, or tapped from `help` | |
 |---|---|
-| today, visitors, family, map | print that block; a visitor can be sent home, or forgotten for good |
+| today, visitors, map | print that block; a visitor can be sent home, or forgotten for good. `family` comes with step 6: until then no cat has parents worth showing |
 | cats | the cats you own; tap one to let it out |
 | call, stroke | the same as tapping the ground or the cat |
 | zoom in, zoom out | |
@@ -207,7 +207,7 @@ Every command is a word. The common ones are always on the strip as buttons. All
 | bring | paste a cat link |
 | worlds, export, import | your gardens, growing a new one, and files |
 | pause, forget everything | as in the live game; the second asks first |
-| about | what this is, privacy, credits |
+| about | what this is, where a cat lives, credits, and the way to the old game; also what is counted, once something is |
 
 An unknown word prints one line suggesting `help`.
 
@@ -215,9 +215,9 @@ An unknown word prints one line suggesting `help`.
 
 - **Arrival.** Who came, what the two cats do, then one button. For a newcomer: "Keep this kitten". For an owner: "Send yours back". No prompt and no words until then. An owner who opens the page again on the same day has the words at once.
 - **Today.** Needs, what the cat may do next (desktop only), a chart of the day, the log.
-- **Cat.** The code at 172px, then name, traits as seven-step bars and habit, all editable, then family and Send. Pressing the code shows it at full size for a friend's camera.
+- **Cat.** The code at 172px, then name, traits as seven-step bars and habit, all editable, then how close you are, the gifts and Send. Pressing the code shows it at full size for a friend's camera.
 - **Draw.** The cat at 14px per pixel, always grown. Beside it five tabs, one open at a time: Parts (tap a part of the cat, then choose what colours it), Colours, Pattern, Mark (6×6) and Wear. The cat in the garden changes as you draw. Undo goes back 50 steps.
-- **Build.** Things to place. The strip stays open while you do it.
+- **Build.** Things to place, called what the garden calls them: a willow is no pine. A tap places one, a drag moves the view, Undo goes back 50 steps. The strip stays open while you do it. Pointing at a tile needs a finger or a mouse.
 
 ### What gets printed
 
@@ -230,7 +230,7 @@ When two cats share a name, the visitor is printed as "the other Kedi".
 The current decision model is kept: each possible action gets a score, the cat commits to one of the best three, and recent repeats score lower. It tested well. What surrounds it changes.
 
 - **A list of cats.** Each cat owns its needs, feelings and timers. At most three share a garden: yours and two visitors.
-- **Four needs:** food, play, rest, company. They set the cat's rhythm and never fall below a comfortable floor. The world can meet all of them without the player.
+- **Four needs:** food, play, rest, company. They set the cat's rhythm and never fall below a comfortable floor: two of the seven steps shown are always full. Hunger and thirst are shown together as Food. The world can meet all of them without the player.
 - **Things advertise their uses.** One table says what each object offers, what need it fills, which traits raise or lower it, and its effect. A new object is one row. The effects are a closed list: fall, take, eaten.
 - **It is an outdoor world.** No furniture: nothing that belongs in a house stands in a garden (the owner's rule, 24 December 2026).
 - **Height.** A rock or a stump is one step up from the ground, and a cat steps up or down only straight ahead. A knocked-off thing lands on the nearest free tile, a tap puts it back, and everything is back the next morning.
@@ -260,11 +260,13 @@ There are eight outcomes: cuddle, play, chase, sit apart, ignore, hide and peek,
 
 ### No guilt
 
-Bond only rises. Being away costs nothing. When you return, the cat's state is worked out from the hour and how long you were gone. Missed wishes, fading bond and the moods Lonely and Bored are removed.
+Bond only rises, by whole points, and each kind counts once a day: stroking, coming when called, feeding, playing, taking a gift. Five a day at most, so Friendly comes on the fourth day, Close on the ninth and Best friends on the fifteenth at the earliest. Being away costs nothing. When you return, the cat's state is worked out from the hour and how long you were gone. Missed wishes, fading bond and the moods Lonely and Bored are removed.
 
 ## 9. Coming back
 
 On opening, the cat greets you, the log shows what happened while you were away, and at most one small surprise waits: a gift, something knocked over, or a visit from a cat you have met. Friends are stored as records, so an old friend can drop by with no network. There are no streaks and no counts of missed days.
+
+A cat's day is worked out from the cat, the date and the hour alone, so the chart, the log of what happened while you were away and the surprise agree with each other, and nothing needs to be stored. The surprise needs four hours away; on about one day in six nothing waits. A friend who drops by is a real visit: the next meeting of the two is played, and it counts. A page that nobody looked at for 30 minutes starts anew when it is opened again.
 
 ## 10. Sending
 
@@ -272,27 +274,26 @@ On opening, the cat greets you, the log shows what happened while you were away,
 
 The picture shows the latest good moment with the code, the name and the site's address printed below it. The code is at least 318px wide in a 1080px picture; measure with Vision before changing that.
 
-Chat previews always show one general image, because the cat never reaches the server. The site has none today and needs one.
+Chat previews always show one general image, because the cat never reaches the server: `card.png`, drawn by `tests/tools/card.mjs`.
 
 ## 11. Code and storage
 
 ```
-next/index.html
+index.html           the page; next/index.html only sends people on to it
+old/index.html       the old game, until step 5
 next/js/first.js     storage, link, world, first frame; then loads the rest
 next/js/travel/      record, link, look to pixels, mixed-segment QR
-next/js/mind/        needs, feelings, brain, uses table, meetings
+next/js/mind/        a cat's day, visits, uses table, meetings
 next/js/sim/         clock, list of cats, items, touch
-next/js/keep/        my cat, friends, migration
+next/js/keep/        my cats, friends, gardens, an old player's Kedi
 next/js/render/      terrain layer, cats, camera, picture
 next/js/ui/          strip, words, pages
 ```
 
-- **The folder is on `main`**, because Pages serves one branch. `/next/` is marked `noindex`, and only the redirect below leads to it.
 - **Sound modules are imported from `/js/`, not copied:** `core/*`, `world/*`, `content/*`, `render/bake`, `sim/clock` and `sim/cat/body`. The world format does not change. The new app ignores the cat fields inside a world, and the one-cat rules in those modules go in step 5, when the old game does.
 - **Modules that must change are copied into `next/js/` first:** `nav` (it needs heights and cell costs, and its path smoothing must respect both), `creatures`, the brain, needs and feelings, the QR encoder and its garden look, the renderer and the picture.
-- **One line changes in the live game,** in step 1: a cat link that reaches the root is passed on to `/next/`. Codes made during the preview therefore already carry the final address and size, and they keep working after launch.
-- The record may still change until step 2 is accepted. Codes made before that are test codes. After that, version 1 is frozen.
-- **At launch** `next/` moves to the root. The old game moves to `/old/` so its builder stays usable until section 12's step 5, then it is deleted.
+- **Version 1 of the record is frozen** since 24 December 2026. Anything new in a record needs a new version, and version 1 must still be read.
+- **At launch only the pages moved:** the new one to the root, the old one to `/old/`, where its builder stays usable until section 12's step 5. The code stays in its folders until then. `/next/` passes on whoever has an old address, with the cat in the link.
 - Imports only go downwards: ui, then sim, render and keep, then mind and travel, then core. A test checks this, and checks the hand-written preload list.
 
 | Key | Holds |
@@ -300,11 +301,12 @@ next/js/ui/          strip, words, pages
 | `kedi:me` | the cats I own and which one is out; for each, its record and its life on this device: needs, bond, gifts, last visit |
 | `kedi:visits` | cats visiting today, and a kitten not yet kept |
 | `kedi:friends` | up to 100 cats I have met: record, first met, times met, last outcome |
-| `garden-cat:*` | worlds and settings, unchanged |
+| `kedi:gardens` | what the old world format doesn't know, by garden: the things lying in it and the cat's favourite spots |
+| `garden-cat:*` | worlds and settings of the old game, unchanged. A garden is one of these worlds, and both games open the same one |
 
-During the preview the new keys start with `next:`, and worlds are copied before they are used, so nothing in the live game can be damaged. Cats made in the preview move to the final keys at launch.
+A garden that is only looked at stays byte for byte as it was; it is written when something is built. During the preview the new keys began with `next:`. What lies there moves to the final keys, unless something is there already.
 
-**Existing players.** On first opening, the Kedi of the active world becomes the player's own cat. It gets the highest bond and the sum of the gifts from all their worlds. It keeps the nature that player already knows: today's curious, playful and affectionate values become curious, lively and friendly, with bold and bossy in the middle. The player can change them. Kedis in other worlds do not become separate cats. A redrawn Kedi gets the nearest look the new choices allow, and the strip says so once. The old drawing stays in the world file, and the export still contains it. Nothing old is deleted or renamed.
+**Existing players.** On first opening, the Kedi of the active world becomes the player's own cat. It gets the highest bond and the sum of the gifts from all their worlds. It keeps the nature that player already knows: today's curious, playful and affectionate values become curious, lively and friendly, with bold and bossy in the middle. The player can change them. Someone who only had a look at the old game, with no gift, no fonder Kedi, no other look and no world of their own, gets a kitten like everyone else. Kedis in other worlds do not become separate cats. A redrawn Kedi gets the nearest look the new choices allow, and the strip says so once. The old drawing stays in the world file, and the export still contains it. Nothing old is deleted or renamed.
 
 ### What happens to the live game's features
 
@@ -317,13 +319,13 @@ During the preview the new keys start with `next:`, and worlds are copied before
 
 ### Budgets
 
-| | Limit | Today | Step 1 | Step 2 | Step 3 |
-|---|---|---|---|---|---|
-| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB |
-| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms |
-| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms |
-| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms |
+| | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 |
+|---|---|---|---|---|---|---|
+| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 118 KB |
+| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms |
+| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms |
+| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms |
 
 Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
 
