@@ -17,9 +17,9 @@ export const styleOf = (world) => STARTERS.findIndex((file) => file.meta.name ==
 export const cell = (c) => `${Math.floor(c.x)},${Math.floor(c.y)}`;
 
 /** A garden with a new kitten and these guests, furnished as in the game. `each` sees the state after every step. */
-export function garden(guests, { world = fromJSON(STARTERS[0]), now = NOON, seed = 1, name = 'Kedi', mine = {}, things = furniture(styleOf(world)) } = {}) {
+export function garden(guests, { world = fromJSON(STARTERS[0]), now = NOON, seed = 1, name = 'Kedi', mine = {}, meeting = 1, things = furniture(styleOf(world)) } = {}) {
   const rnd = mulberry32(seed), kitten = { ...newborn(rnd, 356, guests.at(-1) ?? null), name, ...mine };
-  const sim = createSim(world, [{ cat: kitten, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: typeof now === 'function' ? now : () => now, random: rnd, things });
+  const sim = createSim(world, [{ cat: kitten, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: typeof now === 'function' ? now : () => now, random: rnd, things, meeting });
   const said = [], met = [];
   sim.on('say', (s) => said.push(s)); sim.on('met', () => met.push(sim.state.t));
   return { sim, world, kitten, said, met, run(seconds, each = () => {}) { for (let k = 0; k < seconds * 10; k++) { sim.update(0.1); each(sim.state); } } };

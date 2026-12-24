@@ -17,6 +17,8 @@ import { reach, route } from './nav.js';
 import { createCreatures, habitatFields, stepCreatures } from './creatures.js';
 import { createThings } from './things.js';
 import { PARTS, behavioursFor, oldTraits, visitPlan } from '../mind/visit.js';
+import { MEETINGS } from '../mind/scenes.js';
+import { meet } from '../mind/meeting.js';
 import { shownName } from '../travel/record.js';
 
 const AWAKE = 120;                     // seconds during which nobody naps, so that nobody sleeps through a visit
@@ -28,9 +30,10 @@ const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
 /**
  * @param {object} world from format.fromJSON
  * @param {{cat: import('../travel/record.js').Cat, role: 'mine'|'guest'}[]} residents mine first, the newest guest last
- * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[]}} [o]
+ * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[], meeting?: number|null}} [o]
+ *   meeting: which meeting it is of mine and the newest guest; null when they have met today, and nothing is staged
  */
-export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: furniture = [] } = {}) {
+export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: furniture = [], meeting = 1 } = {}) {
   const W = world.width, H = world.height, events = createEmitter();
   const openGround = (i) => isOpenIdx(world, i), things = createThings(furniture, { w: W, h: H, open: openGround, time: () => t + acc });
   const openTile = (i) => openGround(i) && !things.closed(i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
@@ -83,6 +86,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       creatureName: (cr) => called(sprite(world, cr.sprite)) || 'creature',
       pointerFresh: () => null, level: () => 0, maybeGift: () => false, likeSpot: nothing, bond: nothing, heart: nothing, mark: nothing, emit: nothing,
       feel: (p) => push(c.em, p),
+      /** The story's scene is at its height in `sec` seconds; the first one counts. */
+      moment(sec = 0) { if (story.part === 'scene') story.height ??= t + sec; },
       did: (what, name) => events.emit('did', { id: cat.id, what, name }),   // an act of a visit that shows who it is
       say(key, vars) {
         const text = line(key, { name: shownName(cat, residents[0].cat), ...vars }, rnd);
@@ -166,9 +171,9 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
 
   const cats = [], spots = places();
   residents.forEach((r, k) => cats.push(makeCat(r, spots[k])));
-  const mine = cats[0], visitor = cats.length > 1 ? cats.at(-1) : null;
+  const mine = cats[0], visitor = cats.length > 1 && meeting !== null ? cats.at(-1) : null, met = visitor && meet(visitor.cat, mine.cat, meeting);
   /** The visit, part by part; no part once it is over. */
-  const story = { part: visitor ? 'enter' : null, plan: visitor && visitPlan(visitor.cat, mine.cat) };
+  const story = { part: visitor ? 'enter' : null, plan: visitor && visitPlan(visitor.cat, mine.cat, met) };
   if (visitor) {
     mine.body.face = visitor.body.x > mine.body.x ? -1 : 1;   // looking the other way, so that it can notice
     mine.brain.force('visit', { other: visitor, story }, mine); visitor.brain.force('visit', { other: mine, story }, visitor);
@@ -203,28 +208,52 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       stepCreatures({ world, rnd, hab, open: (i) => openTile(i) && !things.level(i), cat: story.part ? null : { x: c.cx(), y: c.cy() }, catScared: c.scared, scare: c.scare, say: c.say }, [cr], STEP);
     }
     for (const c of cats) { c.px = c.body.x; c.py = c.body.y; c.pLift = c.lift; stepCat(c); }
+    if (story.height <= t) showMoment();
     if (story.part) tell();
   }
+
+  function showMoment() { story.height = Infinity; events.emit('moment', look()); }
 
   /** On to the next part once both have played theirs, or when its time is up. */
   function tell() {
     if (t < PARTS[story.part] && ![mine, visitor].every((c) => c.brain.run?.rests)) return;
-    const parts = Object.keys(PARTS), done = story.part;
+    const parts = Object.keys(PARTS), done = story.part, name = (c) => shownName(c.cat, mine.cat);
+    if (done === 'scene' && story.height !== Infinity) showMoment();   // it was cut short: better late than never
     story.part = parts[parts.indexOf(done) + 1] ?? null;
     for (const c of [mine, visitor]) if (c.brain.run) c.brain.run.rests = false;
-    if (done === 'contact') events.emit('met');
-    if (done === 'habit') events.emit('over');
+    if (done === 'contact') {
+      events.emit('met');
+      const text = line(`meet.${met.outcome}`, { name: name(visitor), other: name(mine) }, rnd) || `${name(visitor)} and ${name(mine)}: ${MEETINGS[met.outcome].word}`;
+      events.emit('say', { id: visitor.cat.id, text: text[0].toUpperCase() + text.slice(1), loud: true });
+    }
+    if (done === 'habit') events.emit('over', { outcome: met.outcome });
+  }
+
+  /** For drawing. Positions are centres in tiles (cell 3 is 3.5), between the last two steps. */
+  function look() {
+    const a = acc / STEP, mid = (p, q) => p + (q - p) * a;
+    return {
+      t: t + acc, light: lightOf(phase),
+      cats: cats.map(({ cat, role, body: b, px, py, pLift, lift, leaping, holds, moved, brain, frightUntil }) => ({
+        cat, role, x: mid(px, b.x), y: mid(py, b.y), face: b.face, pose: leaping ? 'pounce' : STEPPING.has(b.pose) && !(b.v > 0 || moved > 0) ? 'sit' : b.pose, step: stepOf(b),
+        level: mid(pLift, lift), holds: holds?.kind ?? null,
+        marks: [...(brain.run?.asleep ? ['zzz'] : []), ...(t < frightUntil ? ['fright'] : [])],
+      })),
+      things: things.drawn(),
+      creatures: creatures.map((cr) => ({ sprite: cr.sprite, x: mid(cr.px ?? cr.x, cr.x) + 0.5, y: mid(cr.py ?? cr.y, cr.y) + 0.5, face: cr.face, frame: cr.frame })),
+    };
   }
 
   /* ---------- what the player does ---------- */
 
   const kept = (kind) => things.list.find((thing) => thing.kind === kind), held = (kind) => cats.some((c) => c.holds?.kind === kind);
-  const stepsTo = (thing) => mine.dist()[things.tile(thing)];
+  /** Steps from my cat, as if the others weren't there: one that lies on the crate shuts mine in on the shelf, but not for long. */
+  const steps = () => reach(groundFor(openTile), mine.cell()).dist;
   /** My cat goes to it at once, unless it is in the middle of a visit's story or frightened. */
   const call = (use) => { if (!story.part && !mine.scared()) mine.brain.force(`use.${use}`, null, mine); };
   /** A free tile close to my cat, not right under its nose if there is another. */
   function spot() {
-    const d = mine.dist(), near = mine.reachable().filter((i) => d[i] >= 1 && d[i] <= NEAR && things.free(i)), far = near.filter((i) => d[i] > 1), among = far.length ? far : near;
+    const d = steps(), near = [...d.keys()].filter((i) => d[i] >= 1 && d[i] <= NEAR && things.free(i) && mine.open(i)), far = near.filter((i) => d[i] > 1), among = far.length ? far : near;
     return among.length ? among[Math.floor(rnd() * among.length)] : -1;
   }
 
@@ -240,8 +269,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     },
     /** The garden's one ball of yarn, brought near my cat. @returns {'here'|'already'|'nowhere'} */
     play() {
-      const yarn = kept('yarn'), steps = yarn ? stepsTo(yarn) : -1;
-      if (held('yarn') || (steps >= 0 && steps <= NEAR)) { call('bat'); return 'already'; }
+      const yarn = kept('yarn'), far = yarn ? steps()[things.tile(yarn)] : -1;
+      if (held('yarn') || (far >= 0 && far <= NEAR)) { call('bat'); return 'already'; }
       const i = spot();
       if (i < 0) return 'nowhere';
       if (yarn) { things.take(yarn); things.drop(yarn, i); } else things.add('yarn', i);
@@ -260,19 +289,6 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       acc += Math.min(dt, MAX_FRAME);
       while (acc >= STEP) { acc -= STEP; tick(); }
     },
-    /** For drawing. Positions are centres in tiles (cell 3 is 3.5), between the last two steps. */
-    get state() {
-      const a = acc / STEP, mid = (p, q) => p + (q - p) * a;
-      return {
-        t: t + acc, light: lightOf(phase),
-        cats: cats.map(({ cat, role, body: b, px, py, pLift, lift, leaping, holds, moved, brain, frightUntil }) => ({
-          cat, role, x: mid(px, b.x), y: mid(py, b.y), face: b.face, pose: leaping ? 'pounce' : STEPPING.has(b.pose) && !(b.v > 0 || moved > 0) ? 'sit' : b.pose, step: stepOf(b),
-          level: mid(pLift, lift), holds: holds?.kind ?? null,
-          marks: [...(brain.run?.asleep ? ['zzz'] : []), ...(t < frightUntil ? ['fright'] : [])],
-        })),
-        things: things.drawn(),
-        creatures: creatures.map((cr) => ({ sprite: cr.sprite, x: mid(cr.px ?? cr.x, cr.x) + 0.5, y: mid(cr.py ?? cr.y, cr.y) + 0.5, face: cr.face, frame: cr.frame })),
-      };
-    },
+    get state() { return look(); },
   };
 }

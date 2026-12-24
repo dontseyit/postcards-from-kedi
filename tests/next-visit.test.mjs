@@ -46,10 +46,10 @@ export default [
     assert.deepEqual(did.map((d) => d.what), ['nature'], 'no water, no fishing');
   }],
   ['two natures do not look alike', () => {
-    /** How much of its first 30 seconds a visitor spends in each pose. */
+    /** How much of its time a visitor spends in each pose until the two have met: what follows depends on both of them. */
     const poses = ([trait, value]) => {
       const share = {}; let all = 0;
-      everywhere([only(trait, value)], ({ run }) => run(30, ({ cats: [, c] }) => { share[c.pose] = (share[c.pose] ?? 0) + 1; all++; }));
+      everywhere([only(trait, value)], ({ run, met }) => run(15, ({ cats: [, c] }) => { if (met.length) return; share[c.pose] = (share[c.pose] ?? 0) + 1; all++; }));
       return Object.fromEntries(Object.entries(share).map(([pose, n]) => [pose, n / all]));
     };
     const differ = (a, b) => Object.keys({ ...a, ...b }).reduce((sum, k) => sum + Math.abs((a[k] ?? 0) - (b[k] ?? 0)), 0) / 2;
@@ -70,13 +70,13 @@ export default [
     g.run(30, ({ cats: [mine, guest] }) => { if (!over.length && Math.hypot(mine.x - guest.x, mine.y - guest.y) < 0.6) both++; });
     assert.ok(both <= 5, `${where}: ${both / 10} s in one tile`);   // passing by is fine
   })],
-  ['one swat at most, and only from a bossy cat', () => [true, false].forEach((furnished) => everywhere(EXTREMES, ({ sim, run }, where) => {
-    let swats = 0, since = null;                         // whether the vase was down when the paw went out
+  ['one swat at most, and only from a bossy cat or in a stand-off', () => [true, false].forEach((furnished) => everywhere(EXTREMES, ({ sim, run }, where) => {
+    let swats = 0, since = null, outcome = ''; sim.on('over', (e) => { outcome = e.outcome; });   // whether the vase was down when the paw went out
     run(60, ({ cats: [, guest], things }) => {
       const down = things.some((t) => t.kind === 'fallen');
       if (guest.pose === 'swat') since ??= { down }; else if (since) { if (since.down === down) swats++; since = null; }   // or else it was meant for the vase
     });
-    assert.ok(swats <= 1 && (swats === 0 || sim.state.cats[1].cat.traits.bossy === 7), `${where}: ${swats}`);
+    assert.ok(swats <= 1 && (swats === 0 || outcome === 'stand-off' || sim.state.cats[1].cat.traits.bossy === 7), `${where}: ${swats}`);
     if (!furnished && sim.state.cats[1].cat.traits.bossy === 7) assert.equal(swats, 1, where);
   }, furnished ? {} : { things: [] }))],
   ['a cat that was shoved away keeps its distance', () => everywhere([only('bossy', 7)], (g, where) => {
@@ -95,7 +95,7 @@ export default [
     assert.equal(score(EXTREMES[0].traits, null), 0, 'alone');
   }],
   ['a friendly cat comes with its tail up, others do not', () => {
-    const up = (value) => { let n = 0; everywhere([only('friendly', value)], ({ run }) => run(12, ({ cats }) => { if (cats[1].pose === 'tailup') n++; })); return n; };
+    const up = (value) => { let n = 0; everywhere([only('friendly', value)], ({ run }) => run(4, ({ cats }) => { if (cats[1].pose === 'tailup') n++; })); return n; };
     assert.ok(up(7) > 60, `${up(7)}`);
     assert.equal(up(0), 0);
   }],

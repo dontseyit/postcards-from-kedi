@@ -23,13 +23,14 @@ export const THINGS = {
  * use → how it is done and how likely. A cat goes onto the thing, or beside it at the same height, holds the poses for
  * `sec` seconds together, and the effect comes with the last pose, or after it for `eaten`. How much it wants to:
  * base × (1 + the sum of weight × trait / 7) ÷ (1 + steps / 8); hungry counts as a trait. need: it may break off a pastime.
+ * moment: when it looks best, in seconds from its first pose.
  */
 export const USES = {
-  perch: { word: 'climbing', at: 'on', poses: ['loaf'], sec: 14, base: 0.07, traits: { bold: 2, curious: 1.5 } },
+  perch: { word: 'climbing', at: 'on', poses: ['loaf'], sec: 14, moment: 0.5, base: 0.07, traits: { bold: 2, curious: 1.5 } },
   knock: { word: 'pushing the vase off', at: 'beside', poses: ['swat'], sec: 1, base: 0.037, traits: { bossy: 6.5, lively: 4 }, effect: 'fall' },
-  bat: { word: 'playing', at: 'beside', poses: ['crouch', 'pounce'], sec: 1.6, times: 2, base: 0.05, traits: { lively: 4 }, effect: 'roll' },
+  bat: { word: 'playing', at: 'beside', poses: ['crouch', 'pounce'], sec: 1.6, times: 2, moment: 1, base: 0.05, traits: { lively: 4 }, effect: 'roll' },
   eat: { word: 'eating', at: 'on', poses: ['crouch'], sec: 4, base: 1.6, traits: { hungry: 1 }, effect: 'eaten', need: true },
-  steal: { word: 'stealing', at: 'beside', poses: ['pounce'], sec: 0.5, base: 0.5, traits: { bossy: 3, bold: 1.5 }, effect: 'take', need: true },
+  steal: { word: 'stealing', at: 'beside', poses: ['pounce'], sec: 0.5, moment: 1.2, base: 0.5, traits: { bossy: 3, bold: 1.5 }, effect: 'take', need: true },
 };
 
 /** By garden style: the crate, with the shelves to its left, the vase on the far one; and the yarn. */
