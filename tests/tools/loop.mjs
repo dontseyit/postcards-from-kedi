@@ -1,5 +1,5 @@
 // The whole loop in a real browser: two phones, each with its own storage. Keep a kitten, name it, send it, see it on the
-// other phone. node tests/tools/loop.mjs. The Mac's own QR reader reads the codes from pictures of the screen. Pictures go
+// other phone. node tests/tools/loop.mjs, or one part of it: node tests/tools/loop.mjs gardens. The Mac's own QR reader reads the codes from pictures of the screen. Pictures go
 // to shots/.
 
 import fs from 'node:fs';
@@ -270,10 +270,10 @@ async function postcard() {
 }
 
 const cleared = `location.hash === '' && globalThis.kedi`;
-/** Save a passport, lose everything, and bring the cat back. The live game's things stay. */
+/** Save a passport, lose everything, and bring the cat back. */
 async function lostAndFound() {
   const simit = { ...SAMPLES[3], name: 'Simit', traits: { curious: 0, lively: 7, bold: 3, friendly: 5, bossy: 1 }, rev: 0 }, life = { bond: 40, gifts: [3, 0, 1, 0, 2, 0] };
-  const me = `try { if (!localStorage.getItem('was')) { localStorage.setItem('was', '1'); localStorage.setItem('garden-cat:index', 'mine'); localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: simit.id, cats: [{ code: pack(simit, PASSPORT, life) }, { code: pack(DUMAN) }] })}'); } } catch {}`;
+  const me = `try { if (!localStorage.getItem('was')) { localStorage.setItem('was', '1'); localStorage.setItem('garden-cat:index', 'mine'); localStorage.setItem('other', 'mine'); localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: simit.id, cats: [{ code: pack(simit, PASSPORT, life) }, { code: pack(DUMAN) }] })}'); } } catch {}`;
   const [p, two] = await Promise.all([browser.page({ before: `${me}\n${HANDS}\n${FILES}` }), browser.page({ before: owning(KEDI) })]);
   await p.go(next); await p.until(READY);
   await p.until(`document.querySelector('link[href="css/pages.css"]')`); await sleep(300);
@@ -311,7 +311,7 @@ async function lostAndFound() {
   check('"Keep them" keeps them', await p.until(`${PAGE}.hidden`, 2) && (await p.evaluate(`${STORED}.length`)) === 2);
   await type(p, 'forget everything'); await p.until(`${OPEN} === 'forget everything'`, 3); await p.tap('.page .act button');
   check('forgotten: a newcomer again', await p.until(`${BUTTON} === 'Keep this kitten' && !kedi.arrival.owner`, 5));
-  check("forgotten: the live game's things are still there", (await p.evaluate(`localStorage.getItem('garden-cat:index')`)) === 'mine' && !(await p.evaluate(`localStorage.getItem('next:kedi:me')`)));
+  check('forgotten: the old gardens too, and nothing that is not ours', await p.evaluate(`localStorage.getItem('garden-cat:index') === null && localStorage.getItem('other') === 'mine' && !localStorage.getItem('next:kedi:me')`));
 
   await p.tap('[data-act] .quiet'); await p.until(`${OPEN} === 'bring'`, 5); await sleep(150); await p.shot('shots/loop-bring.png');
   await write(p, '.bring input', 'where is my cat'); await p.press('Enter');
@@ -438,6 +438,48 @@ async function comeBack() {
   await p.close();
 }
 
+/** Gardens: a new one, back to the first, out as a file, everything forgotten, and in again. */
+async function gardens() {
+  const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}` }), NAME = 'kedi.garden.world.meta.name', seed = 'kedi.garden.world.meta.seed', old = `JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('garden-cat:')))`;
+  const fresh = async (what) => { await p.until(`!globalThis.kedi || !globalThis.before`, 5); return p.until(`globalThis.kedi && document.querySelector('[data-name]').textContent && (${what})`, 5); }, mark = () => p.evaluate('globalThis.before = true');
+  await p.go(next); await p.until(READY);
+  check('a new player has nothing of the old game', (await p.evaluate(old)) === '[]');
+  await type(p, 'worlds'); await p.until(`${OPEN} === 'worlds'`, 5);
+  check('worlds: three gardens, one open', (await p.evaluate(`[...document.querySelectorAll('.gardens li')].map((li) => li.querySelector('span').textContent + (li.className === 'open' ? '*' : '')).join()`)) === `${["Kedi's garden", 'Misty bog', 'Ukiyo-e shore'].map((n, i) => n + (i === KEDI.style ? '*' : '')).join()}`, await p.evaluate(`${PAGE}.textContent`));
+  await sleep(200); await p.shot('shots/worlds.png');
+  await mark(); await p.evaluate(`[...document.querySelectorAll('.tags button')].find((b) => b.textContent === 'Bog').click()`);
+  check('a new bog, and the cat is in it', await fresh(`${NAME} === 'Misty bog 2'`), await p.evaluate(NAME));
+  await sleep(500); await p.shot('shots/worlds-grown.png');
+  const grown = await p.evaluate(seed);
+  await mark(); await p.reload(); check('it is still there after a reload', await fresh(`${seed} === ${grown}`), await p.evaluate(NAME));
+  check('a favourite spot, where it was stroked', await p.until(`kedi.garden.spots.length || (kedi.sim.stroke(), 0)`, 20));   // a shy cat steps back at first
+  await type(p, 'export'); await p.until(`${OPEN} === 'export'`, 5); await sleep(150); await p.shot('shots/worlds-export.png'); await p.tap('.page .act .plain');
+  await p.until('globalThis.sharedFile', 3); const text = await p.evaluate('sharedFile.text()'), file = JSON.parse(text);
+  check('export: all four gardens in one file', file.worlds.length === 4 && (await p.evaluate('sharedFile.name')).endsWith('.kedi.json') && file.worlds.some((w) => w.spots?.length === 1), text.slice(0, 200));
+  await type(p, 'worlds'); await p.until(`${OPEN} === 'worlds'`, 5);
+  await p.tap('.gardens .open .tag'); await p.type("Balcony <b>"); await sleep(150); await p.shot('shots/worlds-rename.png'); await mark(); await p.press('Enter');
+  check('another name', await fresh(`${NAME} === 'Balcony <b>'`), await p.evaluate(NAME));
+  await type(p, 'worlds'); await p.until(`${OPEN} === 'worlds'`, 5); await mark(); await p.tap('.gardens li:not(.open) button');
+  check('back in the first one', await fresh(`${NAME} === "Kedi's garden"`), await p.evaluate(NAME));
+  await type(p, 'forget everything'); await p.until(`${OPEN} === 'forget everything'`, 5); await mark(); await p.tap('.page .act button');
+  check('everything forgotten, the gardens too', await fresh('kedi.garden.id === null') && (await p.evaluate(old)) === '[]', await p.evaluate(old));   // `before` has brought the cat back
+  await type(p, 'import'); await p.until(`${OPEN} === 'import'`, 5);
+  const choose = (name, inside) => p.evaluate(`(() => { const f = document.querySelector('.page [type=file]'), t = new DataTransfer(); t.items.add(new File([${JSON.stringify(inside)}], ${JSON.stringify(name)})); f.files = t.files; f.dispatchEvent(new Event('change')); })()`), said = `document.querySelector('.page [role=status]').textContent`;
+  await choose('cats.json', '{"hello":1}');
+  check('import: a wrong file is named', await p.until(`${said}.startsWith("cats.json isn't")`, 3), await p.evaluate(said));
+  await choose('gardens.json', text);
+  check('import: all four are here', await p.until(`${said} === 'Added 4 worlds from gardens.json.'`, 3), await p.evaluate(said));
+  await p.shot('shots/worlds-import.png'); await p.tap('.page > .tag'); await p.until(`${OPEN} === 'worlds'`, 5);
+  check('import: seven gardens in the list', (await p.evaluate(`document.querySelectorAll('.gardens li').length`)) === 7);
+  await mark(); await p.evaluate(`[...document.querySelectorAll('.gardens li button')].find((b) => b.textContent.startsWith('Misty bog 2')).click()`);
+  check('the grown one is as it was', await fresh(`${seed} === ${grown} && kedi.garden.spots.length === 1`), await p.evaluate(`${NAME} + ${seed}`));
+  await type(p, 'worlds'); await p.until(`${OPEN} === 'worlds'`, 5);
+  await p.tap('.gardens .open .tag + .tag'); await mark(); await p.tap('.gardens .open .tag + .tag');
+  check('and it can go', await fresh(`${seed} !== ${grown}`) && !(await p.evaluate(old)).includes('Misty bog 2'), await p.evaluate(NAME));
+  check('gardens: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
 /** A tab that slept for an hour starts a new visit. */
 async function slept() {
   const p = await browser.page({ before: owning(KEDI) });
@@ -488,7 +530,7 @@ async function sizes() {
     await p.go(next); await p.until(READY);
     const row = await p.evaluate(`(() => { const all = [...document.querySelectorAll('[data-words] button')].map((b) => b.getBoundingClientRect()), paper = document.querySelector('.paper').getBoundingClientRect(); return [all.length, new Set(all.map((r) => Math.round(r.top))).size, Math.min(...all.slice(1).map((r, i) => r.left - all[i].right)), paper.right - all.at(-1).right]; })()`);
     check(`the words at ${width}×${height}: five in one row`, row[0] === 5 && row[1] === 1 && row[2] >= 9 && row[3] > 0, row.join());
-    for (const label of ['Cat', 'Draw', 'Send', 'Save', 'Cats', 'Bring', 'Forget everything', 'Help']) {
+    for (const label of ['Cat', 'Draw', 'Send', 'Save', 'Cats', 'Worlds', 'Export', 'Import', 'Bring', 'Forget everything', 'Help']) {
       if (['Cat', 'Draw', 'Send'].includes(label)) await word(p, label); else { await type(p, label); await p.until(`${OPEN} === '${label.toLowerCase()}'`, 5); }
       await sleep(250);
       const [wide, sky, foot] = await p.evaluate(`(() => { const s = document.querySelector('.paper'), g = ${PAGE}, r = s.getBoundingClientRect(); return [Math.max(document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth, g.scrollWidth - g.clientWidth), Math.max(r.top, r.left), document.querySelector('[data-words]').getBoundingClientRect().bottom - innerHeight]; })()`);
@@ -506,5 +548,6 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), hand(), slept(), comeBack(), friends(), postcard().then(readCodes), sizes()]); } finally { await browser.close(); }
+const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, lostAndFound, things, hand, slept, comeBack, gardens, friends, postcard, sizes].filter((part) => !only || part.name === only);
+try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();

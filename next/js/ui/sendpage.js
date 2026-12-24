@@ -12,7 +12,7 @@ export async function share(data, nav = navigator) {
   try { await nav.share(data); return 'shared'; } catch (err) { return ['AbortError', 'InvalidStateError'].includes(err.name) ? 'cancelled' : 'missing'; }   // the second: tapped twice, it is open already
 }
 
-const onPhone = () => matchMedia('(pointer: coarse)').matches;
+export const onPhone = () => matchMedia('(pointer: coarse)').matches;
 
 /** A PNG with a name. Nothing is said about one that can't be made until it is asked for. */
 function pngFile(name, making) {

@@ -3,6 +3,9 @@
 // [colour, x, y, w, h] in the cat's own pixels, 16 to a tile. What stays where it is has the garden's coarse pixels and no
 // outline; what a cat can move has one. A level is 8 pixels high.
 
+import { bfs } from '../../../js/core/grid.js';
+import { sprite, hasTag, isOpenIdx } from '../../../js/world/query.js';
+
 const LINE = '#3f2a22', RED = '#c23a2e', ROSE = '#d9604c', BLUE = '#5c8fb8', SKY = '#9cc3d9', GREEN = '#4d7a5d', LEAF = '#7ba05b', PALE = '#ecd9a8';
 const CLAY = '#b9653f', RIM = '#d58a60', SOIL = '#6b4636';
 
@@ -52,4 +55,26 @@ const PLACES = [[9, 7, 8, 11], [6, 7, 10, 9], [8, 9, 12, 12]];
 export function thingsOf(style) {
   const [x, y, yarnX, yarnY] = PLACES[style] ?? PLACES[0];
   return [{ kind: 'rock', x, y }, { kind: 'stump', x: x - 1, y }, { kind: 'pot', x: x - 1, y }, { kind: 'yarn', x: yarnX, y: yarnY }];
+}
+
+/** What is kept with a garden; the rest comes and goes. At most so many. */
+const KEPT = ['rock', 'stump', 'pot', 'yarn'], NOT_ON = ['water', 'home', 'food'];
+export const MOST = 40;
+/** Whether something can lie on tile i of the ground, things aside. */
+export const suits = (world, i) => isOpenIdx(world, i) && !NOT_ON.some((tag) => hasTag(sprite(world, world.map[i]), tag));
+/**
+ * Things as they can be in this world: each on the nearest tile that suits it, one ball of yarn, the pot on a stump. What
+ * finds no place is left out. @param {Thing[]} things not to be trusted @returns {Thing[]} in the same order
+ */
+export function settle(things, world) {
+  const { width: w, height: h } = world, within = (v, size) => Number.isInteger(v) && v >= 0 && v < size, yarn = things.find((t) => t.kind === 'yarn' && within(t.x, w) && within(t.y, h));
+  const good = things.filter((t) => KEPT.includes(t.kind) && within(t.x, w) && within(t.y, h) && (t.kind !== 'yarn' || t === yarn)).slice(0, MOST);
+  const taken = new Set(), stumps = new Set(), at = new Map();
+  for (const thing of [...good.filter((t) => t.kind !== 'pot'), ...good.filter((t) => t.kind === 'pot')]) {
+    const pot = thing.kind === 'pot', i = bfs(w, h, thing.y * w + thing.x, () => true).order.find((j) => (pot ? stumps.has(j) : suits(world, j) && !taken.has(j)));
+    if (i === undefined) continue;
+    at.set(thing, i); taken.add(i);
+    if (pot) stumps.delete(i); else if (thing.kind === 'stump') stumps.add(i);
+  }
+  return good.filter((t) => at.has(t)).map((t) => ({ kind: t.kind, x: at.get(t) % w, y: Math.floor(at.get(t) / w) }));
 }

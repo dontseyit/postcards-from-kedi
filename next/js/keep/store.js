@@ -1,9 +1,14 @@
-// What this browser remembers: my cats, who is visiting today, and whom they have met. Cats are stored as the same digits a
+// What this browser remembers: my cats, who is visiting today, whom they have met, and the garden they are in. Cats are stored as the same digits a
 // link carries, my own as passports, which also hold their life with me. The same decoder reads them, so storage gets the
 // same checks. While the new game lives beside the old one its keys start with "next:". Nothing here throws: a save says whether it worked.
+// A garden is a world of the old game, under that game's own keys, which are only read here; garden.js changes them. What
+// the old game doesn't know, the things and the favourite spots, lies beside.
 
 import { pack, unpack, PASSPORT } from '../travel/record.js';
-import { GIFT_KINDS } from '../../../js/world/format.js';
+import { thingsOf, settle } from '../mind/things.js';
+import STARTERS from '../../../js/content/starters.js';
+import { GIFT_KINDS, fromJSON } from '../../../js/world/format.js';
+import { closestStarter } from '../../../js/world/recipe.js';
 
 /** This browser's storage, or null where it is switched off. */
 export function openStorage() {
@@ -41,10 +46,19 @@ function readFriend(entry) {
   return cat && { cat, first: Number.isInteger(entry.first) ? entry.first : 0, met: Object.fromEntries(Object.entries(entry.met ?? {}).filter(sound)) };
 }
 
+/** Where the old game keeps its worlds; and the name of a garden of the game that nobody has changed yet, with its kind. */
+const WORLDS = 'garden-cat:worlds', SPOTS = 3;
+export const WORLD = 'garden-cat:world:', STARTER = 'starter-';
+/** What lies in a garden, from storage or a file. Without a list, the usual things. @returns {{things: import('../mind/things.js').Thing[], spots: number[]}} */
+export function readBeside({ things, spots }, world) {
+  const lying = Array.isArray(things) ? things.map((t) => ({ kind: t?.[0], x: t?.[1], y: t?.[2] })) : thingsOf(closestStarter(world));
+  return { things: settle(lying, world), spots: list(spots).filter((i) => Number.isInteger(i) && i >= 0 && i < world.map.length).slice(0, SPOTS) };
+}
+
 export function createKeep(storage, { prefix = 'next:' } = {}) {
-  const load = (key) => { try { return JSON.parse(storage.getItem(prefix + key)) ?? {}; } catch { return {}; } };
+  const parse = (key) => { try { return JSON.parse(storage.getItem(key)) ?? {}; } catch { return {}; } }, load = (key) => parse(prefix + key);
   const save = (key, data) => { try { storage.setItem(prefix + key, JSON.stringify(data)); return true; } catch { return false; } };
-  return {
+  const keep = {
     /** @returns {{cats: Own[], out: number|null}} out is the id of the cat in the garden */
     me() {
       const { cats, out } = load('kedi:me'), mine = list(cats).map(readOwn).filter(Boolean);
@@ -68,5 +82,36 @@ export function createKeep(storage, { prefix = 'next:' } = {}) {
       return save('kedi:friends', { v: 1, list: [...friends.map(({ cat, ...more }) => ({ code: pack(cat), ...more })), ...unread] });
     },
     saveVisits: ({ day, guests, kitten, waits = null }) => save('kedi:visits', { v: 1, day, guests: guests.map((c) => pack(c)), kitten: kitten && pack(kitten), waits }),
+
+    /** @returns {{active: string, list: {id: string, name: string}[]}} */
+    worlds() {
+      const { active, list: all } = parse(WORLDS);
+      return { active: String(active), list: list(all).filter((w) => w?.id).map(({ id, name }) => ({ id: String(id), name: String(name || 'Untitled world') })) };
+    },
+    /**
+     * The open garden, or the next one that can be read, or else one of the game's own by the cat's style, which has no id yet.
+     * text: as it was stored, to see later whether another tab has changed it. beside: the name to save things and spots under.
+     * @returns {{id: string|null, beside: string, text: string|null, world: object, things: import('../mind/things.js').Thing[], spots: number[]}}
+     */
+    garden(style) {
+      const { active, list: all } = keep.worlds();
+      for (const { id } of [...all].sort((a, b) => (b.id === active) - (a.id === active))) {
+        try {
+          const text = storage.getItem(WORLD + id), world = fromJSON(JSON.parse(text));
+          return { id, beside: id, text, world, ...readBeside(keep.beside(id), world) };
+        } catch { /* the next one */ }
+      }
+      const world = fromJSON(STARTERS[style]), beside = STARTER + style;
+      return { id: null, beside, text: null, world, ...readBeside(keep.beside(beside), world) };
+    },
+    /** What is stored beside a garden, as it is. @returns {{things?: [string, number, number][], spots?: number[]}} */
+    beside: (id) => Object(Object(load('kedi:gardens').byId)[id]),
+    /** Things, spots or both; null forgets them. */
+    saveBeside(id, more) {
+      const { [id]: was, ...byId } = Object(load('kedi:gardens').byId);
+      if (more) byId[id] = { ...was, ...more.things && { things: more.things.map(({ kind, x, y }) => [kind, x, y]) }, ...more.spots && { spots: more.spots } };
+      return save('kedi:gardens', { v: 1, byId });
+    },
   };
+  return keep;
 }

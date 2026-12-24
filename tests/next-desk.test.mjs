@@ -1,7 +1,7 @@
 // The words on the strip and what the pages share, as far as they work without a page. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { parse, noWord, WORDS, ACTS } from '../next/js/ui/desk.js';
+import { parse, noWord, lateShow, WORDS, ACTS } from '../next/js/ui/desk.js';
 import { helpWords, findCode } from '../next/js/ui/lists.js';
 import { share } from '../next/js/ui/sendpage.js';
 import { bornOn } from '../next/js/ui/catpage.js';
@@ -26,6 +26,14 @@ export default [
     assert.deepEqual(['here', 'already', 'nowhere'].map((a) => ACTS.feed(with_(a))), ['Here is a fish', 'There is a fish already', 'There is no room for it']);
     assert.deepEqual(['here', 'already', 'nowhere'].map((a) => ACTS.play(with_(a))), ['Here is the yarn', 'The yarn is there already', 'There is no room for it']);
     assert.equal(ACTS.tidy(with_()), 'Everything is in its place');
+  }],
+  ['a page that loads late does not cover the next one', async () => {
+    const shown = [], gone = Promise.withResolvers(), late = Promise.withResolvers(), show = lateShow((nodes) => shown.push(nodes), (why) => shown.push(why));
+    show(late.promise); show(['cat']); late.resolve(['worlds']); await late.promise; await null;
+    assert.deepEqual(shown, [['cat']]);
+    show(gone.promise); gone.reject(new Error('offline')); await gone.promise.catch(() => {}); await null; await null;
+    assert.deepEqual(shown, [['cat'], 'Could not load this. Try again later']);
+    show(null); assert.equal(shown.at(-1), null);
   }],
   ['an unknown word is answered, however long', () => {
     assert.equal(noWord('buidl'), 'No word “buidl”. Try help');

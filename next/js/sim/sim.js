@@ -29,6 +29,7 @@ const SHORE = 1.5, UP = 8;             // how much more a tile beside water cost
 const NEAR = 3;                        // steps from my cat at which Feed and Play put things
 const REACH = 4;                       // tiles between a place that was tapped and where a cat can go for it
 const STROKES = { most: 6, within: 10, again: 8 };   // more than `most` in `within` seconds is too much; after `again` seconds it is a new time
+const SPOTS = 3, CLOSE = 2;             // favourite spots; two that are closer than this are one
 const INVITED = 60;                    // seconds after Play in which playing with the yarn is playing with you
 /** "the other Kedi" may open a sentence. A name that opens one stays as its owner wrote it. */
 const opening = (text) => text.replace(/(^|[.!?] )the other /g, '$1The other ');
@@ -37,12 +38,13 @@ const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
 /**
  * @param {object} world from format.fromJSON
  * @param {{cat: import('../travel/record.js').Cat, role: 'mine'|'guest'}[]} residents mine first, the newest guest last
- * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[], meeting?: number|null, needs?: import('../mind/day.js').Needs, bond?: () => number, greets?: boolean, waits?: {kind: string, gift?: string}|null}} [o]
+ * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[], meeting?: number|null, needs?: import('../mind/day.js').Needs, bond?: () => number, greets?: boolean, waits?: {kind: string, gift?: string}|null, spots?: number[]}} [o]
  *   needs: how mine is now. bond: how close the two of you are. greets: it is glad that you are back.
  *   waits: a gift that lies there, or a pot that fell while you were away.
+ *   spots: my cat's favourite tiles, where the two of you have been together.
  *   meeting: which meeting it is of mine and the newest guest; null when they have met today, and nothing is staged
  */
-export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: list = [], meeting = 1, needs = NEEDS_DEFAULT, bond = () => 0, greets = false, waits = null } = {}) {
+export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: list = [], meeting = 1, needs = NEEDS_DEFAULT, bond = () => 0, greets = false, waits = null, spots: favourites = [] } = {}) {
   const W = world.width, H = world.height, events = createEmitter();
   const openGround = (i) => isOpenIdx(world, i), things = createThings(list, { w: W, h: H, open: openGround, time: () => t + acc });
   const openTile = (i) => openGround(i) && !things.closed(i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
@@ -51,6 +53,11 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   const behaviours = behavioursFor(residents.length > 1 ? AWAKE : 0);
   /** The ground as one cat sees it: the less curious, the wider its way around water. */
   const shore = new Set(cells.water), groundFor = (c) => ({ w: W, h: H, open: c.open, level: things.level, cost: (i) => (things.level(i) ? UP : shore.has(i) ? 1 + SHORE * (1 - c.cat.traits.curious / 7) : 1) });
+  /** My cat and I were together here: one of its favourite spots from now on, the newest first. */
+  function like(i) {
+    if (favourites.some((j) => cheb(xOf(i), yOf(i), xOf(j), yOf(j)) <= CLOSE)) return;
+    favourites = [i, ...favourites].slice(0, SPOTS); events.emit('spots', favourites);
+  }
   const called = (s) => (s?.name || '').toLowerCase();
   /** Which day it is, when a day begins at dawn. A tab may sleep through the dawn itself. */
   const dayFromDawn = () => new Date(now() - 6 * 3600e3).toDateString();
@@ -84,7 +91,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       dist: () => c.flow().dist, reachable: () => c.flow().order,
       safe: (i) => !wary || t > wary.until || cheb(wary.x, wary.y, xOf(i), yOf(i)) > SCARY.sees + 1,
       targets(tag) { const ok = cells[tag].filter(c.safe); return ok.length || tag === 'toy' || tag === 'hide' ? ok : cells[tag]; },
-      favCells: () => [],
+      favCells: () => (role === 'mine' ? favourites.filter((i) => openTile(i) && !things.level(i)) : []),
       around: (x, y) => N4.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => inBounds(world, a, b) && c.open(b * W + a)).map(([a, b]) => b * W + a),
       thingAt: (i) => called(sprite(world, world.map[i])),
       besideName: (i, tag) => called(N4.map(([dx, dy]) => spriteAt(world, xOf(i) + dx, yOf(i) + dy)).find((s) => hasTag(s, tag))),
@@ -100,7 +107,11 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       moment(sec = 0) { if (story.part === 'scene' && (c === mine || c === visitor)) story.height ??= t + sec; },
       fond(more) { c.needs.love = Math.min(100, c.needs.love + more); },
       /** Something the two of you did together. */
-      warm(act) { if (c === mine && (act !== 'play' || t < invited)) events.emit('warm', { act }); },
+      warm(act) {
+        if (c !== mine || (act === 'play' && t >= invited)) return;
+        events.emit('warm', { act });
+        if (act !== 'play' && act !== 'call') like(c.cell());
+      },
       did: (what, name) => events.emit('did', { id: cat.id, what, name }),   // an act of a visit that shows who it is
       /** loud: it answers you, so it is always printed, and read out. */
       say(key, vars, loud = false) {

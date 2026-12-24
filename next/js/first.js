@@ -1,9 +1,7 @@
 // The page: read the link, put the cats in a garden, draw them, and print on the strip who came. The first frame is the
 // goal; the fonts and the pages of the strip wait until after it.
 
-import STARTERS from '../../js/content/starters.js';
 import { line, GIFT_NAMES } from '../../js/content/lines.js';
-import { fromJSON } from '../../js/world/format.js';
 import { cellsFor } from '../../js/world/query.js';
 import { BOND, AWAY } from '../../js/sim/cat/tuning.js';
 import { dayOf, pack } from './travel/record.js';
@@ -11,7 +9,7 @@ import { openStorage, createKeep } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
 import { adopt, story, befriend, isHere, leave, warm, keepGift, take, ROOM } from './keep/mine.js';
 import { needsNow, whileAway, DOINGS, MISSED } from './mind/day.js';
-import { thingsOf, USES } from './mind/things.js';
+import { USES } from './mind/things.js';
 import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
 import { createStrip } from './ui/strip.js';
@@ -27,17 +25,17 @@ const past = visitor && story(keep, mine.id, visitor.id, day);
 const staged = visitor && !asked && (news === 'visit' || !past.today);   // a passport's cat may be mine: nothing begins before the answer
 const meeting = staged && (news === 'visit' || !owner);                   // the strip waits until the two have met
 
-const world = fromJSON(STARTERS[mine.style]), has = (tag) => cellsFor(world, tag).length > 0;
+const garden = keep.garden(mine.style), { world } = garden, has = (tag) => cellsFor(world, tag).length > 0;
 const own = keep.me().cats.find(({ cat }) => cat.id === mine.id), needs = needsNow(mine, own?.rest ?? null, now, { hasWater: has('water'), hasFood: has('food') });
 const since = own?.rest?.at ?? now, greets = !staged && !asked && now - since >= AWAY.greetAfter * 1000;
 let bond = own?.life.bond ?? 0;
-const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, bond: () => bond, greets, waits, things: thingsOf(mine.style), meeting: staged ? past.n : null });
+const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, bond: () => bond, greets, waits, things: garden.things, spots: garden.spots, meeting: staged ? past.n : null });
 let height = null;                                       // the last meeting at its best, for the picture
 sim.on('moment', (state) => { height = { state, other: visitor, date: new Date() }; });
 const moment = () => height ?? { state: sim.state, other: guests.at(-1) ?? null, date: new Date() };
 sim.on('over', ({ outcome }) => { if (isHere(keep, visitor.id, day)) befriend(keep, mine.id, visitor, outcome, day); });
-const garden = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
-const scene = createScene(garden.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+const ground = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
+const scene = createScene(ground.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper, clock);
 let zoom = meeting || asked || !owner ? 'arrival' : 'home';
 
@@ -114,7 +112,8 @@ sim.on('gift', ({ kind, name }) => {
   if (total) strip.print(line(total > 1 ? 'gift.kept' : 'gift.keptFirst', { name, gift: GIFT_NAMES[kind], total }), true);
 });
 sim.on('took', () => take(keep));
-garden.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.touch(x, y); });
+sim.on('spots', (spots) => { garden.spots = spots; keep.saveBeside(garden.beside, { spots }); });
+ground.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.touch(x, y); });
 
 /* ---------- leaving ---------- */
 
@@ -127,7 +126,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) left(
 /* ---------- drawing ---------- */
 
 function fit() {
-  scene.resize({ width: garden.clientWidth, height: garden.clientHeight, dpr: devicePixelRatio, zoom, inset: strip.inset() });
+  scene.resize({ width: ground.clientWidth, height: ground.clientHeight, dpr: devicePixelRatio, zoom, inset: strip.inset() });
   scene.draw(sim.state, 0);   // at once: a canvas that changes size is empty
 }
 let last = performance.now(), failed = false;
@@ -145,16 +144,16 @@ const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at);
   styles('css/fonts.css');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, clock, world, mine, day, changed, sending, moment })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('css/pages.css')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, clock, garden, world, mine, day, changed, sending, moment })));
   const watch = new ResizeObserver(fit);
-  watch.observe(garden); watch.observe(paper);
+  watch.observe(ground); watch.observe(paper);
 });
 
 /* ---------- the address ---------- */
 
 if (saved && news && !asked) cleanAddress();   // the visit is stored; keep the link while it isn't, or while a passport waits for its answer
 addEventListener('hashchange', () => location.reload());
-if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival };
+if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival, garden };
 
 greet();
 fit();   // the first picture; last, so everything else is in place if it fails

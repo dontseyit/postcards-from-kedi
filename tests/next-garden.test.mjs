@@ -1,0 +1,177 @@
+// Gardens: worlds of the old game, with a few things beside them. Run with node tests/run.mjs.
+
+import assert from 'node:assert/strict';
+import STARTERS from '../js/content/starters.js';
+import { fromJSON, toJSON, FORMAT } from '../js/world/format.js';
+import { createStore } from '../js/world/store.js';
+import { cellsFor, isOpenIdx, spriteAt, hasTag } from '../js/world/query.js';
+import { resize } from '../js/world/edit.js';
+import { mulberry32 } from '../js/core/rng.js';
+import { createKeep } from '../next/js/keep/store.js';
+import { openGardens } from '../next/js/keep/garden.js';
+import { forgetAll } from '../next/js/keep/mine.js';
+import { thingsOf, settle } from '../next/js/mind/things.js';
+import { createSim } from '../next/js/sim/sim.js';
+import { SAMPLES } from '../next/js/travel/samples.js';
+import { memoryStorage } from './tools/storage.mjs';
+import { NOON } from './tools/garden.mjs';
+
+const [KEDI] = SAMPLES, NAMES = STARTERS.map((s) => s.meta.name);
+/** A browser in which the old game was opened, with these worlds after its own three; the last one is open. */
+function player(...files) {
+  const storage = memoryStorage(), store = createStore({ storage }); store.boot();
+  const ids = files.map((file) => store.add(file)); if (ids.length) store.active = ids.at(-1);
+  return { storage, store, ids, keep: createKeep(storage) };
+}
+const old = (storage) => JSON.stringify(storage.keys().filter((k) => k.startsWith('garden-cat:')).map((k) => [k, storage.getItem(k)]));
+const kinds = (things) => things.map((t) => t.kind).join();
+/** A change anyone can see: the first tile that holds something is cleared. */
+function change(garden) { const i = garden.world.map.findIndex(Boolean); garden.world.map[i] = null; return i; }
+function redrawn() { const world = fromJSON(STARTERS[0]); world.sprites.find((s) => s.actor === 'cat').px.fill(world.slots[2].key); world.meta.name = 'Redrawn'; return toJSON(world); }
+function large() { const world = fromJSON(STARTERS[1]); resize(world, 40); world.meta.name = 'Large'; return toJSON(world); }
+
+export default [
+  ['looking changes nothing', () => {
+    for (const file of [null, STARTERS[1], STARTERS[2], redrawn(), large()]) {
+      const { storage, keep } = player(...file ? [file] : []), before = old(storage), garden = keep.garden(2);
+      assert.equal(garden.world.meta.name, file ? createKeep(storage).worlds().list.at(-1).name : NAMES[0]);
+      const sim = createSim(garden.world, [{ cat: KEDI, role: 'mine' }], { now: () => NOON, random: mulberry32(1), things: garden.things, spots: garden.spots });
+      sim.on('spots', (spots) => assert.ok(keep.saveBeside(garden.beside, { spots })));
+      for (let k = 0; k < 600; k++) { sim.update(0.1); if (k % 100 === 0) sim.stroke(); }
+      openGardens(storage, keep, 2).list();
+      assert.equal(old(storage), before, garden.world.meta.name);
+      assert.ok(keep.garden(2).spots.length > 0, 'favourite spots are kept elsewhere');
+    }
+  }],
+  ["nobody's garden yet", () => {
+    const storage = memoryStorage(), keep = createKeep(storage), garden = keep.garden(1), gardens = openGardens(storage, keep, 1);
+    assert.deepEqual([garden.id, garden.world.meta.name, garden.things], [null, NAMES[1], thingsOf(1)]);
+    assert.deepEqual(gardens.list().map(({ name, open }) => [name, open]), NAMES.map((name, i) => [name, i === 1]));
+    keep.saveBeside(garden.beside, { spots: [21] });
+    assert.equal(old(storage), '[]');
+    const i = change(garden); garden.spots = [21];
+    assert.equal(gardens.saveOpen(garden), 'saved');
+    assert.deepEqual(gardens.list().map(({ name, open }) => [name, open]), NAMES.map((name, k) => [name, k === 1]));
+    const again = keep.garden(0);
+    assert.deepEqual([again.id, again.world.map[i], again.spots, again.world.meta.name], [garden.id, null, [21], NAMES[1]]);
+    change(garden); assert.equal(gardens.saveOpen(garden), 'saved', 'and a second time');
+    const store = createStore({ storage }); assert.equal(store.boot().active, garden.id); assert.equal(store.list().length, 3);
+  }],
+  ['the first change may be going to another garden', () => {
+    const storage = memoryStorage(), keep = createKeep(storage), gardens = openGardens(storage, keep, 0);
+    keep.saveBeside('starter-2', { spots: [5] });
+    assert.equal(gardens.go(gardens.list()[2].id), true);
+    assert.deepEqual([keep.garden(0).world.meta.name, keep.garden(0).spots], [NAMES[2], [5]]);
+  }],
+  ['a damaged world', () => {
+    for (const harm of [(s, id) => s.setItem(`garden-cat:world:${id}`, '{"format":'), (s, id) => s.removeItem(`garden-cat:world:${id}`), (s) => s.setItem('garden-cat:worlds', JSON.stringify({ ...JSON.parse(s.getItem('garden-cat:worlds')), active: 'gone' }))]) {
+      const { storage, keep, ids } = player(redrawn()); harm(storage, ids[0]);
+      const before = old(storage), garden = keep.garden(1);
+      assert.equal(garden.world.meta.name, NAMES[0], 'the next one that can be read'); assert.equal(old(storage), before);
+      change(garden); assert.equal(openGardens(storage, keep, 1).saveOpen(garden), 'saved');
+      if (before.includes('{\\"format\\":"]')) assert.equal(storage.getItem(`garden-cat:world:${ids[0]}`), '{"format":', 'the damaged text stays');
+    }
+    for (const text of ['', 'null', '7', '[]', '{"list":7}', '{"list":[null,{"id":3}]}']) assert.equal(createKeep(memoryStorage({ 'garden-cat:worlds': text })).garden(2).world.meta.name, NAMES[2], text);
+  }],
+  ['two tabs', () => {
+    const { storage, keep, store } = player(), garden = keep.garden(0), other = keep.garden(0), gardens = openGardens(storage, keep, 0);
+    change(other); assert.equal(gardens.saveOpen(other), 'saved');
+    const before = old(storage); change(garden); change(garden);
+    assert.equal(gardens.saveOpen(garden), 'changed'); assert.equal(old(storage), before);
+    const third = keep.garden(0), file = store.read(store.active); file.meta.note = 'by the old game'; store.save(store.active, file);
+    change(third); assert.equal(gardens.saveOpen(third), 'changed');
+    const empty = memoryStorage(), k = createKeep(empty), one = k.garden(0), two = k.garden(0), g = openGardens(empty, k, 0);
+    change(one); assert.equal(g.saveOpen(one), 'saved'); change(two); assert.equal(g.saveOpen(two), 'changed', 'the other tab made the first change');
+  }],
+  ['no room', () => {
+    const storage = memoryStorage(), keep = createKeep(storage), garden = keep.garden(0), set = storage.setItem; let room = 2;
+    change(garden);
+    storage.setItem = (key, text) => { if (text.length > 5000 && room-- <= 0) throw new Error('QuotaExceededError'); set(key, text); };
+    for (let k = 0; k < 3; k++) { room = 2; assert.equal(openGardens(storage, keep, 0).saveOpen(garden), 'full'); }
+    assert.equal(old(storage), '[]', 'nothing half made is left behind');
+    storage.setItem = set; assert.equal(openGardens(storage, keep, 0).saveOpen(garden), 'saved', 'it tries again');
+    storage.full(); change(garden); assert.equal(openGardens(storage, keep, 0).saveOpen(garden), 'full');
+    storage.full(false); assert.equal(openGardens(storage, keep, 0).saveOpen(garden), 'saved');
+    assert.equal(openGardens(null, createKeep(null), 0).saveOpen(createKeep(null).garden(0)), 'full');
+  }],
+  ['things have a place', () => {
+    STARTERS.forEach((file, style) => assert.deepEqual(settle(thingsOf(style), fromJSON(file)), thingsOf(style), 'where they are drawn for'));
+    for (const [style, file] of STARTERS.entries()) for (let seed = 1; seed <= 20; seed++) {
+      const world = fromJSON(file), rnd = mulberry32(seed), solid = world.sprites.filter((s) => s.solid && !s.actor).map((s) => s.id);
+      world.map = world.map.map((id) => (rnd() < 0.8 ? solid[Math.floor(rnd() * solid.length)] : id));
+      const things = settle(thingsOf(style), world), tiles = things.filter((t) => t.kind !== 'pot').map(({ x, y }) => y * world.width + x), pot = things.find((t) => t.kind === 'pot'), stump = things.find((t) => t.kind === 'stump');
+      assert.equal(new Set(tiles).size, tiles.length); assert.deepEqual([pot?.x, pot?.y], [stump?.x, stump?.y]);
+      for (const { x, y } of things) { assert.ok(isOpenIdx(world, y * world.width + x)); for (const tag of ['water', 'home', 'food']) assert.ok(!hasTag(spriteAt(world, x, y), tag)); }
+    }
+    const full = fromJSON(STARTERS[0]); full.map.fill(full.sprites.find((s) => s.solid).id);
+    assert.deepEqual(settle(thingsOf(0), full), []);
+  }],
+  ['bad things', () => {
+    const { storage, keep, store } = player(), read = (things, spots) => { storage.setItem('next:kedi:gardens', JSON.stringify({ v: 1, byId: { [store.active]: { things, spots } } })); return keep.garden(0); };
+    assert.equal(kinds(read([['sofa', 1, 1], ['rock', -1, 3], ['rock', 3, 400], ['rock', 2.5, 3], ['rock', '3', 3], null, 7, [], ['constructor', 2, 2], ['fish', 3, 3], ['yarn', 9, 9], ['yarn', 10, 9], ['pot', 9, 9]]).things), 'yarn');
+    const many = read(Array.from({ length: 10000 }, (_, i) => ['rock', i % 20, i % 19])).things;
+    assert.equal(many.length, 40);
+    assert.deepEqual(read(7).things, thingsOf(0)); assert.deepEqual(read([]).things, [], 'cleared away is cleared away');
+    assert.deepEqual(read(null, [3, -1, 9999, 'x', 1.5, 8, 9, 10]).spots, [3, 8, 9]);
+    for (const text of ['', '7', '{"byId":7}', '{"byId":[]}']) { storage.setItem('next:kedi:gardens', text); assert.deepEqual(keep.garden(0).things, thingsOf(0), text); }
+  }],
+  ['growing', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), seen = new Set([keep.garden(0).world.meta.seed]);
+    for (const style of [0, 1, 2, 0]) {
+      const id = gardens.grow(style), garden = keep.garden(0);
+      assert.equal(garden.id, id); assert.ok(!seen.has(garden.world.meta.seed)); seen.add(garden.world.meta.seed);
+      assert.ok(garden.world.meta.name.startsWith(NAMES[style]) && garden.world.meta.name !== NAMES[style], garden.world.meta.name);
+      assert.equal(kinds(garden.things), 'rock,stump,pot,yarn'); assert.deepEqual(settle(garden.things, garden.world), garden.things);
+      assert.ok(cellsFor(garden.world, 'water').length && cellsFor(garden.world, 'food').length);
+    }
+    assert.equal(gardens.list().length, 7); assert.equal(gardens.list().filter((g) => g.open).length, 1);
+  }],
+  ['a name, and away with it', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), [a, b, c] = gardens.list();
+    keep.saveBeside(a.id, { spots: [4] });
+    assert.equal(gardens.rename(a.id, '  Balcony '), true); assert.equal(keep.garden(0).world.meta.name, 'Balcony');
+    assert.equal(gardens.remove(a.id), true); assert.deepEqual(gardens.list().map((g) => [g.name, g.open]), [[NAMES[1], true], [NAMES[2], false]]);
+    assert.ok(!storage.getItem('next:kedi:gardens').includes(a.id));
+    assert.equal(gardens.remove(b.id), true); assert.equal(gardens.remove(c.id), false, 'the last one stays');
+    storage.full(); assert.throws(() => gardens.rename(c.id, 'Elsewhere'), /out of room/);
+  }],
+  ['export and import', () => {
+    const from = player(redrawn()), garden = from.keep.garden(0), gardens = openGardens(from.storage, from.keep, 0);
+    garden.things = [{ kind: 'rock', x: 4, y: 12 }, { kind: 'yarn', x: 8, y: 12 }]; garden.things = settle(garden.things, garden.world); garden.spots = [250, 90]; change(garden);
+    assert.equal(gardens.saveOpen(garden), 'saved');
+    for (const text of [gardens.exportText(garden.id), gardens.exportText()]) {
+      const to = player(), all = JSON.parse(text).worlds, before = to.store.list().length, there = openGardens(to.storage, to.keep, 0), { added, message } = there.importText(text, 'gardens.json');
+      assert.equal(added.length, all ? 4 : 1); assert.match(message, /^Added /); assert.equal(there.list().length, before + added.length);
+      there.go(added.at(-1));
+      const back = to.keep.garden(0); assert.deepEqual([back.world.map, back.things, back.spots, back.world.sprites], [garden.world.map, garden.things, garden.spots, garden.world.sprites]);
+      const oldGame = createStore({ storage: memoryStorage() }); oldGame.boot(); assert.equal(oldGame.importFile(text, 'gardens.json').added.length, added.length, 'the old game reads it');
+    }
+    const to = player(), there = openGardens(to.storage, to.keep, 0), plain = from.store.exportAll(), { added } = there.importText(plain, 'old.json');
+    there.go(added[1]); assert.deepEqual(to.keep.garden(0).things, thingsOf(1), 'an old export has no things: the usual ones');
+    const empty = memoryStorage(), k = createKeep(empty), g = openGardens(empty, k, 2);
+    assert.equal(JSON.parse(g.exportText()).meta.name, NAMES[2]); assert.equal(old(empty), '[]', 'exporting changes nothing');
+    const mixed = JSON.stringify({ format: FORMAT, version: 2, worlds: [{ bad: true }, { ...STARTERS[1], things: [['rock', 3, 12]], spots: [7] }] }), one = there.importText(mixed, 'mixed.json');
+    assert.equal(one.added.length, 1); there.go(one.added[0]); assert.deepEqual([kinds(to.keep.garden(0).things), to.keep.garden(0).spots], ['rock', [7]]);
+    const wild = there.importText(JSON.stringify({ ...STARTERS[1], things: Array(9999).fill(['rock', 3, 3]), spots: 'no' }), 'wild.json');
+    there.go(wild.added[0]); assert.equal(to.keep.garden(0).things.length, 40); assert.ok(to.storage.getItem('next:kedi:gardens').length < 5000);
+    for (const text of ['', '{', '7', '{}', '{"format":"garden-cat","worlds":[]}']) assert.throws(() => there.importText(text, 'x.json'), /x\.json/, text);
+  }],
+  ['forget everything', () => {
+    const { storage } = player(redrawn()); storage.setItem('next:kedi:me', '{}'); storage.setItem('other', '1');
+    assert.equal(forgetAll(storage), true); assert.deepEqual(storage.keys(), ['other']);
+  }],
+  ['favourite spots', () => {
+    const cat = { ...KEDI, traits: { ...KEDI.traits, friendly: 7 } }, world = fromJSON(STARTERS[0]), seen = [];
+    const sim = createSim(world, [{ cat, role: 'mine' }], { now: () => NOON, random: mulberry32(3), things: thingsOf(0), bond: () => 80 });
+    sim.on('spots', (spots) => seen.push(spots));
+    const at = () => { const c = sim.state.cats[0]; return Math.floor(c.y) * world.width + Math.floor(c.x); };
+    sim.update(0.1); const first = at(); sim.stroke(); sim.stroke();
+    assert.deepEqual(seen, [[first]], 'where it was stroked, once');
+    for (let k = 0; k < 40000; k++) { sim.update(0.1); if (k % 1500 === 0) sim.stroke(); }
+    const last = seen.at(-1); assert.equal(last.length, 3); assert.ok(seen.length >= 3);
+    for (const a of last) for (const b of last) if (a !== b) assert.ok(Math.max(Math.abs(a % 20 - b % 20), Math.abs(Math.floor(a / 20) - Math.floor(b / 20))) > 2, `${last}`);
+    let there = 0; const spot = 12 * 20 + 14, back = createSim(world, [{ cat, role: 'mine' }], { now: () => NOON, random: mulberry32(5), things: thingsOf(0), spots: [spot] });
+    for (let k = 0; k < 12000; k++) { back.update(0.1); const c = back.state.cats[0]; if (Math.floor(c.y) * 20 + Math.floor(c.x) === spot && c.pose === 'loaf') there++; }
+    assert.ok(there > 50, `it goes back there by itself: ${there / 10} s`);
+  }],
+];

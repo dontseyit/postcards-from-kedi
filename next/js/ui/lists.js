@@ -6,9 +6,9 @@ import { letOut, sendHome, forget, forgetAll } from '../keep/mine.js';
 import { el, act, button, drawn } from './kit.js';
 
 /** Start again with what is stored now, or say that it wasn't. */
-const again = (stored, strip) => { if (stored) location.reload(); else strip.answer('This change was not saved'); };
+export const again = (stored, strip) => { if (stored) location.reload(); else strip.answer('This change was not saved'); };
 const row = (cat, ...more) => [drawn(cat), el('span', { textContent: more.shift(), dir: 'auto' }), ...more];
-const note = (textContent) => el('p', { className: 'note', textContent });
+export const note = (textContent) => el('p', { className: 'note', textContent });
 
 /** My cats. One is out; tapping another lets it out. */
 export function catsPage({ keep, strip, mine }, desk) {
@@ -59,7 +59,7 @@ export function bringPage({ keep, strip }, desk) {
 }
 
 export const forgetPage = ({ storage, strip }, desk) => [
-  note('This forgets your cats on this device. Only a saved passport can bring them back.'),
+  note('This forgets your cats and your gardens on this device. Only a saved passport brings a cat back, and only an export a garden.'),
   act('Forget everything', () => again(forgetAll(storage), strip)),
   act('Keep them', () => desk.run('today'), 'quiet'),
 ];

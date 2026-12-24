@@ -12,7 +12,7 @@ import { MEETINGS, contact, go, walk, hold, show, then, play, best, xy, aside, b
 /** The parts of a visit, and when each is over at the latest, in seconds from the start. */
 export const PARTS = { enter: 4, nature: 11, contact: 14, scene: 24, habit: 30 };
 
-const USED = new Set('drink eat nap groom loaf sit sitBy toy fish watch chase zoomies wander flee scared'.split(' '));
+const USED = new Set('drink eat nap groom loaf sit sitBy fav toy fish watch chase zoomies wander flee scared'.split(' '));
 const NATURE_SCORE = 0.45, HABIT_SCORE = 0.35;           // a nature counts the more, the further it is from the middle
 const SOON = 4, LEAVES = 3;                              // seconds a way may take within a visit; leaves lying about at most
 

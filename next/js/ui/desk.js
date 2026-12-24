@@ -9,11 +9,13 @@ import { drawPage, createUndo } from './drawpage.js';
 import { sendPage, savePage } from './sendpage.js';
 import { catsPage, visitorsPage, bringPage, forgetPage, helpPage } from './lists.js';
 
-const NO_ROOM = 'There is no room for it';
+const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Try again later';
+/** The pages about the garden, with the old game's editor: most visits don't need them. */
+const late = (page) => (app, desk) => import('./gardenpages.js').then((pages) => pages[page](app, desk));
 
 /**
- * Every word and the page it opens. A page is made anew each time: (app, desk) → its nodes, or null to show the log.
- * @type {Record<string, (app: object, desk: ReturnType<typeof createDesk>) => Node[]|null>}
+ * Every word and the page it opens. A page is made anew each time: (app, desk) → its nodes, or a promise of them, or null to show the log.
+ * @type {Record<string, (app: object, desk: ReturnType<typeof createDesk>) => Node[]|Promise<Node[]>|null>}
  */
 export const WORDS = {
   today: () => null,
@@ -22,6 +24,9 @@ export const WORDS = {
   send: sendPage,
   cats: catsPage,
   visitors: visitorsPage,
+  worlds: late('worldsPage'),
+  export: late('exportPage'),
+  import: late('importPage'),
   save: savePage,
   bring: bringPage,
   'forget everything': forgetPage,
@@ -49,13 +54,23 @@ export function noWord(text) {
   return `No word “${letters.slice(0, 12).join('')}${letters.length > 12 ? '…' : ''}”. Try help`;
 }
 
+/** Shows pages, also those that come later, as long as no other was asked for meanwhile. @param {(nodes: Node[]|null, word: string) => void} show @param {(why: string) => void} fail */
+export function lateShow(show, fail) {
+  let turn = 0;
+  return (page, word) => {
+    const mine = ++turn;
+    if (page instanceof Promise) page.then((nodes) => { if (mine === turn) show(nodes, word); }, () => { if (mine === turn) fail(NOT_LOADED); }); else show(page, word);
+  };
+}
+
 /**
- * @param {{keep, storage, strip, sim, clock: () => number, world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
+ * @param {{keep, storage, strip, sim, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}}} app
  *   changed: call it when mine has new values. sending: call it when Send opens. moment: the height of the last meeting, or else the garden as it is
  */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
   const take = (cat) => { if (pack(cat) !== pack(mine)) { Object.assign(mine, cat); app.changed(); } };
+  const show = lateShow(strip.show, strip.answer);
   let offered = false;                                 // whether the button under the log is this one
   /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. */
   function offer() {
@@ -72,7 +87,7 @@ export function createDesk(app) {
     run(text) {
       const { word } = parse(text);
       if (ACTS[word]) { desk.run('today'); strip.answer(ACTS[word](app)); }
-      else if (word) { if (word === 'send') app.sending(); strip.show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
+      else if (word) { if (word === 'send') app.sending(); show(WORDS[word](app, desk), word); if (word === 'today') offer(); }
       else if (text.trim()) strip.answer(noWord(text));
     },
     /** My cat as it is stored now: another tab may have changed it. @returns {import('../keep/store.js').Own} */

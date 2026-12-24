@@ -142,12 +142,6 @@ export default [
     assert.equal(sendHome(keep, BONCUK.id), true);
     assert.deepEqual(keep.visits(), { day: 356, guests: [DUMAN], kitten: ZEYTIN, waits: null });
   }],
-  ['forgetting everything leaves the live game alone', () => {
-    const { storage } = home(KEDI);
-    for (const key of ['garden-cat:index', 'next:kedi:visits', 'next:more', 'garden-cat:world:1', 'xnext:']) storage.setItem(key, '1');
-    assert.equal(forgetAll(storage), true);
-    assert.deepEqual(storage.keys(), ['garden-cat:index', 'garden-cat:world:1', 'xnext:']);
-  }],
   ['when a passport is offered', () => {
     const on = (more, day = 356) => offerPassport(own(KEDI, { changed: true, ...more }), day);
     assert.deepEqual([on({ saved: true }), on({ changed: false })], [false, false]);

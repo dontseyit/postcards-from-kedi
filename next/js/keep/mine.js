@@ -120,10 +120,10 @@ export function forget(keep, id) {
   return keep.saveFriends(keep.friends().filter((f) => f.cat.id !== id)) && sendHome(keep, id);
 }
 
-/** Everything this game knows, and nothing of the live one. */
+/** Everything the game knows, the gardens too. */
 export function forgetAll(storage) {
   try {
-    Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((key) => key.startsWith('next:')).forEach((key) => storage.removeItem(key));
+    Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((key) => /^(next|garden-cat):/.test(key)).forEach((key) => storage.removeItem(key));
     return true;
   } catch { return false; }
 }
