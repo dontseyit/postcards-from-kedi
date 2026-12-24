@@ -2,16 +2,16 @@
 // goal; the fonts and the pages of the strip wait until after it.
 
 import STARTERS from '../../js/content/starters.js';
-import { line } from '../../js/content/lines.js';
+import { line, GIFT_NAMES } from '../../js/content/lines.js';
 import { fromJSON } from '../../js/world/format.js';
 import { cellsFor } from '../../js/world/query.js';
-import { BOND } from '../../js/sim/cat/tuning.js';
+import { BOND, AWAY } from '../../js/sim/cat/tuning.js';
 import { dayOf, pack } from './travel/record.js';
 import { openStorage, createKeep } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
-import { adopt, story, befriend, isHere, leave, warm, ROOM } from './keep/mine.js';
-import { needsNow, MISSED } from './mind/day.js';
-import { thingsOf } from './mind/things.js';
+import { adopt, story, befriend, isHere, leave, warm, keepGift, take, ROOM } from './keep/mine.js';
+import { needsNow, whileAway, DOINGS, MISSED } from './mind/day.js';
+import { thingsOf, USES } from './mind/things.js';
 import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
 import { createStrip } from './ui/strip.js';
@@ -21,7 +21,7 @@ const SAY_GAP = 5000;   // ms between two lines about what the cats do
 
 const debug = new URLSearchParams(location.search), clock = () => Date.now() + (debug.has('debug') ? Number(debug.get('ahead')) || 0 : 0) * 3600e3;   // ?debug&ahead=9: nine hours later, for the checks
 const now = clock(), day = dayOf(now), storage = openStorage(), keep = createKeep(storage);
-const arrival = arrive({ hash: location.hash, keep, rnd: Math.random, now }), { mine, guests, owner, news, saved, asked, known, newer } = arrival;
+const arrival = arrive({ hash: location.hash, keep, rnd: Math.random, now }), { mine, guests, owner, news, saved, asked, known, newer, waits } = arrival;
 const visitor = news === 'home' ? null : guests.at(-1) ?? null;
 const past = visitor && story(keep, mine.id, visitor.id, day);
 const staged = visitor && !asked && (news === 'visit' || !past.today);   // a passport's cat may be mine: nothing begins before the answer
@@ -29,15 +29,16 @@ const meeting = staged && (news === 'visit' || !owner);                   // the
 
 const world = fromJSON(STARTERS[mine.style]), has = (tag) => cellsFor(world, tag).length > 0;
 const own = keep.me().cats.find(({ cat }) => cat.id === mine.id), needs = needsNow(mine, own?.rest ?? null, now, { hasWater: has('water'), hasFood: has('food') });
+const since = own?.rest?.at ?? now, greets = !staged && !asked && now - since >= AWAY.greetAfter * 1000;
 let bond = own?.life.bond ?? 0;
-const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, bond: () => bond, things: thingsOf(mine.style), meeting: staged ? past.n : null });
+const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, bond: () => bond, greets, waits, things: thingsOf(mine.style), meeting: staged ? past.n : null });
 let height = null;                                       // the last meeting at its best, for the picture
 sim.on('moment', (state) => { height = { state, other: visitor, date: new Date() }; });
 const moment = () => height ?? { state: sim.state, other: guests.at(-1) ?? null, date: new Date() };
 sim.on('over', ({ outcome }) => { if (isHere(keep, visitor.id, day)) befriend(keep, mine.id, visitor, outcome, day); });
 const garden = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(garden.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
-const strip = createStrip(paper);
+const strip = createStrip(paper, clock);
 let zoom = meeting || asked || !owner ? 'arrival' : 'home';
 
 /* ---------- the strip ---------- */
@@ -72,6 +73,13 @@ function takeIn(sent) {
 let sendBack = false;                                    // whether that button is under the log
 function sending() { if (sendBack) strip.actions([]); sendBack = false; }
 
+/** What happened while nobody looked, each at its own time. */
+function catchUp() {
+  const told = whileAway(mine, since, now).map(({ at, what }) => ({ at, text: DOINGS[what][0] }));
+  if (waits?.kind === 'fallen') told.push({ at: Math.max(since, now - MISSED / 2), text: USES.knock.word });
+  for (const { at, text } of told.sort((a, b) => a.at - b.at)) strip.print(text[0].toUpperCase() + text.slice(1), false, at);
+}
+
 function greet() {
   if (asked) {
     strip.name(asked.cat.name); strip.print('Is this your cat?', true);
@@ -79,7 +87,9 @@ function greet() {
     return;
   }
   strip.name(meeting ? visitor.name : mine.name);
-  if (visitor) strip.print(`${visitor.name} is visiting`, true); else strip.print(line('look', { name: mine.name }));
+  if (news !== 'visit') catchUp();
+  if (visitor) strip.print(`${visitor.name} is visiting`, true); else strip.print(line(greets ? 'visit.arrive' : 'look', { name: mine.name }), greets);
+  if (waits?.kind === 'gift') strip.print(line('gift.leave', { name: mine.name, gift: GIFT_NAMES[waits.gift] }), true);
   if (known) strip.print(`${known.name} is already yours`, true);   // it may be asleep, and not in sight
   if (news === 'unread') strip.print(UNREAD, true);
   if (!saved && !owner) strip.print(NOT_KEPT, true);
@@ -99,6 +109,11 @@ sim.on('warm', ({ act }) => {
   bond = grown.own.life.bond;
   if (grown.up >= 0) strip.print(`${mine.name}: ${BOND[grown.up].label}`, true);
 });
+sim.on('gift', ({ kind, name }) => {
+  const gifts = keepGift(keep, mine.id, kind)?.life.gifts, total = gifts?.reduce((a, b) => a + b, 0);
+  if (total) strip.print(line(total > 1 ? 'gift.kept' : 'gift.keptFirst', { name, gift: GIFT_NAMES[kind], total }), true);
+});
+sim.on('took', () => take(keep));
 garden.addEventListener('click', (e) => { const { x, y } = scene.tileAt(e.clientX, e.clientY); sim.touch(x, y); });
 
 /* ---------- leaving ---------- */

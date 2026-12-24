@@ -12,6 +12,8 @@ import { SAMPLES } from '../../next/js/travel/samples.js';
 import { catKeys, catHex } from '../../next/js/travel/look.js';
 import { meet } from '../../next/js/mind/meeting.js';
 import { MEETINGS } from '../../next/js/mind/scenes.js';
+import { waiting, whileAway, DOINGS } from '../../next/js/mind/day.js';
+import { dayOf } from '../../next/js/travel/record.js';
 
 const [KEDI, BONCUK, DUMAN] = SAMPLES;
 /** The clipboard and the share sheet, noted instead of used. globalThis.sheet decides what the person does with the sheet. */
@@ -352,8 +354,9 @@ async function things() {
   check('Play: the yarn is close, and the cat goes to it', await p.until(`['Here is the yarn', 'The yarn is there already'].includes(${ANSWER}) && kedi.sim.state.things.some((t) => t.kind === 'yarn')`, 2), await p.evaluate(ANSWER));
   await sleep(1500); await p.shot('shots/things-play.png');
 
-  /** Time passes until the pot is down, and the cat has come to rest in the picture. */
-  const knock = async () => { await p.evaluate(`(() => { for (let k = 0; k < 6000 && !${kinds}.includes('fallen'); k++) kedi.sim.update(0.1); })()`); await sleep(1200); };
+  /** Time passes until the pot is down, and then stops, or the cat might run off with the view. */
+  await p.evaluate(`kedi.step = kedi.sim.update; kedi.sim.update = () => {}`);
+  const knock = async () => { await p.evaluate(`(() => { for (let k = 0; k < 6000 && !${kinds}.includes('fallen'); k++) kedi.step(0.1); for (let k = 0; k < 5; k++) kedi.step(0.1); })()`); await sleep(1200); };
   await knock(); await p.shot('shots/things-fallen.png');
   const at = await p.evaluate(`(() => { const v = kedi.sim.state.things.find((t) => t.kind === 'fallen'), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(v.x + 0.5 - a.x) / (b.x - a.x), (v.y + 0.7 - a.y) / (b.y - a.y)]; })()`);
   check('the pot on the ground is in sight', at[0] > 0 && at[0] < 1 && at[1] > 0 && at[1] < 0.7, at.join());
@@ -390,6 +393,48 @@ async function hand() {
   await word(p, 'Cat');
   check('the cat page says how close we are', (await p.evaluate(`${PAGE}.textContent`)).includes('With youBest friends'));
   check('hand: no page error', !p.errors.length, p.errors.join('\n'));
+  await p.close();
+}
+
+/** Back after some hours: what happened, a greeting, and one thing that waits. */
+async function comeBack() {
+  const rest = { at: Date.now(), needs: { energy: 60, hunger: 20, thirst: 20, fun: 60, love: 60 } }, code = (cat) => pack(cat, PASSPORT, { bond: 30, gifts: [0, 2, 0, 0, 0, 0] });
+  /** The hours until a thing of that kind waits for this cat. */
+  const until = (kind, friends = []) => { for (let hours = 9; ; hours += 24) if (waiting({ cat: KEDI, day: dayOf(Date.now() + hours * 3600e3), hours, friends })?.kind === kind) return hours; };
+  const friend = { code: pack(BONCUK), first: 1, met: { [KEDI.id]: { times: 1, last: 1, outcome: 'play' } } }, listed = [{ id: BONCUK.id, last: 1 }];
+  const start = (friends) => `if (!localStorage.getItem('next:kedi:me')) { localStorage.setItem('next:kedi:me', '${JSON.stringify({ v: 1, out: KEDI.id, cats: [{ code: code(KEDI), rest }] })}'); localStorage.setItem('next:kedi:friends', '${JSON.stringify({ v: 1, list: friends })}'); }`;
+  await Promise.all([['gift'], ['fallen'], ['friend', listed]].map(async ([kind, friends]) => {
+    const p = await browser.page({ before: start(friends ? [friend] : []) }), hours = until(kind, friends), later = `${next}&ahead=${hours}`, at = Date.now() + hours * 3600e3;
+    await p.go(later); await p.until(READY); await sleep(400);
+    const log = await p.evaluate(LOG), told = whileAway(KEDI, rest.at, at).map(({ what }) => DOINGS[what][0]);
+    check(`back after ${hours} hours, ${kind}: the log says what it did`, told.slice(-1).every((word) => log.includes(word)) && !log.includes('NaN'), `${log} (${told})`);
+    await p.shot(`shots/back-${kind}.png`);
+    if (kind === 'gift') {
+      check('a gift: it is announced', / leaves (a|an) /.test(log), log);
+      const spot = await p.evaluate(`(() => { const v = kedi.sim.state.things.find((t) => t.kind === kedi.arrival.waits.gift), a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(v.x + 0.5 - a.x) / (b.x - a.x), (v.y + 0.6 - a.y) / (b.y - a.y)]; })()`);
+      check('the gift is in sight', spot.every((v) => v > 0 && v < 1), spot.join());
+      await p.tap('[data-garden]', spot);
+      check('a finger on it: it is mine, and counted', await p.until(`${LOG}.includes('3 gifts so far')`, 2), await p.evaluate(LOG));
+      await word(p, 'Cat');
+      check('the cat page shows the gifts', (await p.evaluate(`document.querySelectorAll('.gift').length`)) >= 1);
+      await p.shot('shots/back-cat.png');
+      await p.go(later); await p.until(READY);
+      check('it does not come twice', (await p.evaluate(`kedi.arrival.waits === null && !${LOG}.includes('leaves a')`)), await p.evaluate(LOG));
+    }
+    if (kind === 'fallen') check('fallen: the pot is down, and the log knows', (await p.evaluate(`kedi.sim.state.things.some((t) => t.kind === 'fallen')`)) && log.includes('Pushing the flowerpot off'), log);
+    if (kind === 'friend') {
+      check('a friend: nothing was scanned, and there it is', log.includes('Boncuk is visiting') && (await p.evaluate('kedi.arrival.news')) === 'friend' && (await p.evaluate(WORDS)), log);
+      await type(p, 'visitors');
+      check('visitors: it is here', await p.until(`${OPEN} === 'visitors' && ${PAGE}.textContent.includes('BoncukSend homeForget')`, 3), await p.evaluate(`${PAGE}.textContent`));
+    }
+    check(`back, ${kind}: no page error`, !p.errors.length, p.errors.join('\n'));
+    await p.close();
+  }));
+  const p = await browser.page({ before: start([friend]) });
+  await p.go(next); await p.until(READY); await type(p, 'visitors');
+  check('visitors: friends who are away are listed too', await p.until(`${PAGE}.textContent === 'Nobody is visiting todayFriendsBoncukForget'`, 3), await p.evaluate(`${PAGE}.textContent`));
+  await p.tap('.page .tag'); await p.tap('.page .tag');
+  check('and can be forgotten', await p.until(`JSON.parse(localStorage.getItem('next:kedi:friends')).list.length === 0`, 5));
   await p.close();
 }
 
@@ -461,5 +506,5 @@ async function sizes() {
   }));
 }
 
-try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), hand(), slept(), friends(), postcard().then(readCodes), sizes()]); } finally { await browser.close(); }
+try { await Promise.all([twoPhones().then(readCodes), trouble(), drawing(), otherTab(), lostAndFound().then(readCodes), things(), hand(), slept(), comeBack(), friends(), postcard().then(readCodes), sizes()]); } finally { await browser.close(); }
 end();

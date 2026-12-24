@@ -52,7 +52,7 @@ export default [
     befriend(keep, KEDI.id, BONCUK, 'play', 1); befriend(keep, KEDI.id, DUMAN, 'cuddle', 1);
     keep.saveVisits({ day: 1, guests: [DUMAN, BONCUK], kitten: ZEYTIN });
     assert.equal(forget(keep, BONCUK.id), true);
-    assert.deepEqual([keep.friends().map((f) => f.cat), keep.visits()], [[DUMAN], { day: 1, guests: [DUMAN], kitten: ZEYTIN }]);
+    assert.deepEqual([keep.friends().map((f) => f.cat), keep.visits()], [[DUMAN], { day: 1, guests: [DUMAN], kitten: ZEYTIN, waits: null }]);
     assert.equal(forget(keep, BONCUK.id), true, 'twice does no harm');
     forgetAll(storage); assert.deepEqual(keep.friends(), []);
   }],

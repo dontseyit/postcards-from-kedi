@@ -2,9 +2,9 @@
 // node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { hourOf, whileAway, needsNow, shown, DOINGS } from '../next/js/mind/day.js';
+import { hourOf, whileAway, needsNow, shown, waiting, DOINGS } from '../next/js/mind/day.js';
 import { dayOf } from '../next/js/travel/record.js';
-import { fromJSON, NEEDS_DEFAULT } from '../js/world/format.js';
+import { fromJSON, NEEDS_DEFAULT, GIFT_KINDS } from '../js/world/format.js';
 import STARTERS from '../js/content/starters.js';
 import { createSim } from '../next/js/sim/sim.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
@@ -48,6 +48,22 @@ export default [
       });
       assert.deepEqual(whileAway(cat, from, EVENING), list);
     }
+  }],
+  ['what waits: one thing at most, and not at once', () => {
+    const friends = SAMPLES.slice(1).map((cat, i) => ({ id: cat.id, last: 10 + i })), kinds = (list) => {
+      const found = Array.from({ length: DAYS }, (_, day) => waiting({ cat: KEDI, day, hours: 9, friends: list }));
+      return Object.fromEntries(['gift', 'fallen', 'friend', 'nothing'].map((kind) => [kind, found.filter((w) => w.kind === kind).length / DAYS]));
+    };
+    assert.equal(waiting({ cat: KEDI, day: 5, hours: 3.9, friends }), null);
+    const all = kinds(friends), none = kinds([]);
+    assert.ok(all.gift > 0.3 && all.fallen > 0.08 && all.friend > 0.2 && all.nothing >= 0.1 && all.nothing <= 0.25, JSON.stringify(all));
+    assert.ok(!none.friend && none.gift > 0.4 && none.nothing >= 0.1 && none.nothing <= 0.25, JSON.stringify(none));
+    const gifts = new Set(Array.from({ length: DAYS }, (_, day) => waiting({ cat: KEDI, day, hours: 9, friends: [] })?.gift).filter(Boolean));
+    assert.deepEqual([...gifts].sort(), [...GIFT_KINDS].sort());
+  }],
+  ['the friend who drops by is one you have not seen for long', () => {
+    const friends = Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, last: 50 - i })), came = new Set(Array.from({ length: DAYS }, (_, day) => waiting({ cat: KEDI, day, hours: 9, friends })?.id).filter(Boolean));
+    assert.deepEqual([...came].sort(), [107, 108, 109, 110, 111]);
   }],
   ['a clock that went back', () => {
     assert.deepEqual(whileAway(KEDI, EVENING + 5 * HOUR, EVENING), []);

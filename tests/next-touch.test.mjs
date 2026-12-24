@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createSim } from '../next/js/sim/sim.js';
 import { thingsOf } from '../next/js/mind/things.js';
-import { fromJSON } from '../js/world/format.js';
+import { fromJSON, GIFT_KINDS } from '../js/world/format.js';
 import { isOpenIdx } from '../js/world/query.js';
 import { mulberry32 } from '../js/core/rng.js';
 import STARTERS from '../js/content/starters.js';
@@ -13,11 +13,11 @@ import { tellings } from './tools/strip.mjs';
 
 const [KEDI, BONCUK] = SAMPLES;
 /** My cat alone in a garden, with a bond. */
-function alone({ friendly = 7, bond = 80, seed = 1, style = 0, needs, world = fromJSON(STARTERS[style]), things = thingsOf(style), name = 'Kedi' } = {}) {
-  const cat = { ...KEDI, name, traits: { ...KEDI.traits, friendly } }, said = [], warm = [];
-  const sim = createSim(world, [{ cat, role: 'mine' }], { now: () => NOON, random: mulberry32(seed), things, needs, bond: () => bond });
-  sim.on('say', (s) => said.push(s)); sim.on('warm', ({ act }) => warm.push(act));
-  return { sim, world, said, warm, cat: () => sim.state.cats[0], run(sec, each = () => {}) { for (let k = 0; k < sec * 10; k++) { sim.update(0.1); each(sim.state); } } };
+function alone({ friendly = 7, bond = 80, seed = 1, style = 0, needs, world = fromJSON(STARTERS[style]), things = thingsOf(style), name = 'Kedi', waits = null, greets = false } = {}) {
+  const cat = { ...KEDI, name, traits: { ...KEDI.traits, friendly } }, said = [], warm = [], gifts = [], took = [];
+  const sim = createSim(world, [{ cat, role: 'mine' }], { now: () => NOON, random: mulberry32(seed), things, needs, bond: () => bond, waits, greets });
+  sim.on('say', (s) => said.push(s)); sim.on('warm', ({ act }) => warm.push(act)); sim.on('gift', (g) => gifts.push(g)); sim.on('took', () => took.push(sim.state.t));
+  return { sim, world, said, warm, gifts, took, cat: () => sim.state.cats[0], run(sec, each = () => {}) { for (let k = 0; k < sec * 10; k++) { sim.update(0.1); each(sim.state); } } };
 }
 const isLine = (key, text, name = 'Kedi') => tellings(key, { name }).includes(text);
 const TIRED = { energy: 5, hunger: 10, thirst: 10, fun: 60, love: 60 };
@@ -106,6 +106,41 @@ export default [
     const g = alone(); g.run(0.5); g.sim.feed(); g.run(20);
     assert.ok(g.warm.includes('feed') && !g.warm.includes('play'), g.warm.join());
     g.sim.play(); g.run(20); assert.ok(g.warm.includes('play'), g.warm.join());
+  }],
+  ['a gift lies near the cat, and a tap takes it', () => {
+    for (const style of [0, 1, 2]) for (const gift of GIFT_KINDS) {
+      const g = alone({ style, waits: { kind: 'gift', gift } }), thing = g.sim.state.things.find((t) => t.kind === gift);
+      assert.ok(thing && isOpenIdx(g.world, thing.y * g.world.width + thing.x) && Math.hypot(thing.x + 0.5 - g.cat().x, thing.y + 0.5 - g.cat().y) <= 4, gift);
+      g.run(0.5); g.sim.touch(thing.x + 0.6, thing.y + 0.4);
+      assert.deepEqual([g.gifts, g.took.length, g.warm], [[{ kind: gift, name: 'Kedi' }], 1, ['gift']]);
+      assert.ok(!g.sim.state.things.some((t) => t.kind === gift));
+    }
+  }],
+  ['the cat sits beside its gift, not on it', () => {
+    for (const style of [0, 1, 2]) for (const seed of [1, 2, 3, 4]) {
+      const g = alone({ style, seed, greets: true, waits: { kind: 'gift', gift: 'pebble' } }); g.run(4);
+      const { x, y } = g.sim.state.things.find((t) => t.kind === 'pebble'), c = g.cat();
+      assert.ok(Math.floor(c.x) !== x || Math.floor(c.y) !== y, `garden ${style}, seed ${seed}`);
+      assert.ok(Math.hypot(c.x - x - 0.5, c.y - y - 0.5) <= 2.5, `garden ${style}, seed ${seed}: ${c.x},${c.y} and ${x},${y}`);
+    }
+  }],
+  ['tidy keeps what lies about, a new morning does not take the gift away', () => {
+    const g = alone({ waits: { kind: 'gift', gift: 'shell' } }); g.run(1); g.sim.tidy();
+    assert.deepEqual([g.gifts.map((x) => x.kind), g.took.length], [['shell'], 1]);
+  }],
+  ['the pot was knocked over', () => {
+    const g = alone({ waits: { kind: 'fallen' } }), down = g.sim.state.things.find((t) => t.kind === 'fallen');
+    assert.ok(down && down.level === 0 && Number.isInteger(down.x) && Number.isInteger(down.y)); g.run(0.3);
+    assert.deepEqual(g.took, []); g.sim.touch(down.x + 0.5, down.y + 0.5);
+    assert.ok(g.took.length === 1 && g.sim.state.things.some((t) => t.kind === 'pot'));
+    assert.equal(alone({ things: [], waits: { kind: 'fallen' } }).sim.state.things.length, 0, 'a garden without a pot');
+  }],
+  ['it greets you', () => {
+    for (const style of [0, 1, 2]) for (const seed of [1, 2, 3]) {
+      const g = alone({ style, seed, greets: true }); let up = false, heart = false;
+      g.run(5, ({ cats: [c] }) => { up ||= c.pose.startsWith('tailup'); heart ||= c.marks.includes('heart') && c.pose === 'sit'; });
+      assert.ok(up && heart, `garden ${style}, seed ${seed}: ${up} ${heart}`);
+    }
   }],
   ['a name stays as its owner wrote it', () => {
     const g = alone({ name: 'ipek' }); g.run(0.5); g.sim.stroke();

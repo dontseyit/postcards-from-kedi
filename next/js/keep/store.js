@@ -3,6 +3,7 @@
 // same checks. While the new game lives beside the old one its keys start with "next:". Nothing here throws: a save says whether it worked.
 
 import { pack, unpack, PASSPORT } from '../travel/record.js';
+import { GIFT_KINDS } from '../../../js/world/format.js';
 
 /** This browser's storage, or null where it is switched off. */
 export function openStorage() {
@@ -28,6 +29,8 @@ function readOwn(entry) {
   const found = unpack(entry?.code), is = (mark) => entry[mark] === true;
   return found && { ...newOwn(found.cat, found.life ?? undefined), sent: is('sent'), changed: is('changed'), saved: is('saved'), offered: Number.isInteger(entry.offered) ? entry.offered : null, rest: readRest(entry.rest), today: readToday(entry.today) };
 }
+/** What waited that day, and whether it was taken. @typedef {{day: number, kind: string, gift?: string, done: boolean}} Waits */
+const readWaits = (w) => (Number.isInteger(w?.day) && ['gift', 'fallen', 'friend', 'nothing'].includes(w.kind) && (w.kind !== 'gift' || GIFT_KINDS.includes(w.gift)) ? { ...w, done: w.done === true } : null);
 /**
  * A cat that mine have met. first and last are days; met: by the id of my cat, how often, when last and how it went.
  * @typedef {{cat: import('../travel/record.js').Cat, first: number, met: Record<string, {times: number, last: number, outcome: string}>}} Friend
@@ -52,10 +55,10 @@ export function createKeep(storage, { prefix = 'next:' } = {}) {
       const unread = list(load('kedi:me').cats).filter((entry) => entry?.code && !readOwn(entry));
       return save('kedi:me', { v: 1, out, cats: [...cats.map(({ cat, life, ...marks }) => ({ code: pack(cat, PASSPORT, life), ...marks })), ...unread] });
     },
-    /** @returns {{day: number, guests: import('../travel/record.js').Cat[], kitten: import('../travel/record.js').Cat|null}} */
+    /** @returns {{day: number, guests: import('../travel/record.js').Cat[], kitten: import('../travel/record.js').Cat|null, waits: Waits|null}} */
     visits() {
-      const { day, guests, kitten } = load('kedi:visits');
-      return { day: Number.isInteger(day) ? day : 0, guests: list(guests).map(read).filter(Boolean), kitten: read(kitten) };
+      const { day, guests, kitten, waits } = load('kedi:visits');
+      return { day: Number.isInteger(day) ? day : 0, guests: list(guests).map(read).filter(Boolean), kitten: read(kitten), waits: readWaits(waits) };
     },
     /** @returns {Friend[]} */
     friends: () => list(load('kedi:friends').list).map(readFriend).filter(Boolean),
@@ -64,6 +67,6 @@ export function createKeep(storage, { prefix = 'next:' } = {}) {
       const unread = list(load('kedi:friends').list).filter((entry) => entry?.code && !readFriend(entry));
       return save('kedi:friends', { v: 1, list: [...friends.map(({ cat, ...more }) => ({ code: pack(cat), ...more })), ...unread] });
     },
-    saveVisits: ({ day, guests, kitten }) => save('kedi:visits', { v: 1, day, guests: guests.map((c) => pack(c)), kitten: kitten && pack(kitten) }),
+    saveVisits: ({ day, guests, kitten, waits = null }) => save('kedi:visits', { v: 1, day, guests: guests.map((c) => pack(c)), kitten: kitten && pack(kitten), waits }),
   };
 }

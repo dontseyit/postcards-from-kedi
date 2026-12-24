@@ -71,7 +71,7 @@ const HABITS = {
     if (ctx.things.list.filter((t) => t.kind === 'leaf').length >= LEAVES) return null;
     const home = other ? -1 : nearest(ctx.dist(), ctx.targets('home'), ctx.rnd, Infinity, 1);
     if (!other && home < 0) return null;
-    return [walk(aside(2), 'trot'), hold('crouch', 0.5, { turn: 0 }), then(() => ctx.hold({ kind: 'leaf' })), other ? go(1, 'trot', 'tailup') : walk(() => home, 'walk'), hold('crouch', 0.4), then(() => ctx.layDown()), hold('sit', 2)];
+    return [walk(aside(2), 'trot'), hold('crouch', 0.5, { turn: 0 }), then(() => ctx.hold({ kind: 'leaf', by: ctx.cat })), other ? go(1, 'trot', 'tailup') : walk(() => home, 'walk'), hold('crouch', 0.4), then(() => ctx.layDown()), hold('sit', 2)];
   },
   3: (ctx) => {                                                                                // follows people: comes to the front
     const at = ctx.cy() + 3;
@@ -167,6 +167,7 @@ const answers = [
     walk(() => to, 'trot', cat.traits.friendly >= 5 ? 'tailup' : 'walk'),
     then((ctx) => { if (ctx.cell() === to) { ctx.fond(4); ctx.warm('call'); ctx.say('come.arrive', {}, true); } }), hold('sit', 8),
   ]),
+  because('greet', 'Greeting you', (ctx, { to }) => [walk(() => to, 'trot', 'tailup'), then((c) => c.heart()), hold('sit', 5)]),
   because('stroked', 'Purring', (ctx, { roll }) => [hold(roll ? 'roll' : 'sit', 3)]),
   because('shy', 'Stepping back', () => [hold('crouch', 0.6), walk(aside(1), 'walk'), hold('sit', 2)]),
   because('off', 'Walking off', () => [walk(aside(3), 'walk'), hold('sit', 3)]),

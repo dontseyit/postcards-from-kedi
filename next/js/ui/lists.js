@@ -20,20 +20,22 @@ export function catsPage({ keep, strip, mine }, desk) {
   }))];
 }
 
+/** Who is visiting today, and below them the friends who aren't here. Any of them can be forgotten. */
 export function visitorsPage({ keep, strip, mine }) {
-  const { guests } = keep.visits();
-  if (!guests.length) return [note('Nobody is visiting today')];
-  return [el('ul', { className: 'rows' }, ...guests.map((cat) => {
-    const name = shownName(cat, mine), home = button('Send home', () => again(sendHome(keep, cat.id), strip), 'tag');
-    home.setAttribute('aria-label', `Send ${name} home`);
+  const { guests } = keep.visits(), away = keep.friends().map(({ cat }) => cat).filter((cat) => !guests.some((c) => c.id === cat.id));
+  const line = (cat, here) => {
+    const name = shownName(cat, mine), home = here ? [button('Send home', () => again(sendHome(keep, cat.id), strip), 'tag')] : [];
+    home[0]?.setAttribute('aria-label', `Send ${name} home`);
     let sure = false;
     const gone = button('Forget', () => {
       if (sure) { again(forget(keep, cat.id), strip); return; }
-      sure = home.hidden = true; gone.textContent = 'Forget for good?'; gone.setAttribute('aria-label', `Forget ${name} for good?`);
+      sure = true; home.forEach((b) => { b.hidden = true; }); gone.textContent = 'Forget for good?'; gone.setAttribute('aria-label', `Forget ${name} for good?`);
     }, 'tag');
     gone.setAttribute('aria-label', `Forget ${name}`);
-    return el('li', {}, ...row(cat, name, el('div', { className: 'pair' }, home, gone)));
-  }))];
+    return el('li', {}, ...row(cat, name, el('div', { className: 'pair' }, ...home, gone)));
+  };
+  const lists = [[guests, true], [away, false]].map(([cats, here]) => (cats.length ? [el('ul', { className: 'rows' }, ...cats.map((cat) => line(cat, here)))] : []));
+  return [...guests.length ? [] : [note('Nobody is visiting today')], ...lists[0], ...away.length ? [note('Friends')] : [], ...lists[1]];
 }
 
 /** The digits of the first cat in a pasted text: a link, a whole message around one, or the digits alone. @returns {string|null} */

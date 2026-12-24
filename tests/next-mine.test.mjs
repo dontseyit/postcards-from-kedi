@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { createKeep } from '../next/js/keep/store.js';
-import { ROOM, leave, warm, change, markSent, markSaved, markOffered, adopt, letOut, sendHome, forgetAll, offerPassport } from '../next/js/keep/mine.js';
+import { ROOM, leave, warm, keepGift, change, markSent, markSaved, markOffered, adopt, letOut, sendHome, forgetAll, offerPassport } from '../next/js/keep/mine.js';
 import { pack } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
@@ -51,6 +51,11 @@ export default [
     adopt(keep, { cat: KEDI, life: { bond: 100, gifts: NO_GIFTS } });
     assert.deepEqual(did('feed', 6), [100, -1]);
     assert.equal(warm(keep, DUMAN.id, 'stroke', 6), null);
+  }],
+  ['a gift is kept', () => {
+    const { keep, of } = home(own(KEDI, { life: { bond: 3, gifts: [0, 1022, 0, 0, 0, 5] } }));
+    assert.deepEqual([keepGift(keep, KEDI.id, 'feather'), keepGift(keep, KEDI.id, 'feather'), keepGift(keep, KEDI.id, 'shell')].map((o) => o.life.gifts), [[0, 1023, 0, 0, 0, 5], [0, 1023, 0, 0, 0, 5], [0, 1023, 0, 0, 0, 6]]);
+    assert.equal(keepGift(keep, KEDI.id, 'sofa'), null); assert.deepEqual(of(KEDI).life, { bond: 3, gifts: [0, 1023, 0, 0, 0, 6] });
   }],
   ['two tabs change one cat', () => {
     const { storage, of } = home(KEDI), a = createKeep(storage), b = createKeep(storage);
@@ -135,7 +140,7 @@ export default [
     const { keep } = home(KEDI);
     keep.saveVisits({ day: 356, guests: [BONCUK, DUMAN], kitten: ZEYTIN });
     assert.equal(sendHome(keep, BONCUK.id), true);
-    assert.deepEqual(keep.visits(), { day: 356, guests: [DUMAN], kitten: ZEYTIN });
+    assert.deepEqual(keep.visits(), { day: 356, guests: [DUMAN], kitten: ZEYTIN, waits: null });
   }],
   ['forgetting everything leaves the live game alone', () => {
     const { storage } = home(KEDI);

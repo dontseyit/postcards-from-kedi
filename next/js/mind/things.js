@@ -10,6 +10,10 @@ const CLAY = '#b9653f', RIM = '#d58a60', SOIL = '#6b4636';
 const COARSE = { L: '#c2b5a9', A: '#ab9b8e', S: '#847875', F: '#665c5c', M: '#7d8248', C: '#cfa678', R: '#a87f56', B: '#7a5540', D: '#573b30' };
 const coarse = (top, ...rows) => rows.flatMap((row, k) => [...row.matchAll(/(\w)\1*/g)].map(({ 0: run, 1: key, index }) => [COARSE[key], index * 2, top + k * 2, run.length * 2, 2]));
 
+/** Small things as text, in the cat's own pixels: L is the outline. */
+const FINE = { L: LINE, w: '#f1f1ea', g: '#b9b4a6', r: ROSE, R: RED, p: PALE, G: GREEN, l: LEAF, a: '#ab9b8e', s: '#847875', b: '#a5764a', c: '#d9a066' };
+const fine = (left, top, ...rows) => rows.flatMap((row, k) => [...row.matchAll(/(\w)\1*/g)].map(({ 0: run, 1: key, index }) => [FINE[key], left + index, top + k, run.length, 1]));
+
 /** @typedef {{kind: string, x: number, y: number}} Thing the pot shares its tile with the stump it stands on */
 
 /** kind → {level: how high its top is, offers: its uses, boxes} */
@@ -21,6 +25,11 @@ export const THINGS = {
   yarn: { level: 0, offers: ['bat'], boxes: [[LINE, 5, 7, 5, 9], [LINE, 4, 8, 7, 7], [LINE, 3, 9, 9, 5], [RED, 5, 8, 5, 7], [RED, 4, 9, 7, 5], [ROSE, 5, 9, 2, 1], [ROSE, 7, 10, 2, 1], [ROSE, 9, 11, 2, 1], [ROSE, 4, 11, 2, 1], [ROSE, 6, 12, 2, 1], [ROSE, 8, 13, 2, 1], [RED, 11, 15, 3, 1]] },
   fish: { level: 0, offers: ['eat', 'steal'], boxes: [[LINE, 4, 10, 8, 5], [LINE, 11, 9, 3, 7], [SKY, 5, 11, 6, 3], [BLUE, 5, 11, 6, 1], [SKY, 12, 10, 1, 5], [LINE, 6, 12, 1, 1]] },
   leaf: { level: 0, offers: [], boxes: [[LINE, 5, 9, 6, 6], [LINE, 4, 10, 8, 4], [LINE, 11, 8, 2, 3], [LEAF, 6, 10, 4, 4], [LEAF, 5, 11, 6, 2], [LEAF, 10, 10, 1, 1], [GREEN, 6, 13, 1, 1], [GREEN, 7, 12, 1, 1], [GREEN, 8, 11, 1, 1], [GREEN, 9, 10, 1, 1], [LINE, 11, 9, 1, 1]] },
+  feather: { level: 0, offers: [], boxes: fine(3, 5, '......LLL.', '....LLwwwL', '...LwwwgwL', '..LwwwgwL.', '..LwwgwwL.', '.LwwgwwL..', '.LwgwwL...', '.LgLLL....', 'LgL.......', 'LL........') },
+  flower: { level: 0, offers: [], boxes: fine(3, 5, '...LLL....', '..LrrrL...', '.LrrprrL..', '.LrpppRL..', '.LrrpRRL..', '..LRRRL...', '...LGLLL..', '...LGllL..', '...LGLL...', '...LGL....', '....L.....') },
+  pebble: { level: 0, offers: [], boxes: fine(4, 9, '..LLLL..', '.LwwaaL.', 'LwwaaasL', 'LaaaassL', 'LaasssL.', '.LLLLL..') },
+  stick: { level: 0, offers: [], boxes: fine(3, 7, '.......LL.', '......LbbL', '.LL..LbbL.', 'LbbLLbbL..', '.LbbbbL...', '..LbbL....', '.LbbL.....', 'LbbL......', '.LL.......') },
+  shell: { level: 0, offers: [], boxes: fine(3, 7, '...LLLL...', '..LppppL..', '.LpccccpL.', '.LpcppcpL.', '.LpcpLcpL.', 'LLppcccpL.', 'LgLpppppLL', '.LgggggggL', '..LLLLLLL.') },
 };
 
 /**

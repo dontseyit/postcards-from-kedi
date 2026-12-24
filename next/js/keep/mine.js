@@ -4,12 +4,13 @@
 import { pack } from '../travel/record.js';
 import { newOwn } from './store.js';
 import { levelOf } from '../mind/day.js';
+import { GIFT_KINDS } from '../../../js/world/format.js';
 
 /** @typedef {import('./store.js').Own} Own */
 
 export const ROOM = 20;                       // cats one person can have
 export const FRIENDS = 100;                   // cats they can know
-const LAST_REV = 255, OFFER_AGAIN = 3;        // days until an ignored offer comes back
+const LAST_REV = 255, MOST_GIFTS = 1023, OFFER_AGAIN = 3;        // days until an ignored offer comes back
 
 const find = (keep, id) => keep.me().cats.find((own) => own.cat.id === id) ?? null;
 
@@ -51,6 +52,9 @@ export function warm(keep, id, act, day) {
   });
   return own && { own, up };
 }
+/** One more gift of a kind. @returns {Own|null} */
+export const keepGift = (keep, id, kind) => (GIFT_KINDS.includes(kind)
+  ? put(keep, id, (own) => ({ ...own, life: { ...own.life, gifts: own.life.gifts.map((n, i) => (GIFT_KINDS[i] === kind ? Math.min(MOST_GIFTS, n + 1) : n)) } })) : null);
 /** @param {number} day the day the passport was last offered */
 export const markOffered = (keep, id, day) => put(keep, id, (own) => ({ ...own, offered: day }));
 
@@ -80,6 +84,12 @@ export function letOut(keep, id) {
 export function sendHome(keep, id) {
   const visits = keep.visits();
   return keep.saveVisits({ ...visits, guests: visits.guests.filter((c) => c.id !== id) });
+}
+
+/** What waited today has been taken, or put back. */
+export function take(keep) {
+  const visits = keep.visits();
+  return !!visits.waits && keep.saveVisits({ ...visits, waits: { ...visits.waits, done: true } });
 }
 
 /**

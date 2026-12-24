@@ -3,13 +3,13 @@
 
 const WIDE = '(min-width: 900px), (min-width: 640px) and (max-height: 500px)', KEEP = { phone: 4, wide: 12 };
 const ANSWER_MS = 3000;
-const clock = () => { const d = new Date(); return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'); };
+const clock = (ms) => { const d = new Date(ms); return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'); };
 
-/** @param {HTMLElement} root the element with data-strip, as written in index.html */
-export function createStrip(root) {
+/** @param {HTMLElement} root the element with data-strip, as written in index.html @param {() => number} now */
+export function createStrip(root, now = Date.now) {
   const [title, time, log, act, page, prompt, words, answer, status] = ['name', 'clock', 'log', 'act', 'page', 'prompt', 'words', 'answer', 'status'].map((part) => root.querySelector(`[data-${part}]`));
   const wide = matchMedia(WIDE), field = prompt.querySelector('input');
-  const showTime = () => { time.textContent = clock(); };
+  const showTime = () => { time.textContent = clock(now()); };
   showTime(); setInterval(showTime, 5000);
 
   /* what a screen reader says: everything that comes up within a moment, in one go */
@@ -42,10 +42,10 @@ export function createStrip(root) {
 
   return {
     name(text) { title.textContent = text; },
-    /** Add a line with the time. Only the last few stay. @param {boolean} [loud] whether a screen reader says it */
-    print(text, loud = false) {
+    /** Add a line with the time. Only the last few stay. @param {boolean} [loud] whether a screen reader says it @param {number} [when] the time it is about */
+    print(text, loud = false, when = now()) {
       const line = document.createElement('li'), at = document.createElement('time'), said = document.createElement('span');
-      at.textContent = clock(); said.textContent = text;
+      at.textContent = clock(when); said.textContent = text;
       line.append(at, said); log.append(line);
       while (log.children.length > (wide.matches ? KEEP.wide : KEEP.phone)) log.firstElementChild.remove();
       log.scrollTop = log.scrollHeight;

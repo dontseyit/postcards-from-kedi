@@ -1,6 +1,7 @@
 // Small things the pages are made of.
 
 import { bakePixels } from '../../../js/render/bake.js';
+import { THINGS } from '../mind/things.js';
 import { codeFor, QR } from '../travel/record.js';
 import { qrPixels, QR_LOOKS } from '../travel/qrlook.js';
 import { catKeys, catHex, catSmall } from '../travel/look.js';
@@ -22,6 +23,14 @@ export const act = (label, onclick, className = '') => el('div', { className: 'a
 export function drawn(cat, frame = 'sit', scale = 2) {
   const canvas = bakePixels(catKeys(cat, frame), catHex(cat));
   canvas.className = 'drawn'; canvas.style.width = canvas.style.height = `${16 * scale}px`;
+  return canvas;
+}
+
+/** A thing of the garden, on a tile of its own, from `up` pixels above it. */
+export function thing(kind, { scale = 1, up = 0 } = {}) {
+  const canvas = el('canvas', { width: 16, height: 16 + up, className: 'drawn' }), ctx = canvas.getContext('2d');
+  for (const [colour, x, y, w, h] of THINGS[kind].boxes) { ctx.fillStyle = colour; ctx.fillRect(x, y + up, w, h); }
+  canvas.style.width = `${16 * scale}px`; canvas.style.height = `${(16 + up) * scale}px`;
   return canvas;
 }
 

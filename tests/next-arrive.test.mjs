@@ -2,9 +2,9 @@
 
 import assert from 'node:assert/strict';
 import { newborn } from '../next/js/travel/newborn.js';
-import { createKeep } from '../next/js/keep/store.js';
+import { createKeep, newOwn } from '../next/js/keep/store.js';
 import { arrive, keepKitten } from '../next/js/keep/arrive.js';
-import { adopt, befriend } from '../next/js/keep/mine.js';
+import { adopt, befriend, leave, take, story } from '../next/js/keep/mine.js';
 import { pack, PASSPORT, LINK } from '../next/js/travel/record.js';
 import { catKeys, catHex } from '../next/js/travel/look.js';
 import { COATS, TRAITS } from '../next/js/travel/tables.js';
@@ -29,7 +29,52 @@ function browser(storage = memoryStorage(), seed = 7) {
   return { storage, keep, open: (hash = '', days = 0) => arrive({ hash, keep, rnd, now: NOON + days * DAY }) };
 }
 
+const NEEDS = { energy: 60, hunger: 20, thirst: 20, fun: 60, love: 60 };
+/** An owner who left some hours before NOON of that day, opening the page on the days until something of a kind waits. */
+function waits(kind, friends = []) {
+  for (let days = 1; days < 200; days++) {
+    const b = browser(), [KEDI] = SAMPLES;
+    b.keep.saveMe({ cats: [newOwn(KEDI, LIFE)], out: KEDI.id });
+    friends.forEach((cat, i) => befriend(b.keep, KEDI.id, cat, 'play', 300 + i));
+    leave(b.keep, KEDI.id, { at: NOON + days * DAY - 9 * 3600e3, needs: NEEDS });
+    const found = b.open('', days);
+    if ((found.news === 'friend' ? 'friend' : found.waits?.kind) === kind) return { b, days, found, KEDI };
+  }
+  return assert.fail(`${kind} never came`);
+}
+
 export default [
+  ['what waits is the same all day, until it is taken', () => {
+    for (const kind of ['gift', 'fallen']) {
+      const { b, days, found } = waits(kind);
+      assert.deepEqual([b.open('', days).waits, b.open('', days).waits, found.guests, found.news], [found.waits, found.waits, [], null]);
+      assert.equal(b.open(link(SAMPLES[1]), days).waits, null, 'a scan comes first');
+      assert.equal(take(b.keep), true);
+      assert.equal(b.open('', days).waits, null);
+    }
+  }],
+  ['an old friend drops by', () => {
+    const [, BONCUK] = SAMPLES, { b, days, found, KEDI } = waits('friend', [BONCUK]), day = 356 + days;
+    assert.deepEqual([ids(found.guests), found.waits, found.owner], [[BONCUK.id], null, true]);
+    assert.deepEqual(story(b.keep, KEDI.id, BONCUK.id, day), { n: 2, today: false });
+    const again = b.open('', days);
+    assert.deepEqual([ids(again.guests), again.waits], [[BONCUK.id], null], 'it is still here after a reload');
+  }],
+  ['nothing waits for someone without a cat, or while a guest is here', () => {
+    for (let days = 1; days < 40; days++) {
+      const none = browser().open('', days); assert.deepEqual([none.waits, none.guests], [null, []]);
+      const b = browser(), [KEDI, BONCUK] = SAMPLES;
+      b.keep.saveMe({ cats: [newOwn(KEDI, LIFE)], out: KEDI.id }); b.open(link(BONCUK), days);
+      leave(b.keep, KEDI.id, { at: NOON + days * DAY - 9 * 3600e3, needs: NEEDS });
+      const { waits: found, guests } = b.open('', days); assert.deepEqual([found, ids(guests)], [null, [BONCUK.id]]);
+    }
+  }],
+  ['odd things in the visits are read as nothing', () => {
+    for (const odd of [5, { day: 'x' }, { day: 357, kind: 'sofa' }, { day: 357, kind: 'gift', gift: 'sofa' }]) {
+      const b = browser(memoryStorage({ 'next:kedi:visits': JSON.stringify({ v: 1, day: 357, guests: [], waits: odd }) }));
+      assert.equal(b.keep.visits().waits, null, JSON.stringify(odd));
+    }
+  }],
   ['two friends one after the other: the one still to be met has its turn', () => {
     const [KEDI, A, B] = SAMPLES, b = browser();
     b.keep.saveMe({ cats: [{ cat: KEDI, life: LIFE }], out: KEDI.id });

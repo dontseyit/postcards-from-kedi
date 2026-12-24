@@ -5,7 +5,7 @@
 import { createEmitter } from '../../../js/core/emitter.js';
 import { bfs, N4 } from '../../../js/core/grid.js';
 import { CAT_TAGS, cellsFor, catActor, sprite, spriteAt, isOpenIdx, inBounds, hasTag } from '../../../js/world/query.js';
-import { NEEDS_DEFAULT } from '../../../js/world/format.js';
+import { NEEDS_DEFAULT, GIFT_KINDS } from '../../../js/world/format.js';
 import { line } from '../../../js/content/lines.js';
 import { STEP, MAX_FRAME, EMOTION, MARK, SCARY, PAUSE, CALL_ODDS, TOUCH } from '../../../js/sim/cat/tuning.js';
 import { phaseAt, lightOf } from '../../../js/sim/clock.js';
@@ -37,11 +37,12 @@ const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
 /**
  * @param {object} world from format.fromJSON
  * @param {{cat: import('../travel/record.js').Cat, role: 'mine'|'guest'}[]} residents mine first, the newest guest last
- * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[], meeting?: number|null, needs?: import('../mind/day.js').Needs, bond?: () => number}} [o]
- *   needs: how mine is now. bond: how close the two of you are.
+ * @param {{now?: () => number, random?: () => number, things?: import('../mind/things.js').Thing[], meeting?: number|null, needs?: import('../mind/day.js').Needs, bond?: () => number, greets?: boolean, waits?: {kind: string, gift?: string}|null}} [o]
+ *   needs: how mine is now. bond: how close the two of you are. greets: it is glad that you are back.
+ *   waits: a gift that lies there, or a pot that fell while you were away.
  *   meeting: which meeting it is of mine and the newest guest; null when they have met today, and nothing is staged
  */
-export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: list = [], meeting = 1, needs = NEEDS_DEFAULT, bond = () => 0 } = {}) {
+export function createSim(world, residents, { now = Date.now, random: rnd = Math.random, things: list = [], meeting = 1, needs = NEEDS_DEFAULT, bond = () => 0, greets = false, waits = null } = {}) {
   const W = world.width, H = world.height, events = createEmitter();
   const openGround = (i) => isOpenIdx(world, i), things = createThings(list, { w: W, h: H, open: openGround, time: () => t + acc });
   const openTile = (i) => openGround(i) && !things.closed(i), xOf = (i) => i % W, yOf = (i) => Math.floor(i / W);
@@ -90,7 +91,9 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       /** The nearest other cat, or null. */
       other() { const far = (o) => Math.hypot(o.body.x - body.x, o.body.y - body.y); return cats.filter((o) => o !== c).sort((a, b) => far(a) - far(b))[0] ?? null; },
       creatureName: (cr) => called(sprite(world, cr.sprite)) || 'creature',
-      pointerFresh: () => null, level: () => (role === 'mine' ? levelOf(bond()) : 1), maybeGift: () => false, likeSpot: nothing, bond: nothing, heart: nothing, mark: nothing, emit: nothing,
+      pointerFresh: () => null, level: () => (role === 'mine' ? levelOf(bond()) : 1), maybeGift: () => false, likeSpot: nothing, bond: nothing, mark: nothing,
+      heart() { c.heartUntil = t + MARK.heart; },
+      emit: nothing,
       feel: (p) => push(c.em, p),
       /** The story's scene is at its height in `sec` seconds; the first one counts. A third cat has no say. */
       moment(sec = 0) { if (story.part === 'scene' && (c === mine || c === visitor)) story.height ??= t + sec; },
@@ -279,21 +282,42 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       if (first) c.say(roll ? 'pet.roll' : 'pet', {}, true);
       c.brain.force('stroked', { roll }, c);
     } else if (!told && first) { c.strokes = [t]; c.say('pet.asleep', {}, true); }
-    c.heartUntil = t + MARK.heart; c.fond(c.needs.love > 85 ? 3 : 12); c.warm('stroke');
+    c.heart(); c.fond(c.needs.love > 85 ? 3 : 12); c.warm('stroke');
     return 'yes';
+  }
+
+  /** The tile nearest to a place that my cat can get to. */
+  function nearestTo(x, y) {
+    const off = (i) => Math.hypot(xOf(i) + 0.5 - x, yOf(i) + 0.5 - y);
+    return mine.reachable().reduce((a, b) => (off(b) < off(a) ? b : a), mine.cell());
   }
 
   /** My cat comes to the tile nearest to a place, if it likes. On its way already, it only changes its way. @returns {'yes'|'no'|'busy'} */
   function comeTo(x, y) {
     const c = mine, off = (i) => Math.hypot(xOf(i) + 0.5 - x, yOf(i) + 0.5 - y), coming = c.brain.current?.id === 'come';
     if (story.part || c.scared()) return 'busy';
-    const to = c.reachable().reduce((a, b) => (off(b) < off(a) ? b : a), c.cell());
+    const to = nearestTo(x, y);
     const no = c.brain.run?.asleep ? 'call.asleep' : off(to) > REACH ? 'call.blocked' : !coming && rnd() >= CALL_ODDS[c.level()] * (0.7 + c.cat.traits.friendly / 14) ? 'call.ignore' : null;
     if (no) { c.say(no, {}, true); return 'no'; }
     if (!coming) c.say('go.come', {}, true);
     c.brain.force('come', { to }, c);
     return 'yes';
   }
+
+  /* ---------- what waited for you ---------- */
+
+  const front = nearestTo(mine.body.x, mine.body.y + 2);
+  let waited = null;                     // the gift, or the pot, until it is taken or stands again
+  if (waits?.kind === 'gift') {          // beside the place where the cat greets you
+    const off = (i) => Math.abs(Math.abs(xOf(i) - xOf(front)) - 1) + 2 * Math.abs(yOf(i) - yOf(front)), free = mine.reachable().filter((i) => i !== front && things.free(i));
+    waited = things.add(waits.gift, free.length ? free.reduce((a, b) => (off(b) < off(a) ? b : a)) : front);
+  }
+  if (waits?.kind === 'fallen') { waited = kept('pot') ?? null; if (waited) { things.fall(waited); waited.from = null; } }
+  if (greets && !story.part) mine.brain.force('greet', { to: front }, mine);
+  /** Say so when it is no longer there. */
+  function settled() { if (waited && (waits.kind === 'gift' ? !things.has(waited) : waited.kind === 'pot')) { waited = null; events.emit('took'); } }
+  /** Into your hand. */
+  function pickUp(gift) { things.take(gift); mine.warm('gift'); events.emit('gift', { kind: gift.kind, name: shownName(gift.by ?? mine.cat, mine.cat) }); }
 
   return {
     on: events.on,
@@ -316,11 +340,17 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       call('bat');
       return 'here';
     },
-    tidy: things.tidy,
-    /** A tap at a place in tiles: it puts back what fell there, strokes the cat there, or calls mine. */
+    /** Everything back in its place, and what a cat brought into your hand. @returns {boolean} whether there was anything to do */
+    tidy() {
+      const gifts = things.list.filter((thing) => GIFT_KINDS.includes(thing.kind));
+      gifts.forEach(pickUp);
+      const moved = things.tidy(); settled();
+      return moved || gifts.length > 0;
+    },
+    /** A tap at a place in tiles: it puts back what fell there, takes the gift there, strokes the cat there, or calls mine. */
     touch(x, y) {
-      const fallen = things.list.find((thing) => thing.kind === 'fallen' && Math.max(Math.abs(thing.x + 0.5 - x), Math.abs(thing.y + 0.5 - y)) <= 1);
-      if (fallen) { things.putBack(fallen); return; }
+      const thing = things.list.find(({ kind, x: left, y: top }) => (kind === 'fallen' || GIFT_KINDS.includes(kind)) && Math.max(Math.abs(left + 0.5 - x), Math.abs(top + 0.5 - y)) <= 1);
+      if (thing) { if (thing.kind === 'fallen') things.putBack(thing); else pickUp(thing); settled(); return; }
       const far = ({ body, lift }) => Math.hypot(body.x - x, body.y - lift / 2 - y), c = cats.reduce((a, b) => (far(b) < far(a) ? b : a));
       if (far(c) <= TOUCH.near) stroke(c); else comeTo(x, y);
     },

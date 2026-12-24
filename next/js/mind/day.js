@@ -4,7 +4,7 @@
 
 import { AWAY, BOND } from '../../../js/sim/cat/tuning.js';
 import { catchUp } from '../../../js/sim/cat/needs.js';
-import { NEEDS_DEFAULT } from '../../../js/world/format.js';
+import { NEEDS_DEFAULT, GIFT_KINDS } from '../../../js/world/format.js';
 import { oldTraits } from './visit.js';
 
 const HOUR = 3600e3, LINES = 3;
@@ -58,6 +58,22 @@ export function whileAway(cat, from, to) {
   }
   const told = hours.sort((a, b) => b.level - a.level).filter((h, i) => hours.findIndex((o) => o.what === h.what) === i).slice(0, LINES);
   return told.sort((a, b) => a.at - b.at).map(({ at, what }) => ({ at, what }));
+}
+
+const WAITS_AFTER = 4, OLDEST = 5;                       // hours away; how many of the friends not seen for longest may drop by
+/** How often each thing waits, out of 100: with friends who could come, and without. */
+const WAITS = [[['friend', 30], ['gift', 40], ['fallen', 15], ['nothing', 15]], [['gift', 55], ['fallen', 25], ['nothing', 20]]];
+/**
+ * The one small thing that waits for you that day. The cat and the day decide, so asking again gives the same.
+ * @param {{cat: object, day: number, hours: number, friends: {id: number, last: number}[]}} o hours: how long you were away; friends: those not met today, last: the day they were
+ * @returns {{kind: 'gift', gift: string}|{kind: 'fallen'}|{kind: 'friend', id: number}|{kind: 'nothing'}|null} null: too early to say
+ */
+export function waiting({ cat, day, hours, friends }) {
+  if (!(hours >= WAITS_AFTER)) return null;
+  const one = (list, n) => list[Math.floor(dice(cat.id ^ n, day) * list.length)], kind = pick(WAITS[friends.length ? 0 : 1], dice(cat.id ^ 0x1b873593, day));
+  if (kind === 'gift') return { kind, gift: one(GIFT_KINDS, 0x3c6ef372) };
+  if (kind === 'friend') return { kind, id: one([...friends].sort((a, b) => a.last - b.last).slice(0, OLDEST), 0x510e527f).id };
+  return { kind };
 }
 
 /** @typedef {{energy: number, hunger: number, thirst: number, fun: number, love: number}} Needs 0 to 100, as the live game's behaviours read them */

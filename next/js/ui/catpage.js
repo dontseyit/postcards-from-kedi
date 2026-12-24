@@ -4,7 +4,9 @@ import { cleanName } from '../travel/record.js';
 import { TRAITS, HABITS } from '../travel/tables.js';
 import { BOND } from '../../../js/sim/cat/tuning.js';
 import { levelOf } from '../mind/day.js';
-import { el, act, button, codeCanvas } from './kit.js';
+import { GIFT_KINDS } from '../../../js/world/format.js';
+import { GIFT_NAMES } from '../../../js/content/lines.js';
+import { el, act, button, codeCanvas, thing } from './kit.js';
 
 const MOST = 7;
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
@@ -48,10 +50,13 @@ export function catPage({ mine, strip }, desk) {
     return el('label', { className: 'line' }, capital(trait), el('i'), bars, range);
   });
 
+  const { bond, gifts } = own.life, kinds = GIFT_KINDS.filter((_, i) => gifts[i]);
+  const kept = kinds.map((kind) => el('span', { className: 'gift', role: 'img', title: GIFT_NAMES[kind], 'aria-label': `${GIFT_NAMES[kind]}, ${gifts[GIFT_KINDS.indexOf(kind)]} times` }, thing(kind), String(gifts[GIFT_KINDS.indexOf(kind)])));
+
   redraw();
   return [
     el('div', { className: 'id' }, code, el('div', { className: 'fields' }, el('label', { className: 'field' }, el('span', { textContent: 'Name' }), name), el('div', { className: 'field' }, el('span', { textContent: 'Born' }), el('span', { textContent: bornOn(mine.born) })))),
-    el('div', {}, el('label', { className: 'line' }, 'Habit', el('i'), habit), ...traits, el('div', { className: 'line' }, 'With you', el('i'), el('span', { textContent: BOND[levelOf(own.life.bond)].label }))),
+    el('div', {}, el('label', { className: 'line' }, 'Habit', el('i'), habit), ...traits, el('div', { className: 'line' }, 'With you', el('i'), el('span', { textContent: BOND[levelOf(bond)].label })), ...kinds.length ? [el('div', { className: 'line' }, 'Gifts', el('i'), ...kept)] : []),
     send,
   ];
 }
