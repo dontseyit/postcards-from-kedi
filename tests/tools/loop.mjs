@@ -346,9 +346,10 @@ async function things() {
   await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
   await word(p, 'Cat'); await push('Feed');
   check('Feed: a fish, the page closes, and it is said', await p.until(`${kinds}.includes('fish') && ${PAGE}.hidden && ${ANSWER} === 'Here is a fish' && ${STATUS}.includes('Here is a fish')`, 5), await p.evaluate(ANSWER));
-  await sleep(700); await p.shot('shots/things-feed.png');
+  await p.evaluate('kedi.sim.pause(true)'); await sleep(700); await p.shot('shots/things-feed.png'); // or a slow computer gives the cat the time to eat it
   await push('Feed');
   check('Feed again: one is enough', await p.until(`${ANSWER} === 'There is a fish already'`, 2), await p.evaluate(ANSWER));
+  await p.evaluate('kedi.sim.pause(false)');
   check('the cat eats it', await p.until(`!${kinds}.includes('fish')`, 20), await p.evaluate(kinds));
   await push('Play');
   check('Play: the yarn is close, and the cat goes to it', await p.until(`['Here is the yarn', 'The yarn is there already'].includes(${ANSWER}) && kedi.sim.state.things.some((t) => t.kind === 'yarn')`, 2), await p.evaluate(ANSWER));

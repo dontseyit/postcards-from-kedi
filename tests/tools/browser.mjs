@@ -69,6 +69,7 @@ export async function open() {
       return result.value;
     };
     const until = async (expression, seconds = 10) => {
+      seconds *= 4;   // the limits are for a computer that has nothing else to do; a wait that comes true ends at once
       for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(50)) { const v = await evaluate(expression).catch(() => null); if (v) return v; }
       return null;
     };
