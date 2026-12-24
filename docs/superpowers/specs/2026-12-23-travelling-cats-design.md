@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 and 2 are built and merged into local `main` (24 December 2026); trying them on real phones is still open. Step 3 is built on the branch `next-step-3` and waits for the owner's review and phones. Nothing is pushed, and pushing is the owner's alone.
+23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 3 are built and merged into local `main` (24 December 2026); trying steps 2 and 3 on real phones is still open. The plan for step 4 waits for the owner's approval. Nothing is pushed, and pushing is the owner's alone.
 
 For the new app this document replaces `docs/product.md` wherever the two disagree. `product.md` still describes the live game until launch.
 
