@@ -4,16 +4,16 @@
 import { activePalette, sideOf } from '../../../js/world/format.js';
 import { sprite } from '../../../js/world/query.js';
 import { copyOf } from '../keep/garden.js';
-import { nameOf, findPiece, paintLine, pictures, addPicture, removePicture, rename, removePiece, PIECE_USES, useOf, setUse, PIECE_GROWS, growsAs, setGrows } from '../keep/pieces.js';
+import { nameOf, findPiece, paintLine, pictures, addPicture, removePicture, rename, removePiece, PIECE_USES, useOf, setUse, PIECE_GROWS, growsAs, setGrows, piecesOf, sets, useSet, setColour, addColour } from '../keep/pieces.js';
 import { keepChange, stepBack } from './gardenpages.js';
 import { el, button, radios, quoted } from './kit.js';
 
-const EASEL = 225, NOTHING = 'Nothing';                  // CSS pixels: 224 for the drawing, and the last line
+const EASEL = 225, NOTHING = 'Nothing', NO_ROOM = 'There is no room for it';                  // CSS pixels: 224 for the drawing, and the last line
 const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-/** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk @param {string} rest a piece's name; without one it is desk.piece */
-export function piecePage(app, desk, rest) {
-  const { world, garden, strip, sim, scene, hold } = app, id = rest ? findPiece(world, rest)?.id : desk.piece;
+/** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk @param {string} rest a piece's name; without one it is desk.piece, or the first there is @param {string} [tab] what is open */
+export function piecePage(app, desk, rest, tab = 'Pixels') {
+  const { world, garden, strip, sim, scene, hold } = app, id = rest ? findPiece(world, rest)?.id : sprite(world, desk.piece)?.id ?? piecesOf(world)[0]?.id;
   if (!sprite(world, id)) { strip.answer(`No piece called ${quoted(rest)}`); return undefined; }   // what was open stays
   desk.piece = id;
   let shown = 0, ink = sprite(world, id).px.find(Boolean) ?? null, at = [0, 0];   // the picture on the easel, a colour's key, and the pixel the keys are on
@@ -69,7 +69,7 @@ export function piecePage(app, desk, rest) {
     return el('label', { className: 'line' }, label, el('i'), select);
   }
   function more() {
-    if (!change(() => { const made = addPicture(world, id, picture().id); if (made) shown = pictures(world, id).indexOf(made); return made; })) strip.answer('There is no room for it');
+    if (!change(() => { const made = addPicture(world, id, picture().id); if (made) shown = pictures(world, id).indexOf(made); return made; })) strip.answer(NO_ROOM);
   }
   const TABS = {
     Pixels() {
@@ -81,6 +81,29 @@ export function piecePage(app, desk, rest) {
           ...(all[shown] === id ? [] : [button('Remove it', () => change(() => removePicture(world, all[shown])), 'tag')]),
           ...(all.length < 4 ? [button('One more', more, 'tag')] : [])),
       ];
+    },
+    Colours() {
+      const strips = () => {
+        const all = sets(world), bar = (c) => el('i', { style: `background: ${c}` });
+        return radios({ group: 'set', label: 'Colours of the garden', className: 'sets', value: all.findIndex((o) => o.on), pick(i) { if (!change(() => useSet(world, i))) { strip.answer(NO_ROOM); render(); } },
+          options: all.map(({ name, colours }) => ({ name, looks: [el('b', {}, ...colours.slice(0, 8).map(bar)), el('span', { textContent: name })] })) });
+      };
+      let list = strips();
+      /** The browser's own chooser. However often it changes its mind, it is one step of undo: some say "change" once, some every time, so it must stay where it is. */
+      function hue({ key, name }) {
+        let before = null, kept = false;
+        return el('input', { type: 'color', value: activePalette(world).hex[key], 'aria-label': name, title: name,
+          onclick() { before = null; kept = false; },
+          oninput(e) { before ??= copyOf(garden); if (setColour(world, key, e.target.value)) { paint(); scene.invalidate(); } },
+          onchange() {
+            if (!before) return;
+            keepChange(app, desk, kept ? null : before); kept = true;
+            const next = strips(); list.replaceWith(next); list = next; show();
+          } });
+      }
+      const more = button('+', () => { if (!change(() => { const made = addColour(world, ink); if (made) ink = made; return made; })) strip.answer(NO_ROOM); });
+      more.setAttribute('aria-label', 'One more colour');
+      return [list, el('div', { className: 'hues' }, ...world.slots.map(hue), more)];
     },
     Use() {
       const use = useOf(world, id), home = use === 'home', called = () => nameOf(world, sprite(world, id)).toLowerCase(); let sure = false;
@@ -102,11 +125,10 @@ export function piecePage(app, desk, rest) {
       ...(home ? [] : [away])];
     },
   };
-  let tab = 'Pixels';
   const back = button('Undo', () => { stepBack(app, desk); follow(); }, 'undo');
   const build = button('Build', () => { desk.good = { word: '', tile: id }; desk.run('build'); }, 'tag');
   const panel = el('div', { className: 'panel' }), names = Object.keys(TABS);
-  const tabs = radios({ group: 'tab', label: 'What to change', className: 'tabs', value: 0, pick: (i) => { tab = names[i]; render(); }, options: names.map((name) => ({ name })) });
+  const tabs = radios({ group: 'tab', label: 'What to change', className: 'tabs', value: names.indexOf(tab), pick: (i) => { tab = names[i]; render(); }, options: names.map((name) => ({ name })) });
 
   function render() {
     shown = Math.min(shown, pictures(world, id).length - 1);
@@ -122,6 +144,6 @@ export function piecePage(app, desk, rest) {
   }
   ink ??= world.slots[0].key;
   render(); hold(easel);
-  if (world.map.includes(id) || world.actors.some((a) => a.sprite === id)) strip.answer(`Every ${nameOf(world, sprite(world, id)).toLowerCase()} here changes`);
+  if (tab === 'Pixels' && (world.map.includes(id) || world.actors.some((a) => a.sprite === id))) strip.answer(`Every ${nameOf(world, sprite(world, id)).toLowerCase()} here changes`);
   return [el('div', { className: 'draw piece' }, easel, el('div', { className: 'side' }, tabs, el('div', { className: 'foot' }, back, build))), panel];
 }

@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import STARTERS from '../js/content/starters.js';
-import { fromJSON, toJSON, NEEDS_DEFAULT } from '../js/world/format.js';
+import { fromJSON, toJSON, NEEDS_DEFAULT, activePalette } from '../js/world/format.js';
 import { sprite, isBig, hasTag, bigBlocks, catActor, moveOf, isOpen } from '../js/world/query.js';
 import { newSprite, renameSprite, roomFor } from '../js/world/edit.js';
 import { goods, copyOf, putBack } from '../next/js/keep/garden.js';
@@ -250,5 +250,41 @@ export default [
     const before = copyOf(garden); assert.equal(s.at(), c); assert.equal(P.setUse(garden, 'grass', 'around', s.sim.taken()), true); s.sim.survey(garden.things);
     s.run(300, ({ cats: [cat] }) => { assert.equal(s.at(), c, 'it stays'); poses.add(cat.pose); }); assert.ok(poses.size > 2, [...poses].join());
     assert.equal(putBack(garden, before, s.sim.taken()), true); s.sim.survey(garden.things); let out = false; s.run(300, () => { out ||= s.at() !== c; }); assert.ok(out, 'the way is open again');
+  }],
+  ['three gardens, three strips', () => {
+    const NAMES = ['Lost Century', 'EPHEMERA', 'Japanese Woodblock'];
+    for (const style of [0, 1, 2]) {
+      const { world } = site(style), all = P.sets(world), on = () => P.sets(world).findIndex((o) => o.on);
+      assert.deepEqual([all.map((o) => o.name).sort(), all.map((o) => o.on), all[0].name], [[...NAMES].sort(), [true, false, false], NAMES[style]]); assert.equal(all[0].colours.length, world.slots.length);
+      const look = all[2].colours; assert.equal(P.useSet(world, 2), true); assert.deepEqual(P.sets(world)[on()].colours, look); assert.equal(world.palettes.length, 2); assert.equal(P.sets(world).length, 3, 'it is there once');
+      assert.equal(P.useSet(world, 0), true); assert.equal(P.sets(world)[0].on, true); assert.equal(P.useSet(world, P.sets(world).findIndex((o) => o.colours.join() === look.join())), true); assert.equal(world.palettes.length, 2, 'and not added again');
+      assert.equal(P.useSet(world, on()), false, 'the one that is on'); assert.equal(P.useSet(world, 99), false);
+      const back = reread(world); assert.deepEqual(P.sets(back), P.sets(world));
+    }
+  }],
+  ['the original stays', () => {
+    const { world } = site(0), was = P.sets(world)[0].colours; assert.equal(P.setColour(world, 'g', '#123456'), true);
+    const now = P.sets(world); assert.deepEqual([now.length, now[0].name, now[0].on, now[1].name, now[1].on], [4, 'Lost Century', true, 'Lost Century', false]); assert.deepEqual(now[1].colours, was);
+    assert.equal(P.useSet(world, 1), true); assert.deepEqual(P.sets(world).find((o) => o.on).colours, was); assert.equal(P.sets(world).length, 4);
+  }],
+  ["colours the strip doesn't know", () => {
+    const { world } = site(1), key = P.addColour(world, 'y'); assert.ok(key); assert.equal(P.sets(world)[0].colours.at(-1), activePalette(world).hex.y, 'it begins as the other'); assert.equal(P.setColour(world, key, '#0a0b0c'), true);
+    for (let round = 0; round < 2; round++) for (let i = 0; i < P.sets(world).length; i++) { P.useSet(world, i); assert.equal(activePalette(world).hex[key], '#0a0b0c'); for (const { colours } of P.sets(world)) { assert.equal(colours.length, world.slots.length); assert.ok(colours.every((c) => /^#[0-9a-f]{6}$/.test(c) && c !== '#ff00ff')); } }
+    const lacking = site(0).world; lacking.palettes.push({ id: 'odd', name: 'Odd', hex: { k: '#111111' } }); const n = P.sets(lacking).findIndex((o) => o.name === 'Odd'), { hex } = activePalette(lacking);
+    assert.equal(P.useSet(lacking, n), true); assert.deepEqual([activePalette(lacking).hex.k, activePalette(lacking).hex.g], ['#111111', hex.g]);
+  }],
+  ["a strip that doesn't fit", () => {
+    const file = JSON.parse(JSON.stringify(toJSON(site(0).world)).replaceAll('"g"', '"Z"')); for (const o of file.sprites) o.rows = o.rows?.map((row) => (typeof row === 'string' ? row.replaceAll('g', 'Z') : row));
+    const world = fromJSON(file); assert.ok(!world.slots.some((o) => o.key === 'g')); assert.deepEqual(P.sets(world).map((o) => o.on), [true]);
+  }],
+  ['odd values', () => {
+    const s = site(0), before = textOf(s); for (const bad of ['red', '#fff', '#12345', '#1234567', '', 'url(x)', null, undefined, '#12345g']) assert.equal(P.setColour(s.world, 'g', bad), false, `${bad}`);
+    for (const key of ['Z', '__proto__', 'constructor', null, '']) assert.equal(P.setColour(s.world, key, '#123456'), false, `${key}`);
+    assert.equal(textOf(s), before); assert.equal(P.setColour(s.world, 'g', '#ABCDEF'), true); assert.equal(activePalette(s.world).hex.g, '#abcdef'); assert.equal(P.setColour(s.world, 'g', '#abcdef'), false, 'it is that already');
+  }],
+  ['full of colours', () => {
+    const s = site(0), { world } = s; while (P.addColour(world, null)); assert.ok(world.slots.length > 60 && world.slots.length <= 64); let before = textOf(s); assert.equal(P.addColour(world, 'g'), null); assert.equal(textOf(s), before);
+    while (world.palettes.length < 64) world.palettes.push({ id: `p${world.palettes.length}`, name: `P ${world.palettes.length}`, hex: { ...activePalette(world).hex } });
+    before = textOf(s); assert.equal(P.useSet(world, P.sets(world).length - 1), false); assert.equal(textOf(s), before);
   }],
 ];

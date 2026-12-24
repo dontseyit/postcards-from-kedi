@@ -25,6 +25,7 @@ export const WORDS = {
   map: late('mapPage'),
   cat: catPage,
   draw: (app, desk, rest) => (rest ? piecePage : drawPage)(app, desk, rest),
+  colours: (app, desk) => piecePage(app, desk, '', 'Colours'),
   send: sendPage,
   cats: catsPage,
   visitors: visitorsPage,

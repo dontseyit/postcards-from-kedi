@@ -173,6 +173,13 @@ async function piece() {
     })()`);
     check(`use at ${width}×${height}: nothing wider than the paper, and rows to touch`, use.wide <= 0 && !use.small && !use.cut, JSON.stringify(use));
     if (width < 900) check(`use at ${width}×${height}: with the phone's keyboard open the name is in sight, in letters iOS leaves alone`, use.top >= 0 && use.bottom <= height - keys && (!use.touch || use.letters >= 16), JSON.stringify({ ...use, free: height - keys }));
+    await p.evaluate(`Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight }); visualViewport.dispatchEvent(new Event('resize'))`);
+    for (const many of [false, true]) {
+      if (many) await p.evaluate(`(async () => { const { addSlot } = await import('/js/world/palette.js'); while (addSlot(kedi.garden.world, 'g')); })()`);
+      await p.evaluate(`document.querySelector('#word').focus()`); await p.type('today'); await p.press('Enter'); await p.type('colours'); await p.press('Enter'); await p.until(`document.querySelector('.hues')`, 5); await p.evaluate(`document.activeElement.blur()`); await sleep(200); await p.shot(`shots/piece-colours${many ? '-all' : ''}-${width}.png`);
+      const seen = await p.evaluate(`(() => { const box = (e) => e.getBoundingClientRect(), page = ${PAGE}, all = [...page.querySelectorAll('.sets label, .hues > *')], away = all.filter((e) => { e.scrollIntoView({ block: 'nearest' }); const r = box(e), o = box(page); return r.bottom > o.bottom + 1 || r.top < o.top - 1 || r.right > o.right + 1; }).length, strip = box(document.querySelector('[data-strip]')); return { n: all.length, away, wide: page.scrollWidth - page.clientWidth, sky: Math.max(strip.top, strip.left), small: all.filter((e) => Math.min(box(e).width, box(e).height) < 22).length }; })()`);
+      check(`${many ? 'all the colours there can be' : 'colours'} at ${width}×${height}: 22px each, in reach, nothing wider than the paper, 130px of garden`, seen.n > (many ? 60 : 20) && !seen.away && seen.wide <= 0 && !seen.small && seen.sky >= 130, JSON.stringify(seen));
+    }
     check(`draw at ${width}×${height}: no page error`, !p.errors.length, p.errors.join('\n'));
     await p.close();
   }));

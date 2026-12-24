@@ -1,12 +1,14 @@
 // The pieces a garden is made of: its sprites, without those of the old game's cat. Which there are, what they are called,
-// what the cat does with them, how they grow and how they are drawn. No page and no storage; whoever changes something
+// what the cat does with them, how they grow, how they are drawn and in which colours. No page and no storage; whoever changes something
 // here lets the garden run on and saves it.
 
-import { catUses, newSprite, renameSprite, deleteSprite, framesOf, addFrame, deleteFrame, setPixel } from '../../../js/world/edit.js';
+import STARTERS from '../../../js/content/starters.js';
+import { catUses, newSprite, renameSprite, deleteSprite, framesOf, addFrame, deleteFrame, setPixel, uniqueIn } from '../../../js/world/edit.js';
+import { addSlot, setSlotColor, usePalette } from '../../../js/world/palette.js';
 import { applyRole, roleOf } from '../../../js/world/roles.js';
 import { AREA_ROLES, MEADOW_ROLES, MAX_PICKS } from '../../../js/world/recipe.js';
 import { sprite, moveOf, isScary } from '../../../js/world/query.js';
-import { sideOf } from '../../../js/world/format.js';
+import { sideOf, fromJSON, activePalette, newPaletteId, MAX_PALETTES } from '../../../js/world/format.js';
 import { lineCells } from '../../../js/core/grid.js';
 import { settle } from '../mind/things.js';
 
@@ -123,3 +125,39 @@ export function removePiece({ world }, id) {
   forgetIn(world.recipe, id);
   return true;
 }
+
+/* ---------- colours ---------- */
+
+let games = null;                                        // the palettes of the game's own gardens, once somebody asks
+/** All a garden can take: its own, then the game's that fit its colours and aren't among its own with the same ones. */
+function palettes(world) {
+  games ??= STARTERS.flatMap((file) => fromJSON(file).palettes);
+  const fits = ({ hex }) => Object.keys(hex).every((key) => world.slots.some((slot) => slot.key === key)), same = (a, b) => Object.keys(a.hex).every((key) => a.hex[key] === b.hex[key]);
+  return [...world.palettes, ...games.filter((game) => fits(game) && !world.palettes.some((own) => same(game, own)))];
+}
+/** The strips of colours to choose from. A colour one doesn't know stays as it is now. @returns {{name: string, colours: string[], on: boolean}[]} */
+export function sets(world) {
+  const now = activePalette(world);
+  return palettes(world).map((p) => ({ name: p.name, colours: world.slots.map(({ key }) => p.hex[key] ?? now.hex[key]), on: p === now }));
+}
+/** @param {number} i of sets() @returns {boolean} false: it is on already, or there is no room for one more */
+export function useSet(world, i) {
+  const wanted = palettes(world)[i], now = activePalette(world); let own = wanted;
+  if (!wanted || wanted === now) return false;
+  if (!world.palettes.includes(wanted)) {
+    if (world.palettes.length >= MAX_PALETTES) return false;
+    own = { id: newPaletteId(world), name: uniqueIn((name) => world.palettes.some((p) => p.name === name), wanted.name, 24), hex: { ...wanted.hex } };
+    world.palettes.push(own);
+  }
+  own.hex = { ...now.hex, ...own.hex };                  // or what it lacks would be magenta
+  return usePalette(world, own.id);
+}
+/** @param {string} hex "#rrggbb" @returns {boolean} whether anything changed */
+export function setColour(world, key, hex) {
+  const now = activePalette(world).hex;
+  if (!/^#[0-9a-f]{6}$/i.test(hex) || !world.slots.some((slot) => slot.key === key) || now[key] === hex.toLowerCase()) return false;
+  setSlotColor(world, key, hex);
+  return true;
+}
+/** One more colour, which begins as `from`. @returns {string|null} its key; null when there can't be more */
+export const addColour = (world, from) => addSlot(world, from);

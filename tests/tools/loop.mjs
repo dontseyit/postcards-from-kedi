@@ -555,6 +555,21 @@ async function pieces() {
   await press('Remove every birch?'); check('and then it is gone, back to Build', await p.until(`${OPEN} === 'build' && !kedi.garden.world.byId.has('custom_1') && !kedi.garden.world.map.includes('custom_1')`, 5));
   await type(p, 'draw hut'); await p.until(`document.querySelector('.easel')?.dataset.side === '16'`, 5); await tab(p, 'Use'); check('the hut: the cat lives in it, and it stays', (await p.evaluate(`document.querySelector('.panel').textContent`)).includes('lives in it') && !(await p.evaluate(`document.querySelectorAll('.panel select, .panel button').length`)));
 
+  /* colours */
+  await type(p, 'colours'); check('colours: the strips of three gardens', await p.until(`${OPEN} === 'colours' && document.querySelectorAll('.sets label').length === 3`, 5)); await sleep(1200);
+  /** The top of the garden as it is drawn, once the view has stopped gliding. */
+  const picture = async () => { for (let was = '', now; (now = await p.evaluate('JSON.stringify(kedi.scene.seen())')) !== was; was = now) await sleep(250); return p.evaluate(`(() => { const c = document.querySelector('[data-world]'); return [...c.getContext('2d').getImageData(0, 0, c.width, 60).data].join(); })()`); }, hexNow = () => p.evaluate(`(({ palettes, activePalette: id }) => palettes.find((o) => o.id === id).hex)(kedi.garden.world)`); await p.evaluate('kedi.sim.pause(true)'); await sleep(200);
+  const own = await picture(), ownHex = await hexNow(); await p.tap('.sets label:nth-child(3)'); await sleep(200); check('another strip recolours the whole garden', (await picture()) !== own && (await hexNow()).g !== ownHex.g && (await p.evaluate(`document.querySelectorAll('.sets label').length`)) === 3); await p.shot('shots/pieces-colours.png');
+  await p.tap(back); await sleep(200); check('and Undo brings it back', (await picture()) === own);
+  await p.tap('.sets label:nth-child(2)'); const other2 = await hexNow(); await p.reload(); await start(); check('a reload keeps it', JSON.stringify(await hexNow()) === JSON.stringify(other2));
+  await type(p, 'colours'); await p.until(`${OPEN} === 'colours'`, 5); await p.evaluate('kedi.sim.pause(true)'); await sleep(1200);
+  const move = (value, event) => p.evaluate(`(() => { const f = globalThis.hue ??= document.querySelectorAll('.hues input')[0]; f.value = '${value}'; f.dispatchEvent(new Event('${event}')); })()`), still = await picture(), saved = await kept();
+  await move('#aa0000', 'input'); await sleep(150); check('a colour is in the garden while the chooser is open, and not stored yet', (await picture()) !== still && (await kept()) === saved);
+  for (const c of ['#00aa00', '#0000aa', '#123456']) await move(c, 'input'); await move('#123456', 'change'); await move('#234567', 'input'); await move('#234567', 'change');   // Safari says "change" at every step
+  check('stored with the last one, and the chooser is still there', (await kept()).includes('#234567') && await p.evaluate('globalThis.hue.isConnected') && (await p.evaluate(`document.querySelectorAll('.sets label').length`)) >= 3);
+  await p.tap(back); await sleep(200); check('and all of it is one step of Undo', (await picture()) === still && (await kept()) === saved);
+  await p.tap('.hues button'); check('+ is one more colour, which begins as the last one drawn with', (await p.evaluate(`document.querySelectorAll('.hues input').length`)) === 18, await p.evaluate(`document.querySelectorAll('.hues input').length`)); await p.tap(back); await p.evaluate('kedi.sim.pause(false)');
+
   /* what may go wrong */
   const good = await kept(); await p.evaluate(`localStorage.setItem('full', '1')`); await p.reload(); await start(); await type(p, `draw ${name}`); await p.until(`!!document.querySelector('.inks')`, 5); await ink(5); await p.drag([await cell(0, 0), await cell(7, 0)]);
   check('storage is full: said, and what is stored is the last good garden', (await p.evaluate(ANSWER)) === 'This change was not saved' && (await kept()) === good, await p.evaluate(ANSWER));
