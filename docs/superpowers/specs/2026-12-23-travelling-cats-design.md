@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 and 2 are built and merged into local `main` (24 December 2026); trying them on real phones is still open. Step 3 is planned. Nothing is pushed, and pushing is the owner's alone.
+23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 and 2 are built and merged into local `main` (24 December 2026); trying them on real phones is still open. Step 3 is built on the branch `next-step-3` and waits for the owner's review and phones. Nothing is pushed, and pushing is the owner's alone.
 
 For the new app this document replaces `docs/product.md` wherever the two disagree. `product.md` still describes the live game until launch.
 
@@ -194,14 +194,15 @@ Every command is a word. The common ones are always on the strip as buttons. All
 | Build | prints the things you can place; `build pine` picks one directly |
 | Cat | name, traits, habit, family and the code |
 | Draw | colours, pattern, body parts, mark and accessory |
-| Send | the code large, then Send link, Send picture, Copy link |
+| Send | the code large, then Send link, Send picture, Copy link; on a computer the picture is saved |
 
 | Typed, or tapped from `help` | |
 |---|---|
-| today, visitors, family, map | print that block |
+| today, visitors, family, map | print that block; a visitor can be sent home, or forgotten for good |
 | cats | the cats you own; tap one to let it out |
 | call, stroke | the same as tapping the ground or the cat |
 | zoom in, zoom out | |
+| tidy | everything in the garden back in its place |
 | save | the passport |
 | bring | paste a cat link |
 | worlds, export, import | your gardens, growing a new one, and files |
@@ -254,7 +255,7 @@ A friend may never see more than this, so it is staged. The visitor is awake. Ho
 
 How they feel about each other is worked out from their ids, their traits and how many times they have met. For the same meeting number, both phones get the same answer without a server. If two cats have met more often on one phone, that phone is further along in the same story. That is fine, and the count does not travel. The garden only supplies the props, so each player still sees a different scene.
 
-There are eight outcomes: cuddle, play, chase, sit apart, ignore, hide and peek, theft, stand-off. A meeting lasts about 25 seconds: notice, approach, contact, scene, settle. Each meeting warms a pair, so every pair becomes friendly in the end, usually after two meetings and within twelve at most (ten was the most seen in simulation). One meeting counts per pair per day. The roughest act is a single swat.
+There are eight outcomes: cuddle, play, chase, sit apart, ignore, hide and peek, theft, stand-off. A meeting lasts about 25 seconds: notice, approach, contact, scene, settle. Each meeting warms a pair, so every pair becomes friendly in the end, usually after two meetings and within twelve at most (ten was the most seen in simulation). One meeting counts per pair per day: scanned again on the same day, the same meeting plays once more and the count stays. A visit that is closed before its end doesn't count, and starts again when the page is opened. Nobody is ignored at a first meeting; hide and peek takes its place. The roughest act is a single swat.
 
 ### No guilt
 
@@ -315,13 +316,13 @@ During the preview the new keys start with `next:`, and worlds are copied before
 
 ### Budgets
 
-| | Limit | Today | Step 1 | Step 2 |
-|---|---|---|---|---|
-| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB |
-| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms |
-| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms |
-| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms |
+| | Limit | Today | Step 1 | Step 2 | Step 3 |
+|---|---|---|---|---|---|
+| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB |
+| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms |
+| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms |
+| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms |
 
 Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
 
