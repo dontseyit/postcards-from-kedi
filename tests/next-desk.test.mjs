@@ -56,6 +56,6 @@ export default [
     for (const text of ['', 'hello', '+49 151 12345678', link.slice(0, 60) + '\n' + link.slice(60), link.slice(0, -1), link + '7']) assert.equal(findCode(text), null, text);
     const from = performance.now();
     assert.equal(findCode('7'.repeat(1e6)), null);
-    assert.ok(performance.now() - from < 50);
+    assert.ok(performance.now() - from < 2000, 'a few ms, also on a busy computer; a search that goes back and forth takes minutes');
   }],
 ];
