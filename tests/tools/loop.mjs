@@ -484,6 +484,16 @@ async function gardens() {
   await type(p, 'worlds'); await p.until(`${OPEN} === 'worlds'`, 5);
   await p.tap('.gardens .open .tag + .tag'); await mark(); await p.tap('.gardens .open .tag + .tag');
   check('and it can go', await fresh(`${seed} !== ${grown}`) && !(await p.evaluate(old)).includes('Misty bog 2'), await p.evaluate(NAME));
+  await type(p, 'worlds'); await p.until(`${OPEN} === 'worlds'`, 5); await p.evaluate(`[...document.querySelectorAll('.tags button')].find((b) => b.textContent === 'Like this one').click()`);
+  check('Like this one: rows for what grows here', await p.until(`${OPEN} === 'grow' && document.querySelectorAll('.page [type=range]').length === 8`, 5), await p.evaluate(OPEN)); const key = await p.evaluate('kedi.garden.id'), stays = await p.evaluate(`localStorage.getItem('garden-cat:world:${key}')`), many = await p.evaluate(`JSON.parse(localStorage.getItem('garden-cat:worlds')).list.length`);
+  await p.evaluate(`document.querySelector('.page [name=water]').focus()`); await p.press('End'); check('more water, by keyboard', (await p.evaluate(`document.querySelector('.page [name=water]').getAttribute('aria-valuetext')`)) === '7 of 7');
+  const rows = (value) => p.evaluate(`document.querySelectorAll('.page [type=range]').forEach((r) => { r.value = (${value})(r.name); r.dispatchEvent(new Event('input')); })`);
+  await p.evaluate(`globalThis.soft = kedi.garden.world.sprites.filter((s) => !s.solid && !s.hidden && !s.actor && !s.tags.includes('food')); soft.forEach((s) => { s.solid = true; })`); await rows('() => 7'); await p.evaluate(`document.querySelector('.page .act button').click()`);   // nothing to walk on
+  check('too full: it says so, and nothing is added', await p.until(`document.querySelector('.page [role=status]')?.textContent === 'Too full for a cat. Take less of something'`, 5) && (await p.evaluate(`JSON.parse(localStorage.getItem('garden-cat:worlds')).list.length`)) === many && !(await p.evaluate(`document.querySelector('.page .act button').disabled`)), await p.evaluate(`document.querySelector('.page [role=status]')?.textContent`));
+  check('and the prompt no longer says that it grows', await p.evaluate(`document.querySelector('[data-answer]').textContent !== 'Growing'`));
+  await p.evaluate(`soft.forEach((s) => { s.solid = false; })`); await rows("(name) => (name === 'water' ? 6 : 1)"); await p.tap('[name=size][aria-label="40"]'); await p.shot('shots/worlds-grow.png');
+  await mark(); await p.tap('.page .act button'); check('a large garden with more water, and the cat is in it', await fresh('kedi.garden.world.width === 40') && await p.evaluate(`(({ map, byId }) => map.filter((id) => byId.get(id)?.tags.includes('water')).length > 300)(kedi.garden.world)`), await p.evaluate('kedi.garden.world.width'));
+  check('the one it was made from is still there, as it was', (await p.evaluate(`localStorage.getItem('garden-cat:world:${key}')`)) === stays && (await p.evaluate(`JSON.parse(localStorage.getItem('garden-cat:worlds')).list.findIndex((w) => w.id === '${key}') + 1 === JSON.parse(localStorage.getItem('garden-cat:worlds')).list.findIndex((w) => w.id === kedi.garden.id)`))); await sleep(700); await p.shot('shots/worlds-large.png');
   check('gardens: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
 }
@@ -679,9 +689,9 @@ async function oldPlayers() {
 /** The same garden in several tabs, one of them the old game: what is built in one is never lost in another without a word. */
 async function twoTabs() {
   const one = await browser.page({ before: owning(KEDI) }), two = await browser.page({ beside: one }), before = await browser.page({ beside: one, width: 1440, height: 900, dpr: 1 }), OTHER = 'This garden was changed in another tab';
-  const build = (p, word) => p.evaluate(`import('/next/js/keep/garden.js').then(({ openGardens, place }) => {
-    const { garden, keep, sim } = kedi, { world } = garden, i = world.map.findIndex((id, k) => id === null && place(garden, '${word}', k % world.width, Math.floor(k / world.width), sim.taken()) === true);
-    return [openGardens(localStorage, keep, 0).saveOpen(garden), i]; })`);
+  const build = (p, word) => p.evaluate(`import('/next/js/keep/garden.js').then(({ openGardens, goods, place }) => {
+    const { garden, keep, sim } = kedi, { world } = garden, good = goods(world).find((g) => g.word === '${word}'), i = world.map.findIndex((id, k) => id === null && place(garden, good, k % world.width, Math.floor(k / world.width), sim.taken()) === true);
+    return [i < 0 ? 'nothing built' : openGardens(localStorage, keep, 0).saveOpen(garden), i]; })`);
   const wet = (i) => two.evaluate(`import('/next/js/keep/store.js').then(({ createKeep }) => !!createKeep(localStorage).garden(0).world.map[${i}])`);
   await one.go(next); await one.until(READY); check('the first change is saved', (await build(one, 'water'))[0] === 'saved');
   await two.go(next); await two.until(READY);

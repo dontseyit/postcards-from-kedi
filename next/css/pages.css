@@ -36,6 +36,7 @@
 .line .on { background: var(--ink); }
 .line select, .field input { appearance: none; -webkit-appearance: none; background: none; }
 .line select { flex: none; max-width: 210px; height: 28px; padding: 0 14px 0 0; text-align: right; background: var(--caret) right center no-repeat; cursor: pointer; }
+.line .chips label { justify-content: center; min-width: 28px; height: 26px; }
 /* a name */
 .page .line input:not([type=range]) { width: 60%; height: 28px; padding: 0; text-align: right; background: none; }
 .line:focus-within { outline: 1px solid var(--ink); }

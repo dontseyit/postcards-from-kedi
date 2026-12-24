@@ -6,9 +6,8 @@ import { BOND } from '../../../js/sim/cat/tuning.js';
 import { levelOf } from '../mind/day.js';
 import { GIFT_KINDS } from '../../../js/world/format.js';
 import { GIFT_NAMES } from '../../../js/content/lines.js';
-import { el, act, button, capital, cells, codeCanvas, thing } from './kit.js';
+import { el, act, button, capital, level, codeCanvas, thing } from './kit.js';
 
-const MOST = 7;
 export const bornOn = (day) => new Date(2026, 0, 1 + day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
@@ -38,16 +37,7 @@ export function catPage({ mine, strip }, desk) {
   const habit = el('select', { onchange() { if (desk.edit({ habit: habit.selectedIndex })) redraw(); else habit.selectedIndex = mine.habit; } }, ...HABITS.map((text) => new Option(text)));
   habit.selectedIndex = mine.habit;
 
-  const traits = TRAITS.map((trait) => {
-    const bars = cells(0);
-    const show = (value) => { [...bars.children].forEach((bar, i) => { bar.className = i < value ? 'on' : ''; }); range.setAttribute('aria-valuetext', `${value} of ${MOST}`); };
-    const range = el('input', { type: 'range', min: 0, max: MOST, name: trait, onchange: redraw, oninput() {
-      if (!desk.edit({ traits: { [trait]: range.valueAsNumber } })) range.value = mine.traits[trait];
-      show(range.valueAsNumber);
-    } });
-    range.value = mine.traits[trait]; show(range.valueAsNumber);
-    return el('label', { className: 'line' }, capital(trait), el('i'), bars, range);
-  });
+  const traits = TRAITS.map((trait) => level(capital(trait), { name: trait, value: mine.traits[trait], set(value) { desk.edit({ traits: { [trait]: value } }); return mine.traits[trait]; }, done: redraw }));
 
   const { bond, gifts } = own.life, kinds = GIFT_KINDS.filter((_, i) => gifts[i]);
   const kept = kinds.map((kind) => el('span', { className: 'gift', role: 'img', title: GIFT_NAMES[kind], 'aria-label': `${GIFT_NAMES[kind]}, ${gifts[GIFT_KINDS.indexOf(kind)]} times` }, thing(kind), String(gifts[GIFT_KINDS.indexOf(kind)])));

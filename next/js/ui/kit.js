@@ -25,6 +25,14 @@ export const quoted = (text) => { const letters = [...text.trim()]; return `“$
 /** Seven bars, `value` of them full. For a screen reader the number is said elsewhere. */
 export const cells = (value) => el('b', { 'aria-hidden': 'true' }, ...Array.from({ length: 7 }, (_, i) => el('u', { className: i < value ? 'on' : '' })));
 
+/** A row with a word and seven bars, to be set from 0 to 7. @param {{name: string, value: number, set: (value: number) => number, done?: () => void}} o set: while it moves; answers with the value it has now. done: once it rests */
+export function level(label, { name, value, set, done = null }) {
+  const bars = cells(0), range = el('input', { type: 'range', min: 0, max: 7, name, onchange: done, oninput() { range.value = set(range.valueAsNumber); show(); } });
+  function show() { [...bars.children].forEach((bar, i) => { bar.className = i < range.valueAsNumber ? 'on' : ''; }); range.setAttribute('aria-valuetext', `${range.value} of 7`); }
+  range.value = value; show();
+  return el('label', { className: 'line' }, label, el('i'), bars, range);
+}
+
 /** A cat in one of its frames, `scale` CSS pixels for each pixel of the drawing. */
 export function drawn(cat, frame = 'sit', scale = 2) {
   const canvas = bakePixels(catKeys(cat, frame), catHex(cat));

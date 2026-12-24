@@ -7,9 +7,9 @@ import { bakePixels } from '../../../js/render/bake.js';
 import { tooBig } from '../../../js/world/store.js';
 import { download } from '../../../js/core/download.js';
 import { openGardens, goods, place, takeAway, copyOf, putBack } from '../keep/garden.js';
-import { namesOf, findPiece, newPiece } from '../keep/pieces.js';
+import { namesOf, findPiece, newPiece, amounts } from '../keep/pieces.js';
 import { THINGS } from '../mind/things.js';
-import { el, act, button, thing, radios, capital } from './kit.js';
+import { el, act, button, thing, radios, capital, level } from './kit.js';
 import { again, note } from './lists.js';
 import { share, onPhone } from './sendpage.js';
 
@@ -126,8 +126,25 @@ export function worldsPage({ keep, storage, strip, mine }, desk) {
   return [
     el('ul', { className: 'rows gardens' }, ...all.map((g) => (g.open ? openRow(g) : otherRow(g)))),
     said,
-    el('div', {}, note('New garden'), el('div', { className: 'tags' }, ...KINDS.map((kind, i) => button(kind, () => start(() => gardens.grow(i) !== null))))),
+    el('div', {}, note('New garden'), el('div', { className: 'tags' }, ...KINDS.map((kind, i) => button(kind, () => start(() => gardens.grow(i) !== null))), button('Like this one', () => desk.run('grow')))),
     el('div', { className: 'tags' }, button('Export', () => desk.run('export')), button('Import', () => desk.run('import'))),
+  ];
+}
+
+/** Another garden of the same pieces: how much of each, and how large. The open one stays as it is. */
+export function growPage({ keep, storage, strip, mine, garden, world }) {
+  const moved = {}, said = report(), SIZES = [20, 40]; let size = SIZES[Number(world.width > 30)];
+  const rows = amounts(world).map(({ key, label, value }) => level(label, { name: key, value, set(now) { if (now === value) delete moved[key]; else moved[key] = now; return now; } }));
+  const go = act('Grow it', async () => {
+    let grown = false;
+    go.firstChild.disabled = true; said.textContent = ''; strip.answer('Growing');
+    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));   // seen first: a slow phone needs seconds
+    attempt(() => openGardens(storage, keep, mine.style).growLike(garden, { amounts: moved, size }), said, (id) => { if (id) { grown = true; location.reload(); } else said.textContent = 'Too full for a cat. Take less of something'; });
+    if (!grown) { strip.answer('Nothing has grown'); go.firstChild.disabled = false; }   // or a second tap grows another
+  });
+  return [
+    el('div', {}, ...rows, el('div', { className: 'line' }, 'Size', el('i'), radios({ group: 'size', label: 'Size', className: 'chips', value: SIZES.indexOf(size), pick(i) { size = SIZES[i]; }, options: SIZES.map((side) => ({ name: String(side) })) }))),
+    said, go,
   ];
 }
 

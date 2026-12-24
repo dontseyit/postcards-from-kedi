@@ -6,7 +6,7 @@ import STARTERS from '../../../js/content/starters.js';
 import { catUses, newSprite, renameSprite, deleteSprite, framesOf, addFrame, deleteFrame, setPixel, uniqueIn } from '../../../js/world/edit.js';
 import { addSlot, setSlotColor, usePalette } from '../../../js/world/palette.js';
 import { applyRole, roleOf } from '../../../js/world/roles.js';
-import { AREA_ROLES, MEADOW_ROLES, MAX_PICKS } from '../../../js/world/recipe.js';
+import { AREA_ROLES, MEADOW_ROLES, MAX_PICKS, SCARY_MAX, roleIds, creatureIds, scaryIds } from '../../../js/world/recipe.js';
 import { sprite, moveOf, isScary } from '../../../js/world/query.js';
 import { sideOf, fromJSON, activePalette, newPaletteId, MAX_PALETTES } from '../../../js/world/format.js';
 import { lineCells } from '../../../js/core/grid.js';
@@ -124,6 +124,27 @@ export function removePiece({ world }, id) {
   if (!deleteSprite(world, id)) return FIXED;
   forgetIn(world.recipe, id);
   return true;
+}
+
+/* ---------- how much of it grows ---------- */
+
+const SHARES = [0, 2, 4, 7, 12, 20, 33, 55], HERDS = [0, 1, 2, 3, 5, 8, 12, 20];   // step 0 to 7: percent of the ground, and animals
+/** The step a number is nearest to: from 2 to 4 is as far as from 20 to 40. */
+const stepOf = (steps, n) => { const off = (step) => Math.abs(Math.log((step + 1) / (n + 1))); return steps.reduce((best, step, i) => (off(step) < off(steps[best]) ? i : best), 0); };
+/** What a new garden of these pieces can have more or less of. @returns {{key: string, label: string, value: number}[]} value: 0 to 7 */
+export function amounts(world) {
+  const { recipe } = world, tame = creatureIds(world).length, scary = scaryIds(world).length;
+  return [
+    ...AREA_ROLES.filter(({ key }) => roleIds(world, key).length).map(({ key, name }) => ({ key, label: name, value: stepOf(SHARES, recipe.abundance[key]) })),
+    ...(tame + scary ? [{ key: 'creatures', label: 'Animals', value: stepOf(HERDS, (tame && recipe.creatureCount) + (scary && recipe.scaryCount)) }] : []),
+  ];
+}
+/** @param {string} key of amounts() @param {number} step 0 to 7 */
+export function setAmount(world, key, step) {
+  const { recipe } = world;
+  if (key !== 'creatures') { recipe.abundance[key] = SHARES[step]; return; }
+  const tame = creatureIds(world).length, scary = scaryIds(world).length, n = HERDS[step];
+  recipe.scaryCount = Math.min(SCARY_MAX, Math.round(n * scary / (tame + scary))); recipe.creatureCount = n - recipe.scaryCount;
 }
 
 /* ---------- colours ---------- */

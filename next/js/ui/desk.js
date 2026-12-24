@@ -30,6 +30,7 @@ export const WORDS = {
   cats: catsPage,
   visitors: visitorsPage,
   worlds: late('worldsPage'),
+  grow: late('growPage'),
   export: late('exportPage'),
   import: late('importPage'),
   save: savePage,

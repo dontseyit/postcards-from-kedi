@@ -144,6 +144,21 @@ async function today() {
   await p.close();
 }
 
+/** Another garden like this one, at every size. */
+async function grow() {
+  await Promise.all([[320, 568, 2], [340, 640, 2], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
+    const p = await browser.page({ width, height, dpr, before: owning({ ...SAMPLES[0], style: n % 3 }) }), at = `grow at ${width}×${height}`;
+    await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
+    for (const word of ['grow', 'worlds']) {
+      await p.evaluate(`document.querySelector('#word').focus()`); await p.type(word); await p.press('Enter');
+      check(`${at}: ${word} is open`, await p.until(`${PAGE}.getAttribute('aria-label') === '${word}'`, 5)); await p.evaluate(`document.activeElement.blur()`); await sleep(300); await p.shot(`shots/${word}-${width}.png`);
+      const seen = await p.evaluate(`(() => { const box = (e) => e.getBoundingClientRect(), page = ${PAGE}, all = [...page.querySelectorAll('button, input')], away = all.filter((e) => { e.scrollIntoView({ block: 'nearest' }); const r = box(e), o = box(page); return r.bottom > o.bottom + 1 || r.top < o.top - 1 || r.right > o.right + 1 || r.left < o.left - 1; }).map((e) => e.name || e.textContent), strip = box(document.querySelector('[data-strip]')); return { n: all.length, away, wide: page.scrollWidth - page.clientWidth, sky: Math.max(strip.top, strip.left) }; })()`);
+      check(`${at}: ${word}: all in reach, nothing wider than the paper, 130px of garden`, seen.n > 5 && !seen.away.length && seen.wide <= 0 && seen.sky >= 130, JSON.stringify(seen));
+    }
+    check(`${at}: no page error`, !p.errors.length, p.errors.join('\n')); await p.close();
+  }));
+}
+
 /** Drawing at every size, a piece of 8 pixels, one of 16, and the cat: the garden stays in sight, and every control can be reached. */
 async function piece() {
   await Promise.all([[320, 568, 2], [340, 640, 2], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
@@ -354,6 +369,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, build, piece, ownerVisited, passports, keyboard, badFrames, still, others, addresses, oldGame, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, addresses, oldGame, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

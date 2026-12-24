@@ -4,11 +4,13 @@ import assert from 'node:assert/strict';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON, toJSON, FORMAT } from '../js/world/format.js';
 import { createStore } from '../js/world/store.js';
-import { cellsFor, isOpenIdx, spriteAt, hasTag, creatureSprites, moveOf } from '../js/world/query.js';
+import { cellsFor, isOpenIdx, sprite, spriteAt, hasTag, creatureSprites, moveOf } from '../js/world/query.js';
 import { resize } from '../js/world/edit.js';
 import { mulberry32 } from '../js/core/rng.js';
+import { bfs } from '../js/core/grid.js';
 import { createKeep } from '../next/js/keep/store.js';
 import { openGardens, goods, place, copyOf, putBack } from '../next/js/keep/garden.js';
+import * as P from '../next/js/keep/pieces.js';
 import { forgetAll } from '../next/js/keep/mine.js';
 import { thingsOf, settle, suits } from '../next/js/mind/things.js';
 import { shown } from '../next/js/mind/day.js';
@@ -17,6 +19,7 @@ import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
 import { NOON, site, lying, textOf as text } from './tools/garden.mjs';
 
+const { piecesOf } = P;
 const [KEDI] = SAMPLES, NAMES = STARTERS.map((s) => s.meta.name);
 /** A browser in which the old game was opened, with these worlds after its own three; the last one is open. */
 function player(...files) {
@@ -151,6 +154,61 @@ export default [
       assert.ok(cellsFor(garden.world, 'water').length && cellsFor(garden.world, 'food').length);
     }
     assert.equal(gardens.list().length, 7); assert.equal(gardens.list().filter((g) => g.open).length, 1);
+  }],
+  ['another like this one: nothing is overwritten, and the pieces are the same', () => {
+    for (const [n, start] of [null, STARTERS[2], large()].entries()) {
+      const { storage, keep } = player(...start ? [start] : []), garden = keep.garden(0), gardens = openGardens(storage, keep, 0), { world } = garden; if (n) { P.setUse(garden, piecesOf(world)[3].id, 'nap', []); P.setColour(world, 'g', '#123456'); assert.equal(gardens.saveOpen(garden), 'saved'); }
+      const before = copyOf(garden).text, id = gardens.growLike(garden, { amounts: {}, size: 20, seed: 5 }), made = keep.garden(0), list = gardens.list(), at = list.findIndex((g) => g.open);
+      assert.equal(copyOf(garden).text, before); if (n) assert.equal(storage.getItem(`garden-cat:world:${garden.id}`), before);
+      assert.deepEqual([made.id, list[at].id, list[at - 1].name], [id, id, world.meta.name]); assert.notEqual(made.world.meta.name, world.meta.name); assert.notDeepEqual(made.world.map, world.map);
+      const [a, b] = [world, made.world].map(toJSON); for (const part of ['sprites', 'palette', 'palettes', 'activePalette', 'recipe']) assert.deepEqual(b[part], a[part], part);   // without a moved row the recipe is the same too
+      assert.equal(kinds(made.things), 'rock,stump,pot,yarn'); assert.equal(made.world.width, 20);
+    }
+  }],
+  ['its things lie near the cat, in a large one too', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0);
+    for (let seed = 1; seed <= 10; seed++) {
+      const id = gardens.growLike(keep.garden(0), { amounts: {}, size: 40, seed }), { world, things } = keep.garden(0), cat = world.actors.find((a) => a.type === 'cat'); assert.ok(id); assert.equal(world.width, 40);
+      assert.ok(things.length === 4 && things.every((t) => Math.hypot(t.x - cat.x, t.y - cat.y) < 14), JSON.stringify([things, cat])); gardens.remove(id);
+    }
+  }],
+  ['more and less', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0);
+    for (let seed = 1; seed <= 20; seed++) {
+      const garden = { world: fromJSON(STARTERS[seed % 3]), things: [] }, rows = P.amounts(garden.world); assert.equal(rows.length, 8); assert.equal(rows.at(-1).label, 'Animals'); assert.ok(rows.every((r) => r.value >= 0 && r.value <= 7));
+      const count = (key, value) => { const id = gardens.growLike(garden, { amounts: { [key]: value }, size: 20, seed }), { world } = keep.garden(0); assert.ok(id, `${key} ${value}`); const n = key === 'creatures' ? world.actors.filter((a) => a.type === 'creature').length : world.map.filter((piece) => world.recipe[key].includes(piece)).length; gardens.remove(id); return n; };
+      for (const { key } of rows) { const [none, some, more] = [0, 2, 5].map((v) => count(key, v)); assert.equal(none, 0, `${key}, seed ${seed}`); assert.ok(more > some && some > 0, `${key}, seed ${seed}: ${some}, ${more}`); }
+    }
+  }],
+  ['a row for what there is', () => {
+    const s = site(0), keys = () => P.amounts(s.world).map((r) => r.key); assert.deepEqual(keys(), ['water', 'edge', 'grove', 'flower', 'grass', 'speck', 'rock', 'creatures']);
+    s.world.recipe.rock = []; for (const o of s.world.sprites.filter((o) => o.actor === 'creature')) P.setUse(s.garden, o.id, 'over', []);
+    assert.deepEqual(keys(), ['water', 'edge', 'grove', 'flower', 'grass', 'speck']);
+  }],
+  ['a cat can live there', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), rnd = mulberry32(7), pick = (list) => list[Math.floor(rnd() * list.length)]; let made = 0;
+    for (let k = 0; k < 100; k++) {
+      const garden = { world: fromJSON(STARTERS[k % 3]), things: [] }, { world } = garden, size = k % 2 ? 40 : 20;
+      for (const { id } of piecesOf(world)) { if (rnd() < 0.4) P.setUse(garden, id, pick(P.PIECE_USES).id, []); if (rnd() < 0.3 && !sprite(world, id).actor && P.useOf(world, id) !== 'home') P.setGrows(world, id, pick(P.PIECE_GROWS).id); }
+      const id = gardens.growLike(garden, { amounts: Object.fromEntries(P.amounts(world).map(({ key }) => [key, Math.floor(rnd() * 8)])), size, seed: k * 10 }); if (!id) continue;
+      const g = keep.garden(0).world, cat = g.actors.find((a) => a.type === 'cat'), { dist } = bfs(size, size, cat.y * size + cat.x, (i) => isOpenIdx(g, i)), reached = dist.filter((d) => d >= 0).length; made++;
+      assert.ok(cellsFor(g, 'home').length && reached >= 60, `${k}: ${reached} tiles`); assert.ok(!piecesOf(g).some((p) => P.useOf(g, p.id) === 'eat') || cellsFor(g, 'food').some((i) => dist[i] >= 0), `${k}: no bowl`); assert.equal(g.width, size); gardens.remove(id);
+    }
+    assert.ok(made > 70, `${made} of 100`);
+  }],
+  ['too full, and no room', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), garden = keep.garden(0), { world } = garden, all = P.amounts(world).filter((r) => r.key !== 'creatures');
+    const before = old(storage), full = { world: fromJSON(toJSON(world)), things: [] }; for (const { key } of all) for (const id of [...full.world.recipe[key]]) P.setUse(full, id, 'around', []);
+    assert.equal(gardens.growLike(full, { amounts: Object.fromEntries(all.map(({ key }) => [key, 7])), size: 20 }), null); assert.equal(old(storage), before, 'nothing was added');
+    storage.full(); assert.throws(() => gardens.growLike(garden, { amounts: {}, size: 20 }), /out of room/); storage.full(false); assert.equal(old(storage), before);
+    const empty = memoryStorage(), set = empty.setItem, first = createKeep(empty).garden(0); let left = 0; empty.setItem = (key, text) => { if (left-- <= 0) throw new Error('QuotaExceededError'); set(key, text); };
+    for (let n = 0; n < 60; n++) {                       // it may fail at any step
+      left = n; let made = null; try { made = openGardens(empty, createKeep(empty), 0).growLike(first, { amounts: {}, size: 20, seed: 1 }); } catch (err) { assert.match(err.message, /out of room/); }
+      const worlds = empty.keys().filter((k) => k.startsWith('garden-cat:world:')), { list } = createKeep(empty).worlds();
+      if (made) { assert.equal(worlds.length, 4); assert.equal(createKeep(empty).garden(0).id, made); return; }
+      assert.deepEqual(worlds.map((k) => k.split(':').at(-1)).sort(), list.map((w) => w.id).sort(), `after ${n} writes: no garden that is in no list`); assert.ok([0, 3, 4].includes(worlds.length), `after ${n} writes: ${worlds.length} gardens`);
+    }
+    assert.fail('it never worked');
   }],
   ['a name, and away with it', () => {
     const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), [a, b, c] = gardens.list();
