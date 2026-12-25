@@ -15,11 +15,10 @@ const ART = 16, FRAME_S = 0.4, GLIDE_S = 0.5;           // pixels in a tile's dr
 const HEART = { ...ICONS.heart, colors: { p: '#c23a2e' } };
 const SCALE = { far: 16, home: 32, near: 48, arrival: 48 };   // CSS pixels per tile, before rounding to device pixels
 
-/** Device pixels per tile. At home a garden smaller than the window in both directions is drawn at the larger scale. */
-export function tileFor({ width, height, dpr, world, zoom }) {
-  const tile = (css) => Math.max(1, Math.round(css * dpr / ART)) * ART, home = tile(SCALE.home);
-  const roomy = world.width * home < width * dpr && world.height * home < height * dpr;
-  return tile(zoom === 'home' && roomy ? SCALE.near : SCALE[zoom]);
+/** Device pixels per tile. On a computer a cat arrives at the size it has at home: there is room to see it. */
+export function tileFor({ width, height, dpr, zoom }) {
+  const computer = width >= 900 && height > 500;         // as in the styles: anything lower is a phone held sideways
+  return Math.max(1, Math.round(SCALE[zoom === 'arrival' && computer ? 'home' : zoom] * dpr / ART)) * ART;
 }
 
 /** The part of the view the paper leaves free, in device pixels. */
@@ -109,7 +108,7 @@ export function createScene(canvas, world, { day, reduced }) {
   return {
     /** @param {{width, height, dpr, zoom, inset:{top, right, bottom, left}}} next in CSS pixels; inset is what the paper covers */
     resize(next) {
-      const size = tileFor({ ...next, world }), unit = size / ART;
+      const size = tileFor(next), unit = size / ART;
       const w = Math.ceil(next.width * next.dpr / unit) + 1, h = Math.ceil(next.height * next.dpr / unit) + 1;   // one more, for moving by less than a pixel
       if (canvas.width !== w || canvas.height !== h || size !== tile) corner = null;   // a new window or scale: no gliding there
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
