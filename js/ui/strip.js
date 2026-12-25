@@ -36,9 +36,9 @@ export function createStrip(root, now = Date.now) {
   view?.addEventListener('scroll', lift);
   view?.addEventListener('resize', () => { if (lift() && root.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' }); });
 
-  let begun = false, answerAt = 0;
+  let begun = false, answerAt = 0, waits = false;          // waits: the answer stays until a page or another answer comes
   const showToday = () => { today.hidden = !begun || !page.hidden || !today.children.length; log.scrollTop = log.scrollHeight; };
-  function hush() { clearTimeout(answerAt); answer.hidden = true; prompt.hidden = !begun; }
+  function hush() { clearTimeout(answerAt); waits = false; answer.hidden = true; prompt.hidden = !begun; }
   field.addEventListener('input', hush);
 
   return {
@@ -70,17 +70,18 @@ export function createStrip(root, now = Date.now) {
     free: () => begun && !act.children.length,
     /** Show a page in place of the log and the buttons; null brings those back. @param {Node[]|null} nodes @param {string} [word] the one that opened it */
     show(nodes, word = '') {
+      if (waits) hush();
       removing(page, () => { page.replaceChildren(...nodes ?? []); page.hidden = !nodes; });
       log.hidden = !!nodes; act.hidden = !!nodes || !act.children.length; showToday();
       page.setAttribute('aria-label', word); page.scrollTop = 0;
       for (const button of words.children) button.setAttribute('aria-pressed', String(button.textContent.toLowerCase() === word));
       if (nodes && byKey) page.focus();
     },
-    /** Answer in the prompt's line, for a moment. */
-    answer(text) {
+    /** Answer in the prompt's line, for a moment. @param {string} text @param {boolean} [until] or until a page or another answer comes */
+    answer(text, until = false) {
       hush();
       answer.textContent = text; answer.hidden = false; prompt.hidden = false; aloud(text);
-      answerAt = setTimeout(hush, ANSWER_MS);
+      waits = until; if (!until) answerAt = setTimeout(hush, ANSWER_MS);
     },
     /** Show the prompt and the words. @param {string[]} list the words that are buttons; the last is the main one @param {(text:string) => void} run */
     begin(list, run) {

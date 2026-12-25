@@ -1,4 +1,4 @@
-// Send: the code large for a friend's camera, the link, and a picture of the last meeting. Save: the passport, a picture that brings the cat back.
+// Send: the code large for a friend's camera, the link, and a picture or a clip of the last meeting. Save: the passport, a picture that brings the cat back.
 
 import { download } from '../core/download.js';
 import { linkFor, PASSPORT } from '../travel/record.js';
@@ -14,25 +14,29 @@ export async function share(data, nav = navigator) {
 
 export const onPhone = () => matchMedia('(pointer: coarse)').matches;
 
-/** A PNG with a name. Nothing is said about one that can't be made until it is asked for. */
-function pngFile(name, making) {
-  const file = making.then((blob) => new File([blob], `${name.replace(/[\\/:*?"<>|]/g, '')}.png`, { type: 'image/png' }));
+/** Whether this browser may be able to make a clip. */
+export const canClip = () => typeof VideoEncoder === 'function';
+
+/** A picture or a clip with a name. Nothing is said about one that can't be made until it is asked for. @param {Promise<Blob>} making */
+export function fileOf(name, making) {
+  const file = making.then((blob) => new File([blob], `${name.replace(/[\\/:*?"<>|]/g, '')}.${blob.type.split('/')[1]}`, { type: blob.type }));
   file.catch(() => {});
   return file;
 }
 
+const PICTURE = { failed: 'The picture could not be made', held: 'Not saved? Hold the picture' };
 /**
- * A picture leaves the page, by a phone's share sheet or as a download, and the strip says so.
- * @param {Promise<File>} made
+ * A file leaves the page, by a phone's share sheet or as a download, and the strip says so.
+ * @param {File|Promise<File>} made @param {{failed: string, held: string}} says when there is none; and when a phone may not have kept it
  * @returns {Promise<'shared'|'cancelled'|'saved'|'unsure'>} unsure: a phone's download, which an app's own browser may drop
  */
-async function handOver(made, strip) {
-  const file = await made.catch(() => null);
-  if (!file) { strip.answer('The picture could not be made'); return 'unsure'; }
+export async function handOver(made, strip, { failed, held } = PICTURE) {
+  const file = await Promise.resolve(made).catch(() => null);
+  if (!file) { strip.answer(failed); return 'unsure'; }
   const sheet = onPhone() ? await share({ files: [file] }) : 'missing';
   if (sheet !== 'missing') return sheet;
   const { ok, message } = await download(file.name, file);   // ok: it was tried. No page hears whether a file arrived
-  if (ok) strip.answer(onPhone() ? 'Not saved? Hold the picture' : 'Look in your downloads'); else if (message) strip.answer(message);
+  if (ok) strip.answer(onPhone() ? held : 'Look in your downloads'); else if (message) strip.answer(message);
   return ok && !onPhone() ? 'saved' : 'unsure';
 }
 
@@ -47,7 +51,7 @@ export function sendPage({ keep, mine, strip, sim, world, day, moment, counted }
     }
   }
   /* made as soon as the page is seen: a share sheet opens only right after a tap. And once more when the meeting is at its height */
-  const make = () => pngFile(`postcard-${mine.name}`, new Promise((seen) => { setTimeout(seen, 50); }).then(() => picture({ ...moment(), world, cat: mine, day, code, site: desk.site })));
+  const make = () => fileOf(`postcard-${mine.name}`, new Promise((seen) => { setTimeout(seen, 50); }).then(() => picture({ ...moment(), world, cat: mine, day, code, site: desk.site })));
   let file = make();
   sim.on('moment', () => { if (big.isConnected) file = make(); });
   async function sendPicture() {
@@ -57,11 +61,11 @@ export function sendPage({ keep, mine, strip, sim, world, day, moment, counted }
     const made = await file.catch(() => null);
     if (made) big.replaceChildren(el('img', { src: URL.createObjectURL(made), alt: `${mine.name}, and its code` }));   // to hold a finger on
   }
-  const asPicture = act(canShare && onPhone() ? 'Send picture' : 'Save picture', sendPicture, 'plain');
+  const sendLink = act('Send link', async () => { const end = await share({ url }); if (end === 'shared') counted('sent'); else if (end === 'missing') copy(); });
+  const asPicture = act(canShare && onPhone() ? 'Send picture' : 'Save picture', sendPicture, 'plain'), asClip = canClip() ? [act('Make a clip', () => desk.run('clip'), 'plain')] : [];
   return [
     big,
-    canShare ? el('div', { className: 'three' }, act('Send link', async () => { const end = await share({ url }); if (end === 'shared') counted('sent'); else if (end === 'missing') copy(); }), asPicture, act('Copy link', copy, 'plain'))
-      : el('div', { className: 'two' }, act('Copy link', copy), asPicture),
+    el('div', { className: 'sends' }, ...canShare ? [sendLink, asPicture, ...asClip, act('Copy link', copy, 'plain')] : [act('Copy link', copy), asPicture, ...asClip]),
     field,
   ];
 }
@@ -85,7 +89,7 @@ async function passport(own, site) {
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
 export function savePage({ keep, mine, strip }, desk) {
   const card = el('img', { className: 'card', alt: `The passport of ${mine.name}` });   // a picture, so holding a finger on it saves it too
-  const file = pngFile(`passport-${mine.name}`, passport(desk.own(), desk.site));
+  const file = fileOf(`passport-${mine.name}`, passport(desk.own(), desk.site));
   file.then((made) => { card.src = URL.createObjectURL(made); }, () => {});
   async function save() {
     const end = await handOver(file, strip);

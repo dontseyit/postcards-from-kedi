@@ -1,7 +1,8 @@
 // Draws every test cat's code, and ten cats with any look and a long name, as a visit and as a passport on its black card,
 // large and at 250 px wide, and has the Mac's own QR reader read them back: node tests/tools/codes.mjs. The same ten cats
 // also send the picture of a meeting, at 1080 px, and as messengers make it: at 540 px as a bad JPEG and at 360 px. Prints
-// the hash of each test cat's code too, which tests/qr.test.mjs pins.
+// the hash of each test cat's code too, which tests/qr.test.mjs pins. In each garden a meeting is filmed as well, and the
+// reader gets three pictures of that clip.
 
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -58,7 +59,7 @@ try {
       const world = fromJSON(STARTERS[i % 3]), other = all[(i + 1) % all.length], sim = createSim(world, [{ cat, role: 'mine' }, { cat: other, role: 'guest' }], { things: thingsOf(i % 3), now: () => new Date(2026, 11, 24, i < 5 ? 13 : 23).getTime() });
       let state = null; sim.on('moment', (s) => { state = s; });
       for (let k = 0; k < 300 && !state; k++) sim.update(0.1);
-      const blob = await picture({ world, state, cat, other, day: 357, date: new Date(2026, 11, 24), code: codeCanvas({ cat }, { site: '${SITE}' }), site: '${SITE}' }), image = await createImageBitmap(blob);
+      const blob = await picture({ world, state, cat, others: [other], day: 357, date: new Date(2026, 11, 24), code: codeCanvas({ cat }, { site: '${SITE}' }), site: '${SITE}' }), image = await createImageBitmap(blob);
       const smaller = (width, type, quality) => { const c = new OffscreenCanvas(width, width * image.height / image.width), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(image, 0, 0, c.width, c.height); return c.convertToBlob({ type, quality }); };
       return [[image.width, image.height], await text(blob), await text(await smaller(540, 'image/jpeg', 0.4)), await text(await smaller(360, 'image/png'))];
     }));
@@ -66,6 +67,30 @@ try {
   made.forEach(([size, ...pictures], i) => {
     if (size.join() !== '1080,1350') throw new Error(`the picture is ${size}`);
     ['1080.png', '540.jpg', '360.png'].forEach((name, k) => { fs.writeFileSync(`shots/picture-${i}-${name}`, Buffer.from(pictures[k], 'base64')); files.push(`shots/picture-${i}-${name}`); expected.push(`${SITE.toUpperCase()}#${pack(any[i])}`); });
+  });
+  const films = await page.evaluate(`(async () => {
+    const [{ clip }, { picture }, { codeCanvas }, { createSim }, { thingsOf }, { default: STARTERS }, { fromJSON }] = await Promise.all(['/js/render/clip.js', '/js/render/picture.js', '/js/ui/kit.js', '/js/sim/sim.js', '/js/mind/things.js', '/js/content/starters.js', '/js/world/format.js'].map((f) => import(f)));
+    const text = async (blob) => (await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(blob); })).split(',')[1], out = [];
+    for (const [i, cat] of ${JSON.stringify(any.slice(0, 3))}.entries()) {
+      const world = fromJSON(STARTERS[i]), other = ${JSON.stringify(SAMPLES)}[i], sim = createSim(world, [{ cat, role: 'mine' }, { cat: other, role: 'guest' }], { things: thingsOf(i), now: () => new Date(2026, 11, 24, i ? 13 : 23).getTime() });
+      let state = null; const reel = []; sim.on('moment', (s) => { state = s; });
+      while (!state || sim.state.t < state.t + 2) { sim.update(1 / 60); reel.push(sim.state); if (reel.length > 361) reel.shift(); }
+      const o = { world, state, cat, others: [other], day: 357, date: new Date(2026, 11, 24), code: codeCanvas({ cat }, { site: '${SITE}' }), site: '${SITE}' }, from = performance.now(), blob = await clip({ ...o, reel }), ms = Math.round(performance.now() - from);
+      const video = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(blob) });
+      await new Promise((done, fail) => { video.onloadeddata = done; video.onerror = () => fail(new Error(video.error.message)); });
+      const c = new OffscreenCanvas(1080, 1350), g = c.getContext('2d', { willReadFrequently: true }), shots = [], mean = () => { const { data } = g.getImageData(560, 840, 440, 440), sum = [0, 0, 0]; data.forEach((v, k) => { if (k % 4 < 3) sum[k % 4] += v; }); return sum.map((v) => v / 440 / 440); };
+      for (const t of [0, 3, 5.9]) { await new Promise((done) => { video.onseeked = done; video.currentTime = t; }); g.drawImage(video, 0, 0); shots.push(await text(await c.convertToBlob())); }
+      const film = mean(); g.drawImage(await createImageBitmap(await picture(o)), 0, 0);
+      out.push({ ms, shots, file: await text(blob), size: [video.videoWidth, video.videoHeight, video.duration], colours: [film, mean()] });
+    }
+    return out;
+  })()`);
+  films.forEach(({ ms, shots, file, size: [w, h, seconds], colours: [film, still] }, i) => {
+    const off = Math.max(...film.map((v, k) => Math.abs(v - still[k]))), bytes = Buffer.from(file, 'base64');
+    console.log(`clip ${i}: ${w} × ${h}, ${seconds.toFixed(2)} s, ${Math.round(bytes.length / 1024)} KB, made in ${ms} ms, its code's colours at most ${off.toFixed(1)} from the picture's`);
+    if (w !== 1080 || h !== 1350 || seconds < 5.9 || seconds > 6.1 || off > 6) throw new Error('this clip is not as it should be');
+    fs.writeFileSync(`shots/clip-${i}.mp4`, bytes);
+    shots.forEach((shot, k) => { fs.writeFileSync(`shots/clip-${i}-${k}.png`, Buffer.from(shot, 'base64')); files.push(`shots/clip-${i}-${k}.png`); expected.push(`${SITE.toUpperCase()}#${pack(any[i])}`); });
   });
 } finally { await browser.close(); }
 

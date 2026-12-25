@@ -21,7 +21,7 @@ const [KEDI, BONCUK, DUMAN] = SAMPLES;
 const HANDS = `Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { globalThis.copied = text; } } });
   Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => { globalThis.shared = data.url ?? data.files?.map((f) => f.name).join(); globalThis.sharedFile = data.files?.[0]; if (globalThis.sheet) throw Object.assign(new Error(), { name: globalThis.sheet }); } });`;
 const FULL_LATER = `try { if (localStorage.getItem('full')) { ${NO_STORAGE} } } catch {}`;
-const [LINK, PICTURE, COPY] = [1, 2, 3].map((n) => `.three .act:nth-child(${n}) button`);
+const [LINK, PICTURE, CLIP, COPY] = [1, 2, 3, 4].map((n) => `.sends .act:nth-child(${n}) button`);
 const STORED = `JSON.parse(localStorage.getItem('kedi:me')).cats`;
 const { check, end } = checks(), browser = await open(), next = `${browser.url}?debug`;
 fs.mkdirSync('shots', { recursive: true });
@@ -124,7 +124,7 @@ async function trouble() {
 
   const plain = await browser.page({ before: `${owning(KEDI)}\nfor (const what of ['share', 'clipboard']) Object.defineProperty(navigator, what, { value: undefined });` });
   await plain.go(next); await plain.until(READY); await word(plain, 'Send');
-  check('no share sheet: the link to copy, and a picture to save', (await plain.evaluate(`[...${PAGE}.querySelectorAll('button')].map((b) => b.textContent).join()`)) === 'Copy link,Save picture');
+  check('no share sheet: the link to copy, and a picture to save', (await plain.evaluate(`[...${PAGE}.querySelectorAll('button')].map((b) => b.textContent).join()`)) === 'Copy link,Save picture,Make a clip');
   await plain.tap('.page .act button');
   check('no clipboard: the link to copy by hand', await plain.until(`document.activeElement.className === 'link' && document.activeElement.value.includes('#')`, 2));
   check('plain http: no page error', !plain.errors.length, plain.errors.join('\n'));
@@ -232,7 +232,7 @@ const SAME_GARDEN = `(async () => {
   const [{ picture }, { codeCanvas }, { default: STARTERS }, { fromJSON }, { dayOf }] = await Promise.all(['/js/render/picture.js', '/js/ui/kit.js', '/js/content/starters.js', '/js/world/format.js', '/js/travel/record.js'].map((f) => import(f)));
   const { mine, guests } = kedi.arrival, site = location.origin + '/', code = codeCanvas({ cat: mine }, { site });
   const garden = async (blob) => { const c = new OffscreenCanvas(1080, 600), g = c.getContext('2d'); g.drawImage(await createImageBitmap(blob), 0, 0); return g.getImageData(0, 0, 1080, 600).data; };
-  const [a, b] = await Promise.all([await picture({ world: fromJSON(STARTERS[mine.style]), state: noted, cat: mine, other: guests.at(-1), day: dayOf(), date: new Date(), code, site }), sharedFile].map(garden));
+  const [a, b] = await Promise.all([await picture({ world: fromJSON(STARTERS[mine.style]), state: noted, cat: mine, others: [guests.at(-1)], day: dayOf(), date: new Date(), code, site }), sharedFile].map(garden));
   return a.every((v, i) => v === b[i]);
 })()`;
 /** The picture of the meeting, through a share sheet that takes it, is closed, refuses, or isn't there. */
@@ -262,12 +262,107 @@ async function postcard() {
   await p.close();
 
   const desk = await browser.page({ width: 1440, height: 900, dpr: 1, before: `${owning(DUMAN)}\n${FILES}\nObject.defineProperty(navigator, 'share', { value: undefined });` });
-  await desk.go(next); await desk.until(READY); await word(desk, 'Send'); await desk.tap('.two .act:nth-child(2) button');
+  await desk.go(next); await desk.until(READY); await word(desk, 'Send'); await desk.tap(PICTURE);
   check('a computer: it is downloaded', await desk.until(`canDownload.join() === 'postcard-Duman.png' && ${ANSWER} === 'Look in your downloads'`, 5), await desk.evaluate(ANSWER));
-  await desk.evaluate(`HTMLCanvasElement.prototype.toBlob = function (done) { done(null); }`); await desk.press('Escape'); await word(desk, 'Send'); await desk.tap('.two .act:nth-child(2) button');
+  await desk.evaluate(`HTMLCanvasElement.prototype.toBlob = function (done) { done(null); }`); await desk.press('Escape'); await word(desk, 'Send'); await desk.tap(PICTURE);
   check('no room for a picture: it says so', await desk.until(`${ANSWER} === 'The picture could not be made'`, 5), await desk.evaluate(ANSWER));
   check('postcard on a computer: no page error', !desk.errors.length, desk.errors.join('\n'));
   await desk.close();
+}
+
+/** Every encoder a page starts, noted. globalThis.breakAt: the picture at which the phone takes it away; globalThis.unable: it can't do this size. */
+const ENCODERS = `{ const Real = VideoEncoder; globalThis.encoders = []; globalThis.VideoEncoder = class extends Real {
+  static isConfigSupported = async (c) => (globalThis.unable ? { supported: false } : Real.isConfigSupported(c));
+  constructor(o) { super(o); this.failing = o.error; this.count = 0; encoders.push(this); }
+  encode(...all) { if (++this.count === globalThis.breakAt) { super.close(); this.failing(new DOMException('taken away', 'QuotaExceededError')); } else super.encode(...all); }
+}; }`;
+const buttons = `[...document.querySelectorAll('.sends button')].map((b) => b.textContent).join()`;
+/** How far the garden in the shared clip, at a moment of the garden, is from a picture of that moment and of now: the mean over all its pixels. */
+const FROM_PICTURE = `(async () => {
+  const [{ picture }, { codeCanvas }, { default: STARTERS }, { fromJSON }, { dayOf }] = await Promise.all(['/js/render/picture.js', '/js/ui/kit.js', '/js/content/starters.js', '/js/world/format.js', '/js/travel/record.js'].map((f) => import(f)));
+  const { mine, guests } = kedi.arrival, site = location.origin + '/', code = codeCanvas({ cat: mine }, { site }), c = new OffscreenCanvas(1080, 600), g = c.getContext('2d', { willReadFrequently: true });
+  const video = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(sharedFile) }); await new Promise((done) => { video.onloadeddata = done; });
+  await new Promise((done) => { video.onseeked = done; video.currentTime = noted.t - kedi.moment().reel[0].t; }); g.drawImage(video, 0, 0); const film = g.getImageData(0, 0, 1080, 600).data;
+  const off = async (state) => { g.drawImage(await createImageBitmap(await picture({ world: fromJSON(STARTERS[mine.style]), state, cat: mine, others: [guests.at(-1)], day: dayOf(), date: new Date(), code, site })), 0, 0); return g.getImageData(0, 0, 1080, 600).data.reduce((sum, v, i) => sum + Math.abs(v - film[i]), 0) / film.length; };
+  return [await off(noted), await off(kedi.sim.state)];
+})()`;
+/** A clip of the last meeting, made, shown and sent. */
+async function film() {
+  const start = async (before = '', options = {}) => {   // a page after its meeting, seven seconds past the height
+    const p = await browser.page({ ...options, before: `${owning(KEDI)}\n${PUMP}\n${ENCODERS}\n${before}` });
+    await p.go(`${next}#${pack(BONCUK)}`); await p.until('globalThis.kedi'); await p.evaluate(`kedi.sim.on('moment', (state) => { globalThis.noted = state; }); pump(2, 16)`);
+    await p.until(`document.querySelector('link[href$="css/pages.css"]')`);
+    await p.evaluate(`for (let k = 0; k < 40 * 60 && !globalThis.noted; k++) pump(1, 1000 / 60); pump(420, 1000 / 60)`); await p.until(WORDS, 3);
+    return p;
+  };
+  const FILM = `document.querySelector('.page video')`, shown = `${OPEN} === 'clip' && ${FILM}?.readyState >= 2`, idle = `encoders.every((e) => e.state === 'closed')`;
+  const p = await start(`${HANDS}\n${FILES}`);
+  await word(p, 'Send'); await sleep(200);
+  check('Send: four ways to send', (await p.evaluate(buttons)) === 'Send link,Send picture,Make a clip,Copy link', await p.evaluate(buttons));
+  check('and no clip is begun, nor its code loaded', !(await p.evaluate(`encoders.length || performance.getEntriesByType('resource').some((r) => /clip/.test(r.name))`)));
+  await p.tap(CLIP); check('it says that it is at work', await p.until(`${ANSWER} === 'Making the clip'`, 2), await p.evaluate(ANSWER));
+  check('then the clip is there', await p.until(shown, 15), await p.evaluate(ANSWER)); check('and the prompt is free again', !(await p.evaluate(ANSWER)));
+  const [muted, loop, inline, controls, label, size] = await p.evaluate(`(({ muted, loop, playsInline, controls, ariaLabel, videoWidth, videoHeight }) => [muted, loop, playsInline, controls, ariaLabel, videoWidth + '×' + videoHeight])(${FILM})`);
+  check('it plays by itself, without a sound, again and again', muted && loop && inline && controls && await p.until(`!${FILM}.paused && ${FILM}.currentTime > 0.1`, 3), [muted, loop, inline, controls].join()); check('a screen reader hears what it is', label === 'A clip of Kedi and Boncuk' && size === '1080×1350', `${label}, ${size}`);
+  await p.shot('shots/loop-clip.png');
+  await p.tap('.page .act button'); check('Send clip shares the clip alone', await p.until(`globalThis.shared === 'clip-Kedi.mp4' && sharedFile.type === 'video/mp4'`, 3), await p.evaluate('globalThis.shared'));
+  const [then, now] = await p.evaluate(FROM_PICTURE); check('it shows the height of the meeting, not the garden as it is now', then < 6 && now > then * 1.5, `${then.toFixed(1)} from the height, ${now.toFixed(1)} from now`);
+  await p.evaluate(`globalThis.shared = ''; globalThis.sheet = 'AbortError'`); await p.tap('.page .act button'); await p.until('globalThis.shared', 2); await sleep(100);
+  check('closing the share sheet is not an error, and nothing is downloaded', !(await p.evaluate(ANSWER)) && !(await p.evaluate('canDownload.length')), await p.evaluate(ANSWER));
+  await p.evaluate(`globalThis.sheet = 'NotAllowedError'`); await p.tap('.page .act button'); check('a refused share: it is downloaded', await p.until(`canDownload.join() === 'clip-Kedi.mp4' && ${ANSWER} === 'Look in your downloads'`, 3), await p.evaluate(ANSWER));
+
+  await word(p, 'Send'); await p.evaluate(`globalThis.breakAt = 50`); await p.tap(CLIP);
+  check('the phone takes the encoder away: it says so, and Send stays', await p.until(`${ANSWER} === 'The clip could not be made'`, 10) && (await p.evaluate(OPEN)) === 'send' && await p.evaluate(idle), `${await p.evaluate(ANSWER)}, ${await p.evaluate(OPEN)}`);
+  await p.evaluate(`globalThis.breakAt = 0; globalThis.unable = true`); await sleep(100); await p.tap(CLIP); check('an encoder that can do less: the same', await p.until(`${ANSWER} === 'The clip could not be made'`, 5) && await p.evaluate(idle), await p.evaluate(ANSWER));
+  await p.evaluate(`globalThis.unable = false; encoders.length = 0`); await p.tap(CLIP); await p.tap(CLIP); check('the next try works, and two taps make one clip', await p.until(shown, 15) && (await p.evaluate(`encoders.length === 1 && ${idle}`)), await p.evaluate('encoders.length'));
+  await word(p, 'Send'); await p.evaluate(`encoders.length = 0`); await p.tap(CLIP); await p.until('encoders.length', 3); await word(p, 'Cat');
+  check('another page opened meanwhile stays, and nothing is said', await p.until(`encoders.length && ${idle}`, 15) && (await sleep(300), await p.evaluate(OPEN)) === 'cat' && !(await p.evaluate(ANSWER)), `${await p.evaluate(OPEN)}, ${await p.evaluate(ANSWER)}`);
+  await type(p, 'clip'); check('typed, it is the same clip', await p.until(shown, 15));
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390], [1280, 800]]) {
+    await p.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: width < 900 }); await sleep(200);
+    const at = `at ${width}×${height}`, fits = (what) => p.evaluate(`(() => { const g = ${PAGE}, box = g.getBoundingClientRect(), s = document.querySelector('.paper').getBoundingClientRect(), r = document.querySelector('${what}').getBoundingClientRect(), b = [...g.querySelectorAll('button')].at(-1).getBoundingClientRect(); return { sky: Math.max(s.top, s.left), scroll: g.scrollHeight - g.clientHeight, wide: g.scrollWidth - g.clientWidth, shape: r.width / r.height, width: r.width, below: Math.max(r.bottom, b.bottom) - box.bottom }; })()`);
+    const good = ({ sky, scroll, wide, below }) => sky >= 130 && scroll <= 0 && wide <= 0 && below <= 0.5;
+    let f = await fits('.page video'); check(`the clip ${at}: all of it and its button in sight`, good(f) && Math.abs(f.shape - 0.8) < 0.01 && f.width >= 120, JSON.stringify(f)); await p.shot(`shots/loop-clip-${width}.png`);
+    await word(p, 'Send'); await sleep(200); f = await fits('.big canvas'); check(`Send ${at}: the code and all four buttons`, good(f) && f.width >= 170, JSON.stringify(f)); await p.shot(`shots/loop-send-${width}.png`);
+    await type(p, 'clip'); await p.until(shown, 15); await sleep(100);
+  }
+  check('film: no page error', !p.errors.length, p.errors.join('\n')); await p.close();
+
+  const [still, old, desk] = await Promise.all([start('', { reduced: true }), start(`delete globalThis.VideoEncoder;\n${HANDS}`), start(`${FILES}\nObject.defineProperty(navigator, 'share', { value: undefined });`, { width: 1440, height: 900, dpr: 1 })]);
+  await type(still, 'clip'); await still.until(shown, 20); await sleep(300); check('reduced motion: it waits to be started', await still.evaluate(`${FILM}.paused && ${FILM}.controls`));
+  await word(old, 'Send'); await sleep(200); check('a browser without an encoder: Send as it was', (await old.evaluate(buttons)) === 'Send link,Send picture,Copy link', await old.evaluate(buttons));
+  await type(old, 'help'); await old.until(`${OPEN} === 'help'`, 3); check('help has no clip there', !(await old.evaluate(`[...document.querySelectorAll('.tags button')].some((b) => b.textContent === 'clip')`)));
+  await type(old, 'clip'); check('and the word is answered', await old.until(`${ANSWER} === "This browser can't make clips"`, 2) && (await old.evaluate(OPEN)) === 'help', await old.evaluate(ANSWER));
+  await word(desk, 'Send'); await sleep(200); check('a computer: three ways', (await desk.evaluate(buttons)) === 'Copy link,Save picture,Make a clip', await desk.evaluate(buttons)); await desk.shot('shots/loop-send-computer.png');
+  await desk.tap('.sends .act:nth-child(3) button'); await desk.until(shown, 15); await desk.tap('.page .act button');
+  check('Save clip downloads it', await desk.until(`canDownload.join() === 'clip-Kedi.mp4' && ${ANSWER} === 'Look in your downloads'`, 3) && (await desk.evaluate(`document.querySelector('.page .act button').textContent`)) === 'Save clip', await desk.evaluate(ANSWER));
+  for (const q of [still, old, desk]) { check('film elsewhere: no page error', !q.errors.length, q.errors.join('\n')); await q.close(); }
+}
+
+/** The frames of a page in the hand of the check: pump(n, ms) draws n of them, so many ms apart. */
+const PUMP = `{ let waiting = [], at = performance.now(); globalThis.requestAnimationFrame = (fn) => waiting.push(fn); globalThis.pump = (n, ms) => { while (n--) { at += ms; const now = waiting; waiting = []; now.forEach((fn) => fn(at)); } }; }`;
+/** What the page keeps for a clip. */
+async function reel() {
+  const p = await browser.page({ before: `${owning(KEDI)}\n${PUMP}` }), kept = () => p.evaluate(`(() => { const { reel, state } = kedi.moment(), t = reel.map((s) => s.t); return { n: t.length, long: t.at(-1) - t[0], end: t.at(-1), widest: Math.max(...t.slice(1).map((v, i) => v - t[i])), now: kedi.sim.state.t, height: state.t }; })()`), show = (r) => JSON.stringify(r);
+  await p.go(`${next}#${pack(BONCUK)}`); await p.until('globalThis.kedi');
+  await p.evaluate(`kedi.sim.on('moment', () => { globalThis.noted = true; }); pump(2, 16)`);
+  await p.evaluate(`for (let k = 0; k < 40 * 60 && !globalThis.noted; k++) pump(1, 1000 / 60)`); let r = await kept();
+  check('at the height of a meeting: a clip of the seconds before it', r.end >= r.height - 0.05 && r.long > 5.9 && r.long <= 6.01, show(r));
+  await p.evaluate('pump(150, 1000 / 60)'); r = await kept();
+  check('later: four seconds before the height and two after it', Math.abs(r.end - r.height - 2) < 0.06 && r.long > 5.9 && r.long <= 6.01 && r.now > r.end + 0.4, show(r));
+  await p.close();
+
+  const alone = await browser.page({ before: `${owning(KEDI)}\n${PUMP}` });
+  await alone.go(next); await alone.until('globalThis.kedi');
+  const look = () => alone.evaluate(`(() => { const t = kedi.moment().reel.map((s) => s.t); return { n: t.length, long: t.at(-1) - t[0], end: t.at(-1), widest: Math.max(...t.slice(1).map((v, i) => v - t[i])), now: kedi.sim.state.t }; })()`);
+  await alone.evaluate('pump(120 * 120, 1000 / 120)'); r = await look();
+  check('two minutes at 120 frames a second: still six seconds, 30 a second', r.n <= 187 && r.n >= 170 && r.long > 5.9 && r.long <= 6.01 && r.widest < 0.05 && r.now - r.end < 0.05, show(r));
+  await alone.evaluate(`kedi.sim.pause(true); pump(600, 1000 / 60)`); const still = await look();
+  check('a paused garden adds nothing', still.n === r.n && still.end === r.end, show(still));
+  await alone.evaluate(`kedi.sim.pause(false); pump(600, 1000 / 24)`); r = await look();
+  check('a slow screen: every frame of it', r.n > 140 && r.n < 150 && r.long <= 6.01, show(r));
+  check('reel: no page error', !p.errors.length && !alone.errors.length, [...p.errors, ...alone.errors].join('\n'));
+  await alone.close();
 }
 
 const cleared = `location.hash === '' && globalThis.kedi`;
@@ -772,12 +867,12 @@ async function sizes() {
       await sleep(250);
       const [wide, sky, foot] = await p.evaluate(`(() => { const s = document.querySelector('.paper'), g = ${PAGE}, r = s.getBoundingClientRect(); return [Math.max(document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth, g.scrollWidth - g.clientWidth), Math.max(r.top, r.left), document.querySelector('[data-words]').getBoundingClientRect().bottom - innerHeight]; })()`);
       check(`${label} at ${width}×${height}: fits, with garden left`, wide <= 0 && sky >= 130 && foot <= 0, [wide, sky, foot].join());
-      const over = await p.evaluate(`[...${PAGE}.children].filter((n, i, all) => i && n.getBoundingClientRect().top < all[i - 1].getBoundingClientRect().bottom - 0.5).map((n) => n.textContent).join()`);
+      const over = await p.evaluate(`(() => { const all = [...${PAGE}.children].map((n) => [n, n.getBoundingClientRect()]).filter(([, r]) => r.width && r.height); return all.flatMap(([n, a], i) => all.slice(i + 1).filter(([, b]) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5).map(([m]) => (n.className || n.tagName) + ' and ' + (m.className || m.tagName))).join(); })()`);
       check(`${label} at ${width}×${height}: nothing lies on anything else`, !over, over);
       if (label === 'Send') {
         const hidden = await p.evaluate(`(() => { const c = document.querySelector('.big canvas').getBoundingClientRect(), g = ${PAGE}.getBoundingClientRect(); return [g.top - c.top, c.bottom - g.bottom, 170 - c.width]; })()`);
         check(`Send at ${width}×${height}: the whole code is in sight, 170px or more`, hidden.every((v) => v <= 0), hidden.join());
-        if (height > 500) check(`Send at ${width}×${height}: and every button`, await p.evaluate(`document.querySelector('.three').getBoundingClientRect().bottom <= ${PAGE}.getBoundingClientRect().bottom + 0.5`));
+        check(`Send at ${width}×${height}: and every button`, await p.evaluate(`document.querySelectorAll('.sends button').length === 4 && document.querySelector('.sends').getBoundingClientRect().bottom <= ${PAGE}.getBoundingClientRect().bottom + 0.5`));
       }
       await p.shot(`shots/loop-${label.toLowerCase().split(' ')[0]}-${width}.png`);
     }
@@ -785,6 +880,6 @@ async function sizes() {
   }));
 }
 
-const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, pieces, oldPlayers, friends, postcard, sizes].filter((part) => !only || part.name === only);
+const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, pieces, oldPlayers, friends, postcard, reel, film, sizes].filter((part) => !only || part.name === only);
 try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();

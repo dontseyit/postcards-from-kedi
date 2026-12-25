@@ -32,9 +32,18 @@ const own = keep.me().cats.find(({ cat }) => cat.id === mine.id), needs = needsN
 const since = own?.rest?.at ?? now, greets = !staged && !asked && now - since >= AWAY.greetAfter * 1000;
 let bond = own?.life.bond ?? 0;
 const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, bond: () => bond, greets, waits, things: garden.things, spots: garden.spots, meeting: staged ? past.n : null });
-let height = null;                                       // the last meeting at its best, for the picture
-sim.on('moment', (state) => { height = { state, other: visitor, date: new Date() }; });
-const moment = () => height ?? { state: sim.state, other: guests.at(-1) ?? null, date: new Date() };
+let height = null;                                       // the last meeting at its best, for the picture and the clip
+sim.on('moment', (state) => { height = { state, others: [visitor], date: new Date(), reel: null }; });
+const FILM = { long: 6, after: 2 };                      // seconds of the garden in a clip, and how many of them come after the height
+let reel = [];
+/** Keep what was drawn, about 30 times in a second of the garden's own time, which stands still while it is paused. */
+function film(state) {
+  if (reel.length && state.t - reel.at(-1).t < 1 / 31) return;
+  reel.push(state);
+  while (state.t - reel[0].t > FILM.long) reel.shift();
+  if (height && !height.reel && state.t >= height.state.t + FILM.after) height.reel = [...reel];
+}
+const moment = () => ({ ...height ?? { state: sim.state, others: guests.slice(-1), date: new Date() }, reel: height?.reel ?? reel });
 sim.on('over', ({ outcome }) => { if (isHere(keep, visitor.id, day)) befriend(keep, mine.id, visitor, outcome, day); });
 const ground = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(ground.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -175,7 +184,7 @@ function frame(at) {
   requestAnimationFrame(frame);   // before the rest, so one bad frame never stops the garden
   const dt = Math.max(0, at - last) / 1000;
   last = at; letGo();
-  try { sim.update(dt); scene.draw(sim.state, dt); } catch (err) { if (!failed) { failed = true; console.error(err); } }
+  try { sim.update(dt); const { state } = sim; scene.draw(state, dt); film(state); } catch (err) { if (!failed) { failed = true; console.error(err); } }
 }
 /** Loaded or not: a page without its styles is still better than none. */
 const styles = (name) => new Promise((done) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL(`../css/${name}.css`, import.meta.url), onload: done, onerror: done })); });
@@ -193,7 +202,7 @@ requestAnimationFrame((at) => {
 if (saved && news && !asked) cleanAddress();   // the visit is stored; keep the link while it isn't, or while a passport waits for its answer
 addEventListener('hashchange', () => location.reload());
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // brought back as it was, while another tab may have changed the garden
-if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival, garden, keep };
+if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival, garden, keep, moment };
 
 greet();
 fit();   // the first picture; last, so everything else is in place if it fails

@@ -6,7 +6,7 @@ import { change, markOffered, offerPassport } from '../keep/mine.js';
 import { todayBlocks } from './todaypage.js';
 import { catPage } from './catpage.js';
 import { drawPage, createUndo } from './drawpage.js';
-import { sendPage, savePage } from './sendpage.js';
+import { sendPage, savePage, canClip } from './sendpage.js';
 import { quoted } from './kit.js';
 import { catsPage, visitorsPage, bringPage, forgetPage, aboutPage, helpPage } from './lists.js';
 
@@ -14,6 +14,12 @@ const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Tr
 /** The pages about the garden, with all that can change a world: most visits don't need them. */
 const late = (page) => (...all) => import('./gardenpages.js').then((pages) => pages[page](...all));
 const piecePage = (...all) => import('./piecepage.js').then((page) => page.piecePage(...all));
+/** It takes a moment, so it says so; the page that is open stays until the clip is there. */
+async function clipPage(app, desk) {
+  if (!canClip()) { app.strip.answer("This browser can't make clips"); return undefined; }
+  app.strip.answer('Making the clip', true);
+  return (await import('./clippage.js')).clipPage(app, desk);
+}
 
 /**
  * Every word and the page it opens. A page is made anew each time: (app, desk, what followed the word) → its nodes, or a promise of them, or null to show the log. A promise of undefined changes nothing.
@@ -27,6 +33,7 @@ export const WORDS = {
   draw: (app, desk, rest) => (rest ? piecePage : drawPage)(app, desk, rest),
   colours: (app, desk) => piecePage(app, desk, '', 'Colours'),
   send: sendPage,
+  clip: clipPage,
   cats: catsPage,
   visitors: visitorsPage,
   worlds: late('worldsPage'),
@@ -37,7 +44,7 @@ export const WORDS = {
   bring: bringPage,
   'forget everything': forgetPage,
   about: aboutPage,
-  help: (app, desk) => helpPage({ ...ACTS, ...WORDS })(app, desk),
+  help(app, desk) { const { clip, ...rest } = WORDS; return helpPage({ ...ACTS, ...rest, ...canClip() && { clip } })(app, desk); },
 };
 
 /** What happens in the garden on a word, and the answer to it: (app) → text. No page opens, and an open one closes: the garden is what there is to see. */
@@ -75,8 +82,8 @@ export function lateShow(show, fail) {
 }
 
 /**
- * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, other: import('../travel/record.js').Cat|null, date: Date}, counted: (event: string) => void}} app
- *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is. counted: for the owner's counts
+ * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, others: import('../travel/record.js').Cat[], date: Date, reel: object[]}, counted: (event: string) => void}} app
+ *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is, and in reel the seconds around it. counted: for the owner's counts
  */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
