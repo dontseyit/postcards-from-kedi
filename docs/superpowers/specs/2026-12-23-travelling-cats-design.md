@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. All six steps are built, reviewed and merged into local `main` (25 December 2026). With step 5 the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
+23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 6 are built, reviewed and merged into local `main` (25 December 2026). Step 7, the newcomer's start, was asked for by the owner after trying the game on a computer, and approved the same day; it is not built yet. With step 5 the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
 
 ## 1. What this is and why
 
@@ -45,18 +45,21 @@ The current game works, but nothing in it gives you a reason to show it to someo
 |---|---|---|
 | Interface | A handheld display; B black-and-white desktop with windows; **C paper strip** | **C.** Colour garden, with one strip of paper that holds everything else |
 | Drawing the cat | **Ten body parts plus a small mark** (41×41 to 45×45 code); free pixels that stay at home; free pixels that travel by link only | **Parts plus a mark.** What you make is always what your friend sees |
+| A newcomer's start | An explanation in the corner strip; a guided tour with arrows; **a welcome in the middle of the screen, then making the cat in two steps** | **The welcome.** Newcomers look at the middle and miss the corner; tours are clicked away, and the old game's was dropped |
 | Building | **New app beside the live one**; refactor the live game in steps; rewrite everything | **New app beside the live one.** The QR, map, navigation and storage code is sound and stays. The cat's ownership, the simulation and the screens are what hold the game back |
 
 Refactoring in steps would let players see progress sooner, but every step would have to keep the old screens and the one-cat rules working. Rewriting everything would throw away tested code for no visible gain.
 
 ## 5. The cats
 
-**Every cat is unique and belongs to its player.** Kedi is the original name: every new cat is called Kedi until its owner renames it. There is no host cat and no special Kedi character. The brand stays Postcards from Kedi. This replaces the earlier decision that Kedi is the only cat and cannot be renamed.
+**In this world every cat is a Kedi** (the owner, 25 December 2026): it is what all of them are called, not one cat. It can be said like "Jedi", but the game has nothing to do with Star Wars and never hints at it. The welcome and About say it in one sentence.
+
+**Every cat is unique and belongs to its player.** Kedi is also the first name: every new cat is called Kedi until its owner renames it. There is no host cat and no special Kedi character. The brand stays Postcards from Kedi. This replaces the earlier decision that Kedi is the only cat and cannot be renamed.
 
 **Where a first cat comes from**
 
 - *After a scan:* a kitten that takes after the visiting cat. About half of its look comes from the visitor and the rest is random. Its traits land within two steps of the visitor's. The visitor is recorded as its parent.
-- *Without a scan:* a kitten with a random look and random traits, and no parent.
+- *Without a scan:* the original white Kedi, the same look for everybody, with traits and a habit by chance, and no parent. It is there to be changed: a newcomer makes it their own before anything else (section 7). If they scan a friend's code before that, a kitten that takes after the visitor takes its place.
 - *From two cats, once there is one:* when my cat and a visitor, both grown, have cuddled or played, a kitten comes along after their story and sits down between them. It takes after both: coat and outline from one, markings and light colour from the other, each body part, the pattern and the habit from one of the two, the traits in between. The two are recorded as its parents. It isn't born, it comes; relatives are no exception. "Keep this kitten" adds it to my cats, asleep, and the one that is out stays out. One that isn't kept is gone the next day. The same two cats always bring the same kitten, so each pair has one on each device, and the friend's is a littermate.
 - Random colours come from a curated list of about 24 good coats, so no kitten is ugly.
 
@@ -138,7 +141,7 @@ If anything fails, the page behaves as if there were no scan, and the strip says
 
 ### How long a visit lasts
 
-- An arrival is stored as soon as the link is read, with the kitten it brought. If the page reloads before "Keep this kitten", the same two cats are there again.
+- An arrival is stored as soon as the link is read, with the kitten it brought. If the page reloads before the kitten is somebody's, the same two cats are there again. Until then it counts as born today.
 - A visitor stays until the end of the local day, or until the player sends it home. There is room for two. A third takes the place of the one that came first.
 - The visitor joins the friends list when its first meeting ends.
 - `visitors` lists them, each with "Send home" and "Forget". Forget also removes the cat from the friends list, which matters if someone gives a cat a rude name.
@@ -147,8 +150,8 @@ If anything fails, the page behaves as if there were no scan, and the strip says
 
 Safari deletes a site's storage after seven days of use without a visit. A home-screen app on iPhone starts with empty storage, and a scanned code opens in the browser, not in that app.
 
-- **The passport.** A picture of the cat's code to keep, offered once the cat has been changed and again three days later if it was ignored, and always available as `save`. A change after saving makes the picture an old one, so a new one is offered. Scanning it restores the cat, its bond and its gifts. It is a black card, so it can't be taken for a visit code, and says "Keep this one to yourself".
-- **Every arrival works with no stored cat.** An owner who lands in the wrong browser sees one quiet line: "Already have a cat? Bring it here."
+- **The passport.** A picture of the cat's code to keep, offered once the cat has been changed and its first steps are over (section 7), again three days later if it was ignored, and always available as `save`. A change after saving makes the picture an old one, so a new one is offered. Scanning it restores the cat, its bond and its gifts. It is a black card, so it can't be taken for a visit code, and says "Keep this one to yourself".
+- **Every arrival works with no stored cat.** An owner who lands in the wrong browser sees one quiet button: "I already have a cat".
 - **We don't promote the iPhone home screen** unless the device tests in section 12 change the picture.
 
 ## 7. The interface: one strip of paper
@@ -181,7 +184,7 @@ The working mockup is `.claude/redesign/mockups/c.html` on the owner's machine. 
 | Lines | 1px dashed rules, 1px dotted leaders |
 | Controls | 32 to 36px tall on phones, 24 to 26px with a mouse; the touch area grows to 44px where it doesn't overlap another |
 | Motion | new lines feed in over 240ms in five steps; press 90ms; underline 150ms; none under reduced motion |
-| Garden scale | whole multiples only: 32px tiles at home (about 12 across a phone), 48px on arrival and when zoomed; if the world is smaller than the view, the next scale up |
+| Garden scale | whole multiples only: 32px tiles at home (about 12 across a phone), 48px on arrival and when zoomed. On a computer, from 900px wide, arrival is 32px too: larger looked bulky (the owner, 25 December 2026). A garden smaller than the window lies in the middle of plain ground |
 
 ### Words
 
@@ -210,12 +213,13 @@ Every command is a word. The common ones are always on the strip as buttons. All
 | worlds, grow, export, import | your gardens, growing another one like this, and files |
 | pause, forget everything | the second asks first |
 | about | what this is, where a cat lives, credits; also what is counted, once something is |
+| welcome | the first screen, to read again |
 
 An unknown word prints one line suggesting `help`.
 
 ### Pages of the strip
 
-- **Arrival.** Who came, what the two cats do, then one button. For a newcomer: "Keep this kitten". For an owner: "Send yours back". No prompt and no words until then. An owner who opens the page again on the same day has the words at once.
+- **Arrival.** Who came, what the two cats do, then one button. For an owner: "Send yours back". For a newcomer, once the two have met, two sentences say who came and that the kitten can be theirs, and the button is "Make it your cat"; below it "What is this?", which opens the welcome, and "I already have a cat". No prompt and no words until then. An owner who opens the page again on the same day has the words at once.
 - **Today.** Needs, what the cat may do next (desktop only), a chart of the day, the log.
 - **Cat.** The code at 172px, then name, traits as seven-step bars and habit, all editable, then how close you are, its family, the gifts and Send. Pressing the code shows it at full size for a friend's camera.
 - **Family.** One cat in the middle, with its name and the day it was born. Above it the two it takes after, below it all I know that take after it. Tap one and it stands in the middle. One of mine can be renamed and let out here. A parent I never met is "A cat you don't know". Nothing about families is stored: each cat carries the short ids of its parents.
@@ -224,6 +228,19 @@ An unknown word prints one line suggesting `help`.
 - **Build.** Every piece of the garden, also the hut, the bowl and the animals, and the things that can lie in it, called what the garden calls them: a willow is no pine. A tap places one, a drag moves the view, Undo goes back 50 steps. The strip stays open while you do it. The list scrolls by itself. Pointing at a tile needs a finger or a mouse. At most 30 animals live in a garden.
 - **Piece.** Opened from Build with "Draw it" or "New". Three tabs: Pixels (with up to 64 pictures that follow each other), Colours, and Use, where one question decides what a piece is: what does the cat do with it? A piece changes everywhere in this garden at once, and the page says so. A use is refused while a cat is in the way. What lies in the garden (fish, yarn, rock, stump, flowerpot) is the game's own and can't be drawn.
 - **Grow.** Another garden like this one, with its pieces and colours and the amounts you choose. The open one never changes.
+
+### A newcomer's start
+
+Somebody who has never seen the game must understand three things before they decide anything: this is a cat of their own, it lives in a garden they can build, and it travels to friends. Nobody is asked to keep or send a cat they haven't made yet. (The owner's words, 25 December 2026: it wasn't clear what the application is, what "keep" means, or why "Send" came before they had worked on their cat.)
+
+1. **Welcome.** Without a scan the garden comes first, with Kedi in it, and a moment later the paper, in the middle of the screen: "Postcards from Kedi", what a Kedi is and where yours lives, and three rows with a picture each: make your cat, give it a garden, send it to a friend. "Make your cat" is red, "I already have a cat" is quiet. After a scan nothing stands between the scan and the cats: the welcome waits behind "What is this?".
+2. **Make your cat, 1 of 2.** Its name, "Surprise me" for a look by chance (after a scan it still takes after the visitor), and everything the Draw page has. The cat in the garden changes as they draw.
+3. **Make your cat, 2 of 2.** Its habit and its five traits, with one sentence on what they do. "Let Kedi into the garden" ends it.
+4. **First steps.** On the cat's first day, in the place of the needs: play with it, build its garden, send it to a friend, each with a line that explains it. With a visitor in the garden the third is "Send Kedi back". One that is done goes away; after the third, or the next day, the needs are there.
+
+The cat is stored when "Make your cat" is pressed, so nothing is lost if the page closes; whoever comes back finds it in the garden, and Draw and Cat go on from there. The word "Keep" is only used for a second kitten.
+
+The welcome and the two steps are the same strip of paper, moved: from 900px wide it lies in the middle, 460px wide and torn at both ends, with the garden and the cat to its left. On a phone it stays at the bottom. The red button is always in sight, also where the rest has to scroll. While it lies there the prompt and the words are away, and Escape puts it back once the cat is somebody's.
 
 ### What gets printed
 
@@ -276,7 +293,7 @@ A cat's day is worked out from the cat, the date and the hour alone, so the char
 
 ## 10. Sending
 
-**Send link** shares only the address, **Send picture** shares only the image, and **Copy link** sits beside them. They are separate because iPhone share sheets have been reported to drop the image when text goes with it. Where file sharing is missing, the picture is downloaded.
+**Send link** shares only the address, **Send picture** shares only the image, and **Copy link** sits beside them. They are separate because iPhone share sheets have been reported to drop the image when text goes with it. One line says what the code does: "Ask a friend to scan this. Kedi walks into their garden, and stays in yours too." Where file sharing is missing, the picture is downloaded.
 
 The picture shows the latest good moment with the code, the name and the site's address printed below it. The code is at least 318px wide in a 1080px picture; measure with Vision before changing that.
 
@@ -339,6 +356,7 @@ One garden can be open in several tabs. A tab that hears that another one change
 | Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB | 39, 110 KB |
 | One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms | 0.7 ms | 0.7 ms, with four |
 | One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms | 0.4 ms | 0.4 ms, with four |
+| The welcome on screen, slow 4G profile (from step 7) | 3 s | | | | | | | |
 | From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms | 80 ms | 80 ms |
 
 Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
@@ -349,7 +367,7 @@ GoatCounter through one image request, with no script and no cookies. Five event
 
 ## 12. Build order
 
-Each step ends with something to open on a phone and judge. All six are built (25 December 2026).
+Each step ends with something to open on a phone and judge. Steps 1 to 6 are built (25 December 2026).
 
 1. **A code becomes a living cat.** Five codes, five clearly different cats. Scan one: it is on screen in under three seconds and a kitten notices it. Contains the record, link, QR, body-part art, list of cats, first frame and the arrival strip.
 2. **The loop closes.** Keep the kitten, name it, draw it, send it, see it on a second phone. The passport brings back a deleted cat.
@@ -357,6 +375,7 @@ Each step ends with something to open on a phone and judge. All six are built (2
 4. **A place to come back to.** Greeting, surprises, friends dropping by, Build, old worlds brought over, page counts. **This is launch.**
 5. **Your own world pieces.** Drawing world sprites and editing palettes in the new interface, on phones too. The old game is removed.
 6. **Families and clips.** Kittens from two cats, the family page, a clip of the last moment.
+7. **A newcomer's start.** The welcome, making the cat in two steps, the first steps in the garden, one line on Send, and a smaller garden on a computer.
 
 **Tests on real phones, before the step that depends on them**
 
@@ -393,3 +412,9 @@ Calls made by the designer, which the owner can change when approving this docum
 - an existing player's Kedi keeps its nature;
 - the old game stayed at `/old/` until step 5;
 - the prompt understands English only.
+
+And for step 7:
+
+- everybody starts with the same white Kedi, but its nature is by chance, so no two are alike from the first minute;
+- the passport is not offered before the first steps are over: one new idea at a time;
+- the kind of garden is not part of the start, it stays under `worlds`.
