@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import STARTERS from '../js/content/starters.js';
 import { mulberry32 } from '../js/core/rng.js';
 import { fromJSON, toJSON, activePalette, rowsToPx, GIFT_KINDS } from '../js/world/format.js';
-import { poseSprite, isOpenIdx, cellsFor } from '../js/world/query.js';
+import { poseSprite, isOpenIdx, cellsFor, catActor } from '../js/world/query.js';
 import { COATS } from '../js/content/catlib.js';
 import { createStore } from '../js/world/store.js';
 import { createKeep } from '../next/js/keep/store.js';
@@ -54,6 +54,7 @@ export default [
     const gardens = openGardens(storage, keep, 0), all = gardens.list(); assert.deepEqual(all.map((g) => g.name).sort(), [...Object.keys(OWN), 'Misty bog', 'Ukiyo-e shore'].sort()); assert.equal(old(storage), before);
     for (const { id, name } of all) {
       gardens.go(id); const open = keep.garden(0), { world, text } = open, W = world.width; assert.equal(open.id, id);
+      const { x, y } = catActor(world); assert.ok(open.things.length === 4 && open.things.every((t) => Math.hypot(t.x - x, t.y - y) < 14), `${name}: its things lie near the cat, ${JSON.stringify(open.things)}`);
       garden([], { world, things: open.things }).run(60);
       assert.equal(JSON.stringify(toJSON(world)), text, `${name}: only lived in, it is the same to the letter`); assert.equal(storage.getItem(`garden-cat:world:${id}`), LEFT[`garden-cat:world:${id}`]);
       if (OWN[name]) {

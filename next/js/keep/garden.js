@@ -9,7 +9,7 @@ import { growPreset, resize, regrow, paintCell, eraseCell } from '../../../js/wo
 import { roleIds, closestStarter } from '../../../js/world/recipe.js';
 import { sprite, hasTag, isBig, isOpenIdx, inBounds, catActor, cellsFor } from '../../../js/world/query.js';
 import { bfs } from '../../../js/core/grid.js';
-import { settle, suits, thingsOf, MOST } from '../mind/things.js';
+import { settle, suits, MOST } from '../mind/things.js';
 import { LAID, piecesOf, useOf, setAmount } from './pieces.js';
 import { WORLD, STARTER, readBeside } from './store.js';
 
@@ -109,7 +109,7 @@ export function putBack(garden, { text, things }, taken) {
 
 /* ---------- all of them ---------- */
 
-const TRIES = 3, FEWEST = 60, SIDE = 20;                 // tiles a cat needs to walk on; the side of the game's own gardens
+const TRIES = 3, FEWEST = 60;                            // tiles a cat needs to walk on
 /** Whether a cat can live there: with a hut, room to walk, and a bowl it can get to if it eats from any piece. */
 function livable(world) {
   const { width: w, height: h } = world, cat = catActor(world), { dist, order } = bfs(w, h, cat.y * w + cat.x, (i) => isOpenIdx(world, i));
@@ -178,7 +178,7 @@ export function openGardens(storage, keep, style) {
      * @returns {string|null} its id; null when it was too full for a cat every time
      */
     growLike(garden, { amounts, size, seed = Math.floor(Math.random() * 1e9) }) {
-      const world = fromJSON(JSON.parse(copyOf(garden).text)), off = Math.floor((size - SIDE) / 2);
+      const world = fromJSON(JSON.parse(copyOf(garden).text));
       resize(world, size);
       world.recipe.food = piecesOf(world).filter(({ id }) => useOf(world, id) === 'eat').map(({ id }) => id);
       for (const [key, step] of Object.entries(amounts)) setAmount(world, key, step);
@@ -188,7 +188,6 @@ export function openGardens(storage, keep, style) {
         if (!livable(made)) continue;
         const id = openNew(file);
         if (!id) throw new Error(NO_ROOM);
-        if (off) keep.saveBeside(id, { things: settle(thingsOf(closestStarter(made)).map((t) => ({ ...t, x: t.x + off, y: t.y + off })), made) });   // in the middle, where the cat is
         return id;
       }
       return null;

@@ -51,7 +51,7 @@ const SPOTS = 3;
 export const WORLDS = 'garden-cat:worlds', WORLD = 'garden-cat:world:', STARTER = 'starter-';
 /** What lies in a garden, from storage or a file. Without a list, the usual things. @returns {{things: import('../mind/things.js').Thing[], spots: number[]}} */
 export function readBeside({ things, spots }, world) {
-  const lying = Array.isArray(things) ? things.map((t) => ({ kind: t?.[0], x: t?.[1], y: t?.[2] })) : thingsOf(closestStarter(world));
+  const lying = Array.isArray(things) ? things.map((t) => ({ kind: t?.[0], x: t?.[1], y: t?.[2] })) : thingsOf(closestStarter(world), world);
   return { things: settle(lying, world), spots: list(spots).filter((i) => Number.isInteger(i) && i >= 0 && i < world.map.length).slice(0, SPOTS) };
 }
 

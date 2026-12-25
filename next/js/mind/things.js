@@ -49,12 +49,12 @@ export const USES = {
   steal: { word: 'stealing', at: 'beside', poses: ['pounce'], sec: 0.5, moment: 1.2, base: 0.5, traits: { bossy: 3, bold: 1.5 }, effect: 'take', need: true },
 };
 
-/** By garden style: the rock, with the stump to its left; and the yarn. */
+/** By garden style: the rock, with the stump to its left; and the yarn. In a garden of 20 × 20. */
 const PLACES = [[9, 7, 8, 11], [6, 7, 10, 9], [8, 9, 12, 12]];
-/** The things of a starter garden. @returns {Thing[]} */
-export function thingsOf(style) {
-  const [x, y, yarnX, yarnY] = PLACES[style] ?? PLACES[0];
-  return [{ kind: 'rock', x, y }, { kind: 'stump', x: x - 1, y }, { kind: 'pot', x: x - 1, y }, { kind: 'yarn', x: yarnX, y: yarnY }];
+/** The usual things of a garden, in its middle, where the cat begins. @returns {Thing[]} */
+export function thingsOf(style, { width, height } = { width: 20, height: 20 }) {
+  const [x, y, yarnX, yarnY] = PLACES[style] ?? PLACES[0], right = Math.floor(width / 2) - 10, down = Math.floor(height / 2) - 10;
+  return [['rock', x, y], ['stump', x - 1, y], ['pot', x - 1, y], ['yarn', yarnX, yarnY]].map(([kind, tx, ty]) => ({ kind, x: tx + right, y: ty + down }));
 }
 
 /** What is kept with a garden; the rest comes and goes. At most so many. */
