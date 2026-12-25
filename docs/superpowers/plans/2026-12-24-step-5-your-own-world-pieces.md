@@ -1,6 +1,6 @@
 # Step 5: Your Own World Pieces, and the Old Game Goes. Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Everything a garden is made of can be placed, drawn, coloured and given a use from the strip, with a finger on a phone. After that nothing needs the old game any more, and it goes.
 
@@ -407,3 +407,96 @@ Nothing but moving. No line changes that isn't an address.
 | The colour chooser on both | |
 
   Ask the owner before merging into local `main`. Never push.
+
+---
+
+## Decisions made while building
+
+Each with what it costs if it is wrong. Paths are those of the day it was written; since Task 9 there is no `next/`.
+
+**Task 1**
+
+- `from` is a copy of the entry, compared by tile and piece; an undo makes new entry objects — cost if wrong: an animal jumps back to its first tile after Undo.
+- An animal that begins in something solid (a tree was built on its first tile) moves to the nearest free tile when the garden opens, unless it stands in water — not in the plan; built by ordinary building, seen as a crab in a tree after a reload — cost if wrong: an animal somebody put into a wall on purpose stands beside it.
+- Names clash with what lies about too, so Shore shows "Shore rock" beside the game's Rock, and Kedi's garden "Amber/Gold/Rust tree" — cost if wrong: some names end in "…" on a phone.
+- `nameOf` for one piece, `namesOf` for all (one pass; 250 pieces took 22 ms piece by piece) — cost if wrong: none.
+
+**Task 3**
+
+- The prompt says "Every pond here changes", without "with it" — on the paper beside the garden (a computer, a phone held sideways) the plan's sentence was cut off — cost if wrong: one sentence.
+- It says so only when one stands in the garden — for a piece just made, "Every piece here changes" would be untrue — cost if wrong: one condition.
+- On the paper beside the garden the easel of a piece is 177px too, with Undo and Build beside it — this easel takes every finger, and at 225px it filled the page of a phone held sideways, so nobody could scroll to the colours — cost if wrong: one block of CSS.
+- The piece page keeps the view where Build left it, and a drag still moves it — otherwise the garden jumps back to the cat between Build and drawing — cost if wrong: one call.
+- "No piece called" and "No word" cut what was typed with the same function, now in kit.js — cost if wrong: none.
+- The tabs are not there yet, only their place — one tab alone is no choice; Tasks 4 and 5 bring them — cost if wrong: none.
+
+**Task 4**
+
+- A hiding place made by the player is checked against the garden's own trees, not against "in most gardens" — a cat sits by either in 6 of 20 gardens within ten minutes, exactly alike — cost if wrong: none for the player.
+- Several spaces in a name become one — or "draw old willow" would not find "Old  willow" — cost if wrong: none.
+- Leaving the name field changes the garden but does not draw the rows anew — the next finger is already on one of them — cost if wrong: none.
+- After Remove the page goes to Build, as after an Undo that takes the piece away — the plan does not say where to — cost if wrong: one line.
+
+**Task 5**
+
+- A strip fits when the garden has every colour the strip knows; more colours are fine — otherwise "+" would take the other two strips away — cost if wrong: one comparison.
+- A colour that moves is one step of Undo even where the browser says "change" at every step, and the choosers stay where they are meanwhile — I expect that of Safari, but have not seen it; the other way round the chooser would close under the finger — cost if wrong: a few lines that do nothing.
+- "colours" says nothing in the prompt — there every piece changes, not one — cost if wrong: one sentence.
+
+**Task 6**
+
+- "Too full for a cat. Take less of something" stands on the page above the button, not in the prompt — it is too long for the prompt's line on a phone — cost if wrong: one line.
+- In a garden of 40 the rock, the stump, the pot and the yarn lie in the middle — at their usual places they would be a dozen tiles from the cat — cost if wrong: one line.
+- The row Animals counts all of them, also those the cat runs away from, and shares a moved number between the two kinds — the recipe has two numbers for one row — cost if wrong: one line.
+- Storage that fails at the very last write leaves the new garden complete in the list, but not open, and says it is out of room — taking it out again needs one more write, which would fail too — cost if wrong: one more garden to remove.
+- The seven bars of the Cat page are now one function in kit.js, used by both pages — cost if wrong: none.
+- After a garden that did not grow the prompt says "Nothing has grown", and after one that did the button stays off until the page starts again — "Growing" stood there three seconds longer than it was true, and a second tap could have grown a second garden — cost if wrong: one line.
+- The check of two tabs called `place` the way it was before Task 1 and built nothing; it now builds a pond, and says so when it doesn't — cost if wrong: none for the player.
+
+**Task 7**
+
+- The coats in the tests are put on by the test itself, on the first garden of old-player.json — `applyCoat` is gone and three stored copies would say the same — cost if wrong: none for the player.
+- The server for phones no longer sends "/folder" on to "/folder/" — no folder has a page of its own any more — cost if wrong: one line.
+- The check that the old game doesn't start anew for another cat's day is gone with it — it was about the old page — cost if wrong: none.
+- The usual things lie in the middle of a garden of any size, now where they are laid out and not only in a newly grown one — an old player's 40 × 40 garden had rock, stump, pot and yarn a dozen tiles from the cat — replaces the ruling of Task 6 — cost if wrong: one line.
+
+**Task 8**
+
+- More was cut than the plan lists (stubs in sim.js, valence and irritation, strokes and messages of the edits, messages of the old store's boot, copy/export/forget of the store) — nobody reads them, and the 90 recorded runs are the same — cost if wrong: git has them.
+- `importFile` and `fileKind` stay in the store — the gardens page brings files in through them — none.
+- The sentences for a full browser speak of gardens and of saving one as a file, no longer of "Export everything", which is gone — cost if wrong: two sentences.
+- An export only its own module and a test use may stay — a test has to look from outside — none.
+
+**Task 9**
+
+- The order of the folders is stricter than the plan: content and core lie below world, travel beside mind — the code already kept to it — cost if wrong: one line of a test.
+- The five test cats moved out of the game into tests/samples.js, and the page with their codes to tests/codes.html — only checks use them; FRAMES in look.js is the one export only that page needs — cost if wrong: none for the player.
+- `nearest` went to core/grid.js and `clearLine` into sim/nav.js instead of keeping two files named nav — one file fewer before the cat — cost if wrong: none.
+- Comments no longer speak of "the live game" — there is only one now — cost if wrong: none.
+
+**The review**
+
+- The files without a cat and the names were minor for the reviewer; graded up — everybody who makes two pieces meets the one, and Review Focus 3 names the other — cost if wrong: a few lines.
+- A name that is taken gets a number instead of three random characters; the old tags stay readable — cost if wrong: one function.
+- The old game at the live address and the new page are tried one after the other at the same address before going live (Task 10's ruling withdrawn) — cost if wrong: none.
+- An old garden's first saved change also stores the bigger hut, which may cover up to three small pieces of ground beside it — decided before this step, and only where there is room — cost if wrong: up to three small pieces in an old garden.
+- Gardens played before 23 December at the github.io address don't come along — a browser keeps them for one address only, no code here can read them — cost if wrong: none that can be mended here.
+- A tab of the old game still open while the new one goes live can save its garden over a newer one — only the old game could prevent it — cost if wrong: one evening's building, in the days of going live.
+
+**Fixed after the review**, each with a test that failed first
+
+- A painted-over Kedi of the live game came over with its colours inverted — old.test 'someone who played the game that is live', 'the Kedi that is live, painted over' RED→GREEN, suite 305/305.
+- After Undo on Build the list, the names and the chosen piece were those from before — loop.mjs pieces, 'Undo on Build …' (4 checks) RED→GREEN.
+- A new use could move a rock, or the stump with its pot, onto the cat — pieces.test 'and nothing moves onto the cat' RED→GREEN.
+- Another garden like one without the old cat in its file threw — garden.test "a file without the old game's cat" RED→GREEN.
+- A second piece of one name was called by its random tag ("X7c", and "7en" for a tree of an old player) — pieces.test 'a second one of that name' RED→GREEN.
+
+**Left open**
+
+- A held arrow key on the easel reads out every pixel it passed, at the end.
+- A browser with nothing but the very first version's unsaved garden (some hours on 9 December, at the old address) can lose it when storage runs full at the very moment it is moved.
+- Removing a picture that is itself an animal leaves the animal until the next reading; only in files made by hand.
+- On Windows and Linux an arrow key on a closed choice says "change" at every step, so choosing a use by keyboard saves each one in between (suspected).
+- A colour chosen while the page closes may be in the garden but not yet stored; the next change stores it (suspected).
+- For about ten minutes after going live a browser that has just played the old game may mix old and new files and show an empty page (suspected; GitHub keeps files that long).
+- A cat walled into one tile keeps an Undo that would fill it waiting; clearing a tile beside it frees the cat.
