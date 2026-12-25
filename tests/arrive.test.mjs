@@ -108,6 +108,32 @@ export default [
     }
     for (const day of [-20, 9000]) pack(newborn(mulberry32(1), day));  // a clock that is years out
   }],
+  ['without a scan everybody starts with the white Kedi, each with a nature of its own', () => {
+    const [KEDI] = SAMPLES, natures = new Set();
+    for (let seed = 0; seed < 50; seed++) {
+      const { mine, owner, news } = browser(memoryStorage(), seed).open();
+      assert.deepEqual([drawn(mine), mine.name, mine.mark, mine.accessory, mine.parents, mine.born, owner, news], [drawn(KEDI), 'Kedi', null, 0, null, 356, false, null]);
+      natures.add(JSON.stringify([mine.traits, mine.habit]));
+    }
+    assert.ok(natures.size > 45, `${natures.size} natures`);
+  }],
+  ["a friend's code before the cat is made: the kitten takes after the visitor", () => {
+    const [, BONCUK, DUMAN] = SAMPLES, { keep, open } = browser(), white = open().mine, { mine } = open(link(BONCUK));
+    assert.notEqual(mine.id, white.id); assert.deepEqual(mine.parents, [BONCUK.id % 2 ** 24, 0]);
+    assert.equal(open(link(DUMAN)).mine.id, mine.id, 'one that takes after somebody stays');
+    assert.equal(open().mine.id, mine.id); assert.equal(keep.me().cats.length, 0);
+  }],
+  ['once it is made, a scan is a visit to it', () => {
+    const { keep, open } = browser(), { mine } = open(); keepKitten(keep, mine);
+    const { mine: later, owner, guests } = open(link(SAMPLES[1]));
+    assert.deepEqual([later.id, owner, ids(guests)], [mine.id, true, [SAMPLES[1].id]]);
+  }],
+  ["until it is somebody's, a kitten was born today", () => {
+    const { keep, open } = browser(), first = open(link(SAMPLES[1])).mine, later = open('', 5).mine;
+    assert.deepEqual([later.id, first.born, later.born], [first.id, 356, 361]);
+    keepKitten(keep, later); assert.equal(open('', 9).mine.born, 361);
+    for (const days of [-400, 9000]) { const odd = browser(); odd.open(); pack(odd.open('', days).mine); }   // a clock that is years out
+  }],
   ['first scan', () => {
     const { open } = browser(), first = open(link(SAMPLES[1])), again = open();
     assert.deepEqual([first.news, first.owner, first.saved, first.guests], ['visit', false, true, [SAMPLES[1]]]);
@@ -188,7 +214,7 @@ export default [
   }],
   ['the next day', () => {
     const { open } = browser(), { mine } = open(link(SAMPLES[1])), next = open('', 1);
-    assert.deepEqual([next.guests, next.mine], [[], mine]);
+    assert.deepEqual([next.guests, next.mine], [[], { ...mine, born: 357 }]);
   }],
   ['the clock jumps back', () => {
     const { open } = browser();

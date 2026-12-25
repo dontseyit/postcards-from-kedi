@@ -2,7 +2,7 @@
 // cats. A passport stores nothing: it asks first.
 
 import { unpack, dayOf, PASSPORT } from '../travel/record.js';
-import { newborn } from '../travel/newborn.js';
+import { newborn, firstKedi, birthday } from '../travel/newborn.js';
 import { newOwn } from './store.js';
 import { story } from './mine.js';
 import { waiting } from '../mind/day.js';
@@ -33,7 +33,8 @@ export function arrive({ hash, keep, rnd, now }) {
     const { cat, life } = sent;
     return { mine: first ?? cat, guests: owner ? joined() : today.filter((c) => c.id !== cat.id), owner, news: 'passport', saved: true, asked: { cat, life }, known: null, newer: null, waits: null, kind };
   }
-  const visit = sent && !known, kitten = owner ? null : met ?? newborn(rnd, day, visit ? sent.cat : null), mine = first ?? kitten;
+  const visit = sent && !known, stays = met && (met.parents || !visit);   // the white Kedi makes room for one that takes after the visitor
+  const kitten = owner ? null : stays ? { ...met, born: birthday(day) } : visit ? newborn(rnd, day, sent.cat) : firstKedi(rnd, day), mine = first ?? kitten;
   /** One at a time: without a scan, a guest that mine hasn't met today has its turn. */
   const inTurn = [true, false].flatMap((done) => today.filter((c) => story(keep, mine.id, c.id, day).today === done));
   const waits = visits.waits?.day === day ? visits.waits : owner && !isLink && !today.length ? somethingWaits(keep, mine, day, now) : null;

@@ -1,11 +1,14 @@
 // A new kitten. After a scan it takes after the visitor: about half its look, and traits within two steps. Without one it
-// is all chance, from a list of good coats. Pure: chance comes in as rnd.
+// is all chance, from a list of good coats; the cat everybody starts with has the look of the first Kedi. Pure: chance comes in as rnd.
 
 import { COATS, HABITS, STYLES, TRAITS } from './tables.js';
 import { catKeys, catHex } from './look.js';
 import { asParent } from './record.js';
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+
+/** A day as a birthday: a clock that is years out still gives one that fits into a cat. */
+export const birthday = (day) => clamp(day, 0, 8191);
 
 /** A sitting cat as text, to tell two looks apart. A new kitten has no mark or accessory, so those don't count. */
 export function looks(cat) {
@@ -21,7 +24,7 @@ export function looks(cat) {
 export function newborn(rnd, day, visitor = null) {
   const below = (n) => Math.floor(rnd() * n), coin = () => rnd() < 0.5;
   const kitten = {
-    id: 1 + below(2 ** 32 - 1), born: clamp(day, 0, 8191), rev: 0, name: 'Kedi',
+    id: 1 + below(2 ** 32 - 1), born: birthday(day), rev: 0, name: 'Kedi',
     parts: Array.from({ length: 10 }, (_, i) => (visitor && coin() ? visitor.parts[i] : 0)), accessory: 0, accessoryColour: 0,
     traits: Object.fromEntries(TRAITS.map((t) => [t, visitor ? clamp(visitor.traits[t] + below(5) - 2, 0, 7) : below(8)])),
     habit: visitor && coin() ? visitor.habit : below(HABITS.length), style: visitor ? visitor.style : below(STYLES.length),
@@ -34,4 +37,10 @@ export function newborn(rnd, day, visitor = null) {
     if (!visitor || looks(kitten) !== looks(visitor)) break;
   }
   return kitten;
+}
+
+/** What somebody starts with who comes without a scan: the white Kedi, with a nature of its own. */
+export function firstKedi(rnd, day) {
+  const { coat, markings, light, outline } = COATS[0];
+  return { ...newborn(rnd, day), coat, markings, light, outline, pattern: 0 };
 }
