@@ -39,6 +39,10 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
 .act button + button { margin-top: 8px; }
 .act .quiet { background: none; color: var(--ink); font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
 
+/* what is said on a page, or above the buttons */
+.lead { margin: 0; }
+.act .lead { margin-bottom: 10px; }
+
 /* a page in place of the log */
 .page { min-height: 0; padding: 10px 0; border-top: 1px dashed var(--ink); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .page:focus { outline: 0; }
@@ -75,4 +79,16 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
   .words { gap: 12px; }
   .words button { height: 28px; }
   .words button::after { bottom: 4px; }
+}
+
+/* a sheet: the welcome, and making a cat. On a computer it lies in the middle, torn at both ends, with the garden to its left */
+.away { visibility: hidden; }
+.sheet h1 { white-space: normal; }
+@media (min-width: 900px) {
+  .strip.sheet { top: 0; bottom: var(--keyboard, 0px); left: calc(50% - 230px); right: auto; width: 460px; height: fit-content; margin: auto 0; }
+  .sheet .paper {
+    --up: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 8px 51% repeat-x; --down: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / 8px 51% repeat-x;
+    -webkit-mask: var(--up), var(--down); mask: var(--up), var(--down); padding: 24px 26px 16px;
+  }
+  .sheet h1 { font-size: 28px; }
 }

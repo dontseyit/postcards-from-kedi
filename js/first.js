@@ -234,7 +234,7 @@ requestAnimationFrame((at) => {
 if (saved && news && !asked) cleanAddress();   // the visit is stored; keep the link while it isn't, or while a passport waits for its answer
 addEventListener('hashchange', () => location.reload());
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // brought back as it was, while another tab may have changed the garden
-if (debug.has('debug')) globalThis.kedi = { sim, scene, arrival, garden, keep, moment };
+if (debug.has('debug')) globalThis.kedi = { sim, scene, strip, arrival, garden, keep, moment };
 
 greet();
 fit();   // the first picture; last, so everything else is in place if it fails

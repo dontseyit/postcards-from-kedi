@@ -25,7 +25,7 @@ export default [
     for (const word of Object.keys(all)) assert.deepEqual([typeof all[word], parse(word)], ['function', { word, rest: '' }]);
   }],
   ['help has every word of the design', () => {
-    const design = ['feed', 'play', 'build', 'cat', 'draw', 'send', 'today', 'visitors', 'map', 'cats', 'call', 'stroke', 'zoom in', 'zoom out', 'tidy', 'save', 'bring', 'worlds', 'export', 'import', 'pause', 'forget everything', 'about', 'colours', 'grow', 'clip', 'family'];
+    const design = ['feed', 'play', 'build', 'cat', 'draw', 'send', 'today', 'visitors', 'map', 'cats', 'call', 'stroke', 'zoom in', 'zoom out', 'tidy', 'save', 'bring', 'worlds', 'export', 'import', 'pause', 'forget everything', 'about', 'colours', 'grow', 'clip', 'family', 'welcome'];
     assert.deepEqual(helpWords({ ...ACTS, ...WORDS }).sort(), design.sort());
   }],
   ['about says whose work is in it, and what is counted once something is', () => {

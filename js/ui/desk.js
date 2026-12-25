@@ -15,6 +15,10 @@ const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Tr
 /** The pages about the garden, with all that can change a world: most visits don't need them. */
 const late = (page) => (...all) => import('./gardenpages.js').then((pages) => pages[page](...all));
 const piecePage = (...all) => import('./piecepage.js').then((page) => page.piecePage(...all));
+/** What a newcomer sees first. */
+const start = (page) => (...all) => import('./startpages.js').then((pages) => pages[page](...all));
+/** Pages that lie in the middle, with a title of their own. Somebody without a cat has no name and no words to keep in sight, so bringing one is one too. */
+const SHEETS = { welcome: ['Postcards from Kedi'] }, BRING = ['Bring your cat'];
 /** It takes a moment, so it says so; the page that is open stays until the clip is there. */
 async function clipPage(app, desk) {
   if (!canClip()) { app.strip.answer("This browser can't make clips"); return undefined; }
@@ -46,6 +50,7 @@ export const WORDS = {
   bring: bringPage,
   'forget everything': forgetPage,
   about: aboutPage,
+  welcome: start('welcomePage'),
   help(app, desk) { const { clip, ...rest } = WORDS; return helpPage({ ...ACTS, ...rest, ...canClip() && { clip } })(app, desk); },
 };
 
@@ -90,7 +95,7 @@ export function lateShow(show, fail) {
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
   const take = (stored, cat = mine) => { if (pack(stored) !== pack(cat)) { Object.assign(cat, stored); app.changed(); } };
-  const show = lateShow(strip.show, strip.answer);
+  const show = lateShow((nodes, word) => strip.show(nodes, word, nodes && (SHEETS[word] ?? (word === 'bring' && !keep.me().cats.length ? BRING : null))), strip.answer);
   let offered = null;                                  // that button
   /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. */
   function offer() {

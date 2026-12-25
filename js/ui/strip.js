@@ -1,5 +1,6 @@
 // The strip of paper: a name, the time, and below them either the day and a log that new lines feed into with a button or
 // two, or a page. At its foot the prompt, where words are typed and answered, and the most used words as buttons.
+// A page can also be a sheet: then the paper has a title of its own and lies in the middle, where there is room for that.
 
 const WIDE = '(min-width: 900px), (min-width: 640px) and (max-height: 500px)', KEEP = { phone: 4, wide: 12 };
 const ANSWER_MS = 3000;
@@ -9,8 +10,10 @@ const clock = (ms) => { const d = new Date(ms); return [d.getHours(), d.getMinut
 export function createStrip(root, now = Date.now) {
   const [title, time, today, log, act, page, prompt, words, answer, status] = ['name', 'clock', 'today', 'log', 'act', 'page', 'prompt', 'words', 'answer', 'status'].map((part) => root.querySelector(`[data-${part}]`));
   const wide = matchMedia(WIDE), field = prompt.querySelector('input');
-  const showTime = () => { time.textContent = clock(now()); };
-  showTime(); setInterval(showTime, 5000);
+  let name = '', sheet = null, away = false;               // sheet: its title, and which step it is, in the place of the time
+  const head = () => { title.textContent = sheet?.[0] ?? name; time.textContent = sheet ? sheet[1] ?? '' : clock(now()); };
+  head(); setInterval(head, 5000);
+  const appear = () => { if (away) { away = false; root.classList.remove('sheet', 'away'); } };
 
   /* what a screen reader says: everything that comes up within a moment, in one go */
   let heard = [], sayAt = 0;
@@ -38,11 +41,14 @@ export function createStrip(root, now = Date.now) {
 
   let begun = false, answerAt = 0, waits = false;          // waits: the answer stays until a page or another answer comes
   const showToday = () => { today.hidden = !begun || !page.hidden || !today.children.length; log.scrollTop = log.scrollHeight; };
-  function hush() { clearTimeout(answerAt); waits = false; answer.hidden = true; prompt.hidden = !begun; }
+  const foot = () => { words.hidden = !begun || !!sheet; prompt.hidden = words.hidden && answer.hidden; };
+  function hush() { clearTimeout(answerAt); waits = false; answer.hidden = true; foot(); }
   field.addEventListener('input', hush);
 
   return {
-    name(text) { title.textContent = text; },
+    name(text) { name = text; head(); },
+    /** Not to be seen before a page or an answer comes, and from the start where a sheet will lie. */
+    away() { away = true; root.classList.add('sheet', 'away'); },
     /** Add a line with the time. Only the last few stay. @param {boolean} [loud] whether a screen reader says it @param {number} [when] the time it is about */
     print(text, loud = false, when = now()) {
       const line = document.createElement('li'), at = document.createElement('time'), said = document.createElement('span');
@@ -54,40 +60,42 @@ export function createStrip(root, now = Date.now) {
     },
     /** What stands above the log once the words are there. @param {Node[]} nodes */
     today(nodes) { today.replaceChildren(...nodes); showToday(); },
-    /** The buttons under the log, none for an empty list. The first is red. @param {{label:string, fn:() => void, quiet?:boolean}[]} list @returns {Element|null} the first */
-    actions(list) {
+    /** The buttons under the log, none for an empty list. The first is red. @param {{label:string, fn:() => void, quiet?:boolean}[]} list @param {string} [lead] what is said above them @returns {Element|null} the first */
+    actions(list, lead = '') {
       removing(act, () => {
-        act.replaceChildren(...list.map(({ label, fn, quiet }) => {
+        act.replaceChildren(...lead ? [Object.assign(document.createElement('p'), { className: 'lead', textContent: lead })] : [], ...list.map(({ label, fn, quiet }) => {
           const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: quiet ? 'quiet' : '' });
           button.addEventListener('click', fn);
           return button;
         }));
       });
       act.hidden = !list.length || !page.hidden;
-      if (list.length) aloud(list[0].label);
-      return act.firstElementChild;
+      if (list.length) aloud(lead || list[0].label);
+      return act.querySelector('button');
     },
     /** Whether the words are there and no button is under the log. */
     free: () => begun && !act.children.length,
-    /** Show a page in place of the log and the buttons; null brings those back. @param {Node[]|null} nodes @param {string} [word] the one that opened it */
-    show(nodes, word = '') {
+    /** Show a page in place of the log and the buttons; null brings those back. @param {Node[]|null} nodes @param {string} [word] the one that opened it @param {[title: string, step?: string]|null} [as] a sheet: with this title, and without the prompt and the words */
+    show(nodes, word = '', as = null) {
       if (waits) hush();
+      appear(); sheet = as; root.classList.toggle('sheet', !!as); head(); foot();
       removing(page, () => { page.replaceChildren(...nodes ?? []); page.hidden = !nodes; });
       log.hidden = !!nodes; act.hidden = !!nodes || !act.children.length; showToday();
       page.setAttribute('aria-label', word); page.scrollTop = 0;
       for (const button of words.children) button.setAttribute('aria-pressed', String(button.textContent.toLowerCase() === word));
       if (nodes && byKey) page.focus();
+      if (as) aloud(as[0]);
     },
     /** Answer in the prompt's line, for a moment. @param {string} text @param {boolean} [until] or until a page or another answer comes */
     answer(text, until = false) {
-      hush();
+      hush(); appear();
       answer.textContent = text; answer.hidden = false; prompt.hidden = false; aloud(text);
       waits = until; if (!until) answerAt = setTimeout(hush, ANSWER_MS);
     },
     /** Show the prompt and the words. @param {string[]} list the words that are buttons; the last is the main one @param {(text:string) => void} run */
     begin(list, run) {
       if (begun) return;
-      begun = true; field.hidden = false; prompt.hidden = words.hidden = false; showToday();
+      begun = true; field.hidden = false; foot(); showToday();
       words.replaceChildren(...list.map((label, i) => {
         const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: i === list.length - 1 ? 'go' : '' });
         button.setAttribute('aria-pressed', 'false');

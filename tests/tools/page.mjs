@@ -144,6 +144,41 @@ async function today() {
   await p.close();
 }
 
+/** The paper in the middle, or at the bottom of a phone, and what is on it. `reach`: whether everything on it can be scrolled into sight. */
+const SHEET = `(() => {
+  const box = (e) => e.getBoundingClientRect(), strip = box(document.querySelector('[data-strip]')), page = ${PAGE}, g = box(page), red = [...page.querySelectorAll('.act button')].find((b) => !b.classList.contains('quiet')), r = box(red), me = kedi.sim.state.cats[0], seen = kedi.scene.seen();
+  const found = { left: strip.left, right: innerWidth - strip.right, top: strip.top, wide: strip.width, red: r.top >= g.top - 1 && r.bottom <= Math.min(g.bottom, innerHeight) + 1 && r.height >= 36, over: page.scrollWidth - page.clientWidth,
+    cat: me.x >= seen.x && me.x <= seen.x + seen.w && me.y >= seen.y && me.y <= seen.y + seen.h, cut: [...document.querySelectorAll('.paper :is(h1, button, b, span, p, select)')].filter((e) => e.offsetParent && !e.closest('.unseen') && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.matches('.act button') && (() => { const t = document.createRange(); t.selectNodeContents(e); const r = t.getBoundingClientRect(); return r.height > 20 || r.width > e.clientWidth; })())).map((e) => e.textContent).join() };
+  const away = [...page.querySelectorAll('button, input, select, .easel, .note, li')].filter((e) => { e.scrollIntoView({ block: 'nearest' }); const b = box(e), o = box(page); return b.bottom > o.bottom + 1 || b.right > o.right + 1 || b.left < o.left - 1 || (b.top < o.top - 1 && b.height < o.height); }).map((e) => e.getAttribute('aria-label') || e.textContent);
+  page.scrollTop = 0; return { ...found, away: away.join() };
+})()`;
+const SHEETS = [[320, 568, 2], [390, 844, 3], [852, 340, 3], [900, 500, 1], [1280, 800, 1]];
+function lies(at, seen, width) {
+  check(`${at}: the red button is in sight, everything is in reach, nothing is cut or too wide`, seen.red && !seen.away && !seen.cut && seen.over <= 0, JSON.stringify(seen));
+  check(`${at}: at least 130px of garden, and my cat is in it`, Math.max(seen.top, seen.left) >= 130 && seen.cat, JSON.stringify(seen));
+  if (width >= 900) check(`${at}: in the middle`, Math.abs(seen.left - seen.right) <= 1 && seen.wide === 460, JSON.stringify(seen));
+}
+
+/** The welcome, at every size; an owner may read it again. */
+async function start() {
+  const HEAD = `[document.querySelector('[data-name]').textContent, document.querySelector('[data-clock]').textContent, !document.querySelector('[data-prompt]').hidden, ${WORDS}].join()`;
+  await Promise.all(SHEETS.map(async ([width, height, dpr]) => {
+    const p = await browser.page({ width, height, dpr, before: owning(SAMPLES[0]) }), at = `welcome at ${width}×${height}`, go = async () => { await p.evaluate(`document.querySelector('#word').focus()`); await p.type('welcome'); await p.press('Enter'); await p.until(`${PAGE}.getAttribute('aria-label') === 'welcome' && !${PAGE}.hidden`, 5); };
+    await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await go();
+    check(`${at}: it has a title, and neither time, prompt nor words`, (await p.evaluate(HEAD)) === 'Postcards from Kedi,,false,false', await p.evaluate(HEAD));
+    check(`${at}: three things to do, and the way back`, (await p.evaluate(`[...${PAGE}.querySelectorAll('.ways b, button')].map((e) => e.textContent).join()`)) === 'Make your cat,Give it a garden,Send it to a friend,Back to the garden', await p.evaluate(`${PAGE}.textContent`));
+    check(`${at}: a screen reader hears what it is`, await p.until(`${STATUS} === 'Postcards from Kedi'`, 2), await p.evaluate(STATUS));
+    await p.evaluate(`document.activeElement.blur()`); await sleep(1500); lies(at, await p.evaluate(SHEET), width); await p.shot(`shots/start-welcome-${width}.png`);
+    await p.evaluate(`kedi.strip.answer('Said on the paper')`);
+    check(`${at}: an answer comes and goes`, (await p.evaluate(`(() => { const r = document.querySelector('[data-answer]').getBoundingClientRect(); return r.height > 0 && r.bottom <= innerHeight; })()`)) && await p.until(`document.querySelector('[data-prompt]').hidden`, 5));
+    await p.tap(`.page .act button`);
+    check(`${at}: back in the garden`, await p.until(`${PAGE}.hidden && /^Kedi,\\d\\d:\\d\\d,true,true$/.test(${HEAD}) && !document.querySelector('.sheet')`, 2), await p.evaluate(HEAD));
+    await go(); await p.press('Escape');
+    check(`${at}: Escape too, and the focus stays on the strip`, await p.until(`${PAGE}.hidden && ${WORDS} && document.activeElement.matches('[data-name]')`, 2), await p.evaluate(FOCUS));
+    check(`${at}: no page error`, !p.errors.length, p.errors.join('\n')); await p.close();
+  }));
+}
+
 /** Another garden like this one, at every size. */
 async function grow() {
   await Promise.all([[320, 568, 2], [340, 640, 2], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
@@ -343,6 +378,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, broughtBack, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, start, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, broughtBack, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();
