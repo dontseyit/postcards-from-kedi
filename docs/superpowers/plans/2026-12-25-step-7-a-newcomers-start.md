@@ -266,6 +266,15 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
 - A window up to 500px high counts as a phone, also from 900px wide: the largest phones held sideways are 956px wide, and phones stay as they were. Cost if wrong: in a very low window on a computer a cat arrives closer.
 - Found on the way: a tapped step that went away took the focus with it, and Escape did nothing. The strip's name has it then, as after every other button that goes.
 
+**The frame, asked for after the review** ("Make the world framed as in the old design, centered to the page")
+
+- It is for computers. Phones stay as they were, as the owner's note about the scale says, though the old game framed the garden there too. Cost if wrong: one query in two files.
+- Kept from the old frame: the line, the gap, the ruler, the size and the place under the pointer. Left out: its "Paused", which the strip says already.
+- In a window narrower than 1312px the strip needs a little of the middle, and the garden moves left by as much: 16px at 1280px. Cost if wrong: the strip would have to come closer to the edge.
+- A sheet lies beside the garden and not on it: a newcomer sees the cat while making it. Cost if wrong: none for phones; on a computer the garden moves when the sheet closes.
+- In a low window the whole garden shows with smaller tiles, but not below 24px, and only on screens that can draw that size sharply. Else a part of it shows and the view follows the cat.
+- The check for a cat in sight looks once and not twice: the cat had walked on in between, once in a full run.
+
 **The review of the whole branch**
 
 One reviewer who hadn't seen the work. No critical finding; three important ones and three of the four small ones are fixed, each with a check that failed first:

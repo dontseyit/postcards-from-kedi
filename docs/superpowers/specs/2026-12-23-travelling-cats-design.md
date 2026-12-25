@@ -156,7 +156,7 @@ Safari deletes a site's storage after seven days of use without a visit. A home-
 
 ## 7. The interface: one strip of paper
 
-The garden fills the screen. A single strip of paper holds everything else: what happened today, the commands, the cat's details and its code. Nothing else floats over the garden.
+The garden fills a phone's screen. On a computer it lies in the middle of a calm page in a thin frame, as in the old game: a ruler along the top and the left with a mark for each place, the garden's size above, and below the place the pointer is on. A single strip of paper holds everything else: what happened today, the commands, the cat's details and its code. Nothing else floats over the garden.
 
 The working mockup is `.claude/redesign/mockups/c.html` on the owner's machine. It is git-ignored, so the values that matter are here.
 
@@ -184,7 +184,8 @@ The working mockup is `.claude/redesign/mockups/c.html` on the owner's machine. 
 | Lines | 1px dashed rules, 1px dotted leaders |
 | Controls | 32 to 36px tall on phones, 24 to 26px with a mouse; the touch area grows to 44px where it doesn't overlap another |
 | Motion | new lines feed in over 240ms in five steps; press 90ms; underline 150ms; none under reduced motion |
-| Garden scale | whole multiples only: 32px tiles at home (about 12 across a phone), 48px on arrival and when zoomed. On a computer, from 900px wide, arrival is 32px too: larger looked bulky (the owner, 25 December 2026). A garden smaller than the window lies in the middle of plain ground |
+| Garden scale | whole multiples only: 32px tiles at home (about 12 across a phone), 48px on arrival and when zoomed. In the frame arrival is 32px too: larger looked bulky (the owner, 25 December 2026) |
+| Frame, from 900px wide and 501px high | the whole garden if there is room, with tiles down to 24px where the screen can draw them; else a part of it, and the ruler moves along. In the middle of the page, or as near to it as the strip allows: 32px free at the left, 40px above and below, 24px before the strip. Page `#efebe2`, line 1px, 7px outside the garden |
 
 ### Words
 
@@ -240,7 +241,7 @@ Somebody who has never seen the game must understand three things before they de
 
 The cat is stored when "Make your cat" is pressed, so nothing is lost if the page closes; whoever comes back finds it in the garden, and Draw and Cat go on from there. The word "Keep" is only used for a second kitten.
 
-The welcome and the two steps are the same strip of paper, moved: from 900px wide it lies in the middle, 460px wide and torn at both ends, with the garden and the cat to its left. On a phone it stays at the bottom. The red button is always in sight, also where the rest has to scroll. While it lies there the prompt and the words are away, and Escape puts it back once the cat is somebody's.
+The welcome and the two steps are the same strip of paper, moved: from 900px wide it is 460px wide and torn at both ends, and the framed garden lies beside it, the two together in the middle of the page. On a phone held sideways it lies in the middle over the garden, with the cat to its left, and else it stays at the bottom. The red button is always in sight, also where the rest has to scroll. While it lies there the prompt and the words are away, and Escape puts it back once the cat is somebody's.
 
 ### What gets printed
 
@@ -353,7 +354,7 @@ One garden can be open in several tabs. A tab that hears that another one change
 | | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 | Step 6 | Step 7 |
 |---|---|---|---|---|---|---|---|---|---|
 | Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s | 1.2 s | 1.2 s | 1.3 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB | 39, 110 KB | 39, 111 KB |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB | 39, 110 KB | 39, 113 KB |
 | One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms | 0.7 ms | 0.7 ms, with four | 0.6 ms, with four |
 | One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms | 0.4 ms | 0.4 ms, with four | 0.5 ms, with four |
 | The welcome on screen, slow 4G profile (from step 7) | 3 s | | | | | | | 2.3 s |

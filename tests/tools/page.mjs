@@ -154,10 +154,12 @@ const SHEET = `(() => {
 const SHEETS = [[320, 568, 2], [390, 844, 3], [852, 340, 3], [900, 500, 1], [1280, 800, 1]];
 const ARRIVED = `(() => { const me = kedi.sim.state.cats[0], s = kedi.scene.seen(); return me.x >= s.x && me.x <= s.x + s.w && me.y >= s.y && me.y <= s.y + s.h; })()`;   // the camera glides there
 async function lies(at, p, width) {
-  await p.until(ARRIVED, 2); const seen = await p.evaluate(SHEET);
+  const seen = await p.until(`${ARRIVED} && ${SHEET}`, 2) || await p.evaluate(SHEET);   // in one look: it walks on
   check(`${at}: the red button is in sight, everything is in reach, nothing is cut or too wide`, seen.red && !seen.away && !seen.cut && seen.over <= 0, JSON.stringify(seen));
   check(`${at}: at least 130px of garden, and my cat is in it`, Math.max(seen.top, seen.left) >= 130 && seen.cat, JSON.stringify(seen));
-  if (width >= 900) check(`${at}: in the middle`, Math.abs(seen.left - seen.right) <= 1 && seen.wide === 460, JSON.stringify(seen));
+  const g = await p.evaluate(`(() => { const r = document.querySelector('[data-garden]').getBoundingClientRect(); return { left: r.left, right: r.right, framed: matchMedia('(min-width: 900px) and (min-height: 501px)').matches }; })()`);
+  if (g.framed) check(`${at}: the garden and the paper stand beside each other, in the middle`, Math.abs(g.left - seen.right) <= 1 && Math.abs(seen.left - g.right - 32) <= 1 && seen.wide === 460, JSON.stringify([g, seen]));
+  else if (width >= 900) check(`${at}: in the middle`, Math.abs(seen.left - seen.right) <= 1 && seen.wide === 460, JSON.stringify(seen));
 }
 
 /** The welcome, at every size; an owner may read it again. */
@@ -190,6 +192,40 @@ async function start() {
     await p.evaluate('document.activeElement.blur()'); await sleep(1200); await lies(`look at ${width}×${height}`, p, width); await p.shot(`shots/start-look-${width}.png`);
     await press(); await title('Make your cat2 of 2'); await sleep(1200); await lies(`nature at ${width}×${height}`, p, width); await p.shot(`shots/start-nature-${width}.png`);
     check(`start at ${width}×${height}: no page error`, !p.errors.length, p.errors.join('\n')); await p.close();
+  }));
+}
+
+/** On a computer the garden lies in a frame in the middle of the page, all of it where there is room. A phone is full of it. */
+async function framed() {
+  const SEEN = `(() => { const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 100) / 100); }, f = document.querySelector('[data-frame]'), s = kedi.scene.seen(), c = document.querySelector('[data-world]').getBoundingClientRect(), g = box(document.querySelector('[data-garden]'));
+    return { g, strip: box(document.querySelector('[data-strip]')), shown: getComputedStyle(f).display !== 'none', labels: [...f.children].map((e) => e.textContent), inside: [...f.children].every((e) => { const r = box(e); return r[0] >= 0 && r[1] >= 0 && r[2] <= innerWidth && r[3] <= innerHeight; }), tiles: [s.x, s.y, s.w, s.h].map((v) => Math.round(v * 100) / 100), tile: kedi.scene.tile / devicePixelRatio, filled: c.left <= g[0] + 0.01 && c.top <= g[1] + 0.01 && c.right >= g[2] - 0.01 && c.bottom >= g[3] - 0.01, ground: getComputedStyle(document.body).backgroundColor }; })()`;
+  await Promise.all([[1440, 900, 1, 32], [1920, 1080, 1, 32], [1328, 760, 2, 32], [1280, 800, 1, 32], [1280, 620, 2, 24], [1100, 720, 2, 32], [1280, 620, 1, 32], [900, 600, 1, 32]].map(async ([width, height, dpr, tile]) => {
+    const p = await browser.page({ width, height, dpr, before: owning(SAMPLES[0]) }), at = `framed at ${width}×${height}${dpr > 1 ? ', fine' : ''}`; await p.go(next); await p.until(READY); await p.until(`document.querySelector('[data-today] .needs')`, 5); await sleep(400);
+    const v = await p.evaluate(SEEN), [left, top, right, bottom] = v.g, whole = v.tiles[2] === 20 && v.tiles[3] === 20, middle = (left + right) / 2 - width / 2;
+    check(`${at}: a frame with the garden's size, on the page's own ground`, v.shown && v.inside && v.labels[0] === '20 × 20' && v.ground === 'rgb(239, 235, 226)' && v.filled && v.tile === tile, JSON.stringify(v));
+    check(`${at}: ${right - left > 600 && height > 700 || tile === 24 ? 'all of the garden' : 'as much of the garden as there is room for'}`, whole === (tile * 20 + 80 <= height && tile * 20 + 368 <= width) && (!whole || v.tiles[0] === 0 && v.tiles[1] === 0), JSON.stringify(v));
+    check(`${at}: in the middle of the page, or as near to it as the paper lets it`, Math.abs((top + bottom) / 2 - height / 2) <= 1 && right + 24 <= v.strip[0] + 0.5 && (Math.abs(middle) <= 1 || middle < 0 && Math.abs(right + 24 - v.strip[0]) <= 1) && left >= 32, JSON.stringify(v));
+    const hover = [left + (right - left) * 0.75, top + (bottom - top) * 0.25]; await p.s('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hover[0], y: hover[1] });
+    check(`${at}: it says which place the pointer is on`, await p.until(`(({ x, y }) => 'X ' + String(Math.floor(x)).padStart(2, '0') + ' · Y ' + String(Math.floor(y)).padStart(2, '0'))(kedi.scene.tileAt(${hover})) === document.querySelector('[data-frame]').lastChild.textContent`, 2), (await p.evaluate(SEEN)).labels.join());
+    if (!whole) { const ruler = await p.evaluate(`[...['--x', '--y'].map((v) => document.querySelector('[data-frame]').style.getPropertyValue(v)), kedi.scene.seen().x * kedi.scene.tile / devicePixelRatio, kedi.scene.seen().y * kedi.scene.tile / devicePixelRatio].map(parseFloat)`); check(`${at}: the ruler moves with the garden`, Math.abs(ruler[0] - ruler[2]) < 2 && Math.abs(ruler[1] - ruler[3]) < 2, ruler.join()); }
+    await p.shot(`shots/framed-${width}x${height}.png`);
+    await p.evaluate(`document.querySelector('#word').focus()`); await p.type('zoom in'); await p.press('Enter'); await sleep(400); const near = await p.evaluate(SEEN);
+    check(`${at}: closer, it stays in its place`, near.tile === 48 && near.g[2] + 24 <= near.strip[0] + 0.5 && near.g[0] >= 32 - 0.01 && near.g[1] >= 40 - 0.01 && near.filled, JSON.stringify(near));
+    check(`${at}: no page error`, !p.errors.length, p.errors.join('\n')); await p.close();
+  }));
+  const p = await browser.page({ width: 1440, height: 900, dpr: 1, before: owning(SAMPLES[0]) }), centred = `(() => { const r = document.querySelector('[data-garden]').getBoundingClientRect(); return r.width === 640 && Math.abs(r.left + r.right - innerWidth) <= 2 && Math.abs(r.top + r.bottom - innerHeight) <= 2; })()`;
+  const sized = async (width, height, dpr) => { await p.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false }); await sleep(200); return p.evaluate(SEEN); };
+  await p.go(next); await p.until(READY); await p.until(`document.querySelector('[data-today] .needs')`, 5);
+  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('welcome'); await p.press('Enter'); await p.until(`${PAGE}.querySelector('.ways')`, 5); await sleep(100);
+  check('framed: a sheet moves the garden aside', !(await p.evaluate(centred))); await p.evaluate(`${PAGE}.querySelector('.act button').click()`);
+  check('framed: and when it closes the garden is in the middle again', await p.until(centred, 2), JSON.stringify(await p.evaluate(SEEN)));
+  await sized(1700, 900, 1); check('framed: in a wider window it moves to the middle, though nothing else changes', await p.evaluate(centred), JSON.stringify(await p.evaluate(SEEN)));
+  const low = await sized(1000, 600, 1), slim = await sized(600, 800, 1);
+  check('framed: it follows the size of the window', low.shown && low.filled && low.g[1] === 40 && low.g[3] === 560 && low.g[2] + 24 <= low.strip[0], JSON.stringify(low));
+  check('framed: a narrow window has no frame, and a wide one has it again', !slim.shown && slim.filled && slim.g.join() === '0,0,600,800' && (await sized(1440, 900, 1)).shown && await p.evaluate(centred), JSON.stringify(slim)); await p.close();
+  await Promise.all([[390, 844, 3], [844, 390, 3], [956, 440, 3], [768, 1024, 2]].map(async ([width, height, dpr]) => {
+    const p = await browser.page({ width, height, dpr, before: owning(SAMPLES[0]) }); await p.go(next); await p.until(READY); await sleep(300); const v = await p.evaluate(SEEN);
+    check(`no frame at ${width}×${height}: the garden fills it`, !v.shown && v.g.join() === [0, 0, width, height].join() && v.filled, JSON.stringify(v)); await p.close();
   }));
 }
 
@@ -410,6 +446,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, start, uncovered, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, broughtBack, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, start, framed, uncovered, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, broughtBack, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

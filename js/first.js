@@ -46,7 +46,7 @@ function film(state) {
 const moment = () => ({ ...height ?? { state: sim.state, others: guests.slice(-1), date: new Date() }, reel: height?.reel ?? reel });
 sim.on('over', ({ outcome }) => { if (isHere(keep, visitor.id, day)) befriend(keep, mine.id, visitor, outcome, day); });
 const over = staged && new Promise((done) => { sim.on('over', done); });   // after that line: what is stored then decides whether a kitten comes
-const ground = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
+const [ground, edge, paper] = ['garden', 'frame', 'strip'].map((part) => document.querySelector(`[data-${part}]`));
 const scene = createScene(ground.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper, clock);
 const alone = !owner && !asked && !visitor && !news && saved;   // a newcomer with nobody to meet: once the garden is there, the welcome comes by itself
@@ -184,9 +184,11 @@ function hold(page, tap = null) { hand = { page, tap }; if (tap) scene.drag(0, 0
 function letGo() { if (hand && !hand.page.isConnected) { hand = null; scene.look(null); } }
 
 const SLOP = 6;                                          // CSS pixels a finger may move and still tap
-let from = null, dragged = false;
+let from = null, dragged = false, pointer = null;        // pointer: where it is, for the frame
 ground.addEventListener('pointerdown', (e) => { letGo(); from = hand && [e.clientX, e.clientY]; dragged = false; });
+ground.addEventListener('pointerleave', () => { pointer = null; });
 ground.addEventListener('pointermove', (e) => {
+  pointer = [e.clientX, e.clientY];
   if (!from || !e.buttons) return;
   const dx = e.clientX - from[0], dy = e.clientY - from[1];
   if (!dragged && Math.hypot(dx, dy) < SLOP) return;
@@ -210,9 +212,31 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) left(
 
 /* ---------- drawing ---------- */
 
+const COMPUTER = matchMedia('(min-width: 900px) and (min-height: 501px)');   // the same query is in strip.css
+const LEFT = 32, ABOVE = 40, STRIP = 336, SHEET = 492;   // CSS pixels: room for the ruler and the words of the frame, and what the paper takes with the gap before it
+edge.firstElementChild.textContent = `${world.width} × ${world.height}`;
+/** A phone is full of garden. On a computer it lies in a frame in the middle of the page, unless the strip needs that room; and a sheet lies beside it. */
 function fit() {
-  scene.resize({ width: ground.clientWidth, height: ground.clientHeight, dpr: devicePixelRatio, zoom, inset: strip.inset() });
-  scene.draw(sim.state, 0);   // at once: a canvas that changes size is empty
+  const dpr = devicePixelRatio, { clientWidth: wide, clientHeight: high } = document.body, set = (name, px) => document.documentElement.style.setProperty(`--${name}`, `${px}px`);
+  edge.hidden = !COMPUTER.matches;
+  if (edge.hidden) scene.resize({ width: ground.clientWidth, height: ground.clientHeight, dpr, zoom, inset: strip.inset() });
+  else {
+    const sheet = paper.classList.contains('sheet'), sharp = (v) => Math.round(v * dpr) / dpr;   // on whole device pixels
+    const { width, height } = scene.resize({ width: wide - (sheet ? SHEET + LEFT : STRIP) - LEFT, height: high - 2 * ABOVE, dpr, zoom, framed: true, inset: { top: 0, right: 0, bottom: 0, left: 0 } });
+    set('left', sharp(sheet ? (wide - width - SHEET) / 2 : Math.min((wide - width) / 2, wide - STRIP - width))); set('top', sharp((high - height) / 2));
+    set('wide', width); set('high', height);
+  }
+  scene.draw(sim.state, 0); rule();   // at once: a canvas that changes size is empty
+}
+let ruled = '';
+/** The ruler moves with the garden, and the frame says which place the pointer is on. */
+function rule() {
+  const { x, y } = scene.seen(), tile = scene.tile / devicePixelRatio, news = [x, y, tile, pointer].join();
+  if (edge.hidden || news === ruled) return;
+  ruled = news;
+  for (const [name, v] of Object.entries({ tile, x: x * tile, y: y * tile })) edge.style.setProperty(`--${name}`, `${v}px`);
+  const at = pointer && scene.tileAt(...pointer), two = (v) => String(Math.floor(v)).padStart(2, '0');
+  edge.lastElementChild.textContent = at ? `X ${two(at.x)} · Y ${two(at.y)}` : 'X -- · Y --';
 }
 const ZOOMS = ['far', 'home', 'near'];
 /** Closer or further away. @returns {boolean} false at the end: some steps look the same */
@@ -228,7 +252,7 @@ function frame(at) {
   requestAnimationFrame(frame);   // before the rest, so one bad frame never stops the garden
   const dt = Math.max(0, at - last) / 1000;
   last = at; letGo();
-  try { sim.update(dt); const { state } = sim; scene.draw(state, dt); film(state); } catch (err) { if (!failed) { failed = true; console.error(err); } }
+  try { sim.update(dt); const { state } = sim; scene.draw(state, dt); rule(); film(state); } catch (err) { if (!failed) { failed = true; console.error(err); } }
 }
 /** Loaded or not: a page without its styles is still better than none. */
 const styles = (name) => new Promise((done) => { document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL(`../css/${name}.css`, import.meta.url), onload: done, onerror: done })); });
@@ -238,7 +262,7 @@ requestAnimationFrame((at) => {
   styles('fonts');
   deskIsHere(Promise.all([import('./ui/desk.js'), styles('pages')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, buttons, hold, zoomBy, moment, counted, alone, make })));
   const watch = new ResizeObserver(fit);
-  watch.observe(ground); watch.observe(paper);
+  watch.observe(document.body); watch.observe(ground); watch.observe(paper);
   if (owner && !asked) families();
 });
 

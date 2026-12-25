@@ -13,12 +13,14 @@ import { catKeys, catHex, poseFrame, isKitten } from '../travel/look.js';
 
 const ART = 16, FRAME_S = 0.4, GLIDE_S = 0.5;           // pixels in a tile's drawing, seconds per frame, how lazily the camera follows
 const HEART = { ...ICONS.heart, colors: { p: '#c23a2e' } };
-const SCALE = { far: 16, home: 32, near: 48, arrival: 48 };   // CSS pixels per tile, before rounding to device pixels
+const SCALE = { far: 16, home: 32, near: 48, arrival: 48 }, SMALLEST = 24;   // CSS pixels per tile, before rounding to device pixels; the last: at home, in a frame
 
-/** Device pixels per tile. On a computer a cat arrives at the size it has at home: there is room to see it. */
-export function tileFor({ width, height, dpr, zoom }) {
-  const computer = width >= 900 && height > 500;         // as in the styles: anything lower is a phone held sideways
-  return Math.max(1, Math.round(SCALE[zoom === 'arrival' && computer ? 'home' : zoom] * dpr / ART)) * ART;
+/** Device pixels per tile. In a frame a cat arrives at the size it has at home, and that may be a little smaller if then all of the garden shows. */
+export function tileFor({ width, height, dpr, zoom, framed }, world) {
+  const unit = (css) => Math.max(1, Math.round(css * dpr / ART)), all = (n) => world.width * ART * n <= width * dpr && world.height * ART * n <= height * dpr;
+  if (!framed || (zoom !== 'arrival' && zoom !== 'home')) return unit(SCALE[zoom]) * ART;
+  for (let n = unit(SCALE.home); n * ART >= SMALLEST * dpr; n--) if (all(n)) return n * ART;
+  return unit(SCALE.home) * ART;
 }
 
 /** The part of the view the paper leaves free, in device pixels. */
@@ -106,14 +108,18 @@ export function createScene(canvas, world, { day, reduced }) {
   }
 
   return {
-    /** @param {{width, height, dpr, zoom, inset:{top, right, bottom, left}}} next in CSS pixels; inset is what the paper covers */
-    resize(next) {
-      const size = tileFor(next), unit = size / ART;
+    /**
+     * @param {{width, height, dpr, zoom, inset:{top, right, bottom, left}, framed?:boolean}} room in CSS pixels; inset is what the paper covers; framed: no larger than the garden
+     * @returns {{width, height}} what it takes of that
+     */
+    resize(room) {
+      const size = tileFor(room, world), unit = size / ART, take = (most, tiles) => (room.framed ? Math.min(most, tiles * size / room.dpr) : most), next = { ...room, width: take(room.width, W), height: take(room.height, H) };
       const w = Math.ceil(next.width * next.dpr / unit) + 1, h = Math.ceil(next.height * next.dpr / unit) + 1;   // one more, for moving by less than a pixel
       if (canvas.width !== w || canvas.height !== h || size !== tile) corner = null;   // a new window or scale: no gliding there
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       canvas.style.width = `${w * unit / next.dpr}px`; canvas.style.height = `${h * unit / next.dpr}px`;
       view = next; tile = size;
+      return next;
     },
     draw(state, dt) {
       const tick = reduced ? 0 : Math.floor(state.t / FRAME_S), whole = (v) => (reduced ? Math.floor(v) + 0.5 : v);

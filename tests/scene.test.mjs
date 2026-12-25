@@ -13,19 +13,21 @@ function shown(focus, view, tile, world) {
 
 export default [
   ['tiles are whole multiples of 16 device px', () => {
-    const all = (width, height, dpr) => ['far', 'home', 'near', 'arrival'].map((zoom) => tileFor({ width, height, dpr, zoom }));
+    const all = (width, height, dpr) => ['far', 'home', 'near', 'arrival'].map((zoom) => tileFor({ width, height, dpr, zoom }, SMALL));
     assert.deepEqual(all(390, 844, 3), [48, 96, 144, 144]);
     assert.deepEqual(all(412, 915, 2.625), [48, 80, 128, 128]);
   }],
-  ['closer on arrival on a phone, one step further away on a computer', () => {
-    const css = (width, height, dpr) => ['home', 'near', 'arrival'].map((zoom) => tileFor({ width, height, dpr, zoom }) / dpr);
-    for (const [width, height, dpr] of [[390, 844, 3], [320, 568, 2], [844, 390, 3], [956, 440, 3]]) assert.deepEqual(css(width, height, dpr), [32, 48, 48], `${width}×${height}`);
-    for (const [width, height, dpr] of [[1280, 800, 1], [1440, 900, 2], [2560, 1440, 1], [900, 600, 1]]) assert.deepEqual(css(width, height, dpr), [32, 48, 32], `${width}×${height}`);
+  ['closer on arrival, but not in a frame; and there all of the garden shows if it can', () => {
+    const css = (width, height, dpr, framed, world = SMALL) => ['home', 'near', 'arrival'].map((zoom) => tileFor({ width, height, dpr, zoom, framed }, world) / dpr);
+    for (const [width, height, dpr] of [[390, 844, 3], [320, 568, 2], [956, 440, 3], [1440, 900, 1]]) assert.deepEqual(css(width, height, dpr, false), [32, 48, 48], `${width}×${height}`);
+    for (const [width, height, dpr] of [[912, 720, 1], [640, 640, 2], [2000, 1300, 3]]) assert.deepEqual(css(width, height, dpr, true), [32, 48, 32], `room for 20 × 20: ${width}×${height}`);
+    assert.deepEqual(css(912, 600, 2, true), [24, 48, 24], 'a lower window, on a screen that can draw three pixels for two');
+    assert.deepEqual([css(912, 600, 1, true), css(912, 400, 2, true), css(912, 720, 2, true, LARGE)], [[32, 48, 32], [32, 48, 32], [32, 48, 32]], 'no smaller when that would not help: then a part of it shows');
   }],
   ['looking somewhere else stays inside the garden', () => {
     const cats = [{ x: 3.5, y: 3.5 }];
     for (const zoom of ['far', 'home', 'near']) for (const world of [SMALL, LARGE]) for (const at of [{ x: -9, y: 99 }, { x: 0, y: 0 }, { x: 19, y: 10 }]) {
-      const view = { width: 390, height: 844, dpr: 3, inset: STRIP }, tile = tileFor({ ...view, zoom }), focus = focusFor(cats, view, tile, at), s = shown(focus, view, tile, world);
+      const view = { width: 390, height: 844, dpr: 3, inset: STRIP }, tile = tileFor({ ...view, zoom }, world), focus = focusFor(cats, view, tile, at), s = shown(focus, view, tile, world);
       if (world.width * tile >= 390 * 3) assert.ok(s.left >= -0.01 && s.right <= world.width + 0.01, JSON.stringify(s));
       if (world.height * tile >= 644 * 3) assert.ok(s.top >= -0.01 && s.bottom <= world.height + 0.01, JSON.stringify(s));
       assert.deepEqual([focus.x, focus.y], [at.x, at.y]);
@@ -47,7 +49,7 @@ export default [
   }],
   ['turning the phone keeps both cats in sight', () => {
     for (const [width, height, inset] of [[390, 844, STRIP], [852, 340, SIDE], [667, 331, SIDE], [360, 640, STRIP]]) for (const zoom of ['home', 'arrival']) for (const [x, y] of [[0.5, 0.5], [16.5, 0.5], [8.5, 9.5], [0.5, 16.5], [16.5, 16.5]]) {
-      const view = { width, height, dpr: 3, inset }, tile = tileFor({ ...view, zoom }), cats = [{ x, y }, { x: x + 3, y: y + 3 }];
+      const view = { width, height, dpr: 3, inset }, tile = tileFor({ ...view, zoom }, SMALL), cats = [{ x, y }, { x: x + 3, y: y + 3 }];
       const s = shown(focusFor(cats, view, tile), view, tile, SMALL);
       cats.forEach((c) => assert.ok(s.left <= c.x - 0.5 && s.right >= c.x + 0.5 && s.top <= c.y - 0.5 && s.bottom >= c.y + 0.5, `${width}×${height} ${zoom}, cat at ${c.x},${c.y}: ${JSON.stringify(s)}`));
     }

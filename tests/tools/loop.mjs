@@ -1031,8 +1031,8 @@ async function kittens() {
   const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}\n${WROTE}` }), here = `${LOG}.includes('${COMES}')`;
   await p.go(`${next}#${pack(SEKER)}`); await p.until(READY);
   check('a visitor that takes after a cat known here: the strip says so', await p.until(`${LOG}.endsWith('Şeker is visiting / Şeker takes after Kedi')`, 3), await log(p));
-  await ahead(p, 20); check('no kitten before the meeting is over', !(await p.evaluate(here)) && (await p.evaluate(third)) === undefined);
-  await ahead(p, 11); check('then it comes, and the strip says so', await p.until(`${here} && ${third}`, 3), await log(p));
+  await ahead(p, 15); check('no kitten before the meeting is over', !(await p.evaluate(here)) && (await p.evaluate(third)) === undefined);
+  await ahead(p, 16); check('then it comes, and the strip says so', await p.until(`${here} && ${third}`, 3), await log(p));
   check('it can be kept, and the visitor has its answer still', (await p.evaluate(act)) === 'Keep this kitten,Send yours back (quiet)', await p.evaluate(act)); const id = await p.evaluate(third);
   await ahead(p, 7); await sleep(200); await p.shot('shots/kittens-three.png');
   const [with3, row] = await p.evaluate(`(() => { const { others, state, reel } = kedi.moment(); return [others.map((c) => c.id), state.cats.map((c) => [Math.floor(c.x), Math.floor(c.y)])]; })()`);

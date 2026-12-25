@@ -1,4 +1,4 @@
-/* The garden fills the window; one strip of paper holds everything else. Values: section 7 of the design. */
+/* The garden fills a phone, and lies in a frame on a computer; one strip of paper holds everything else. Values: section 7 of the design. */
 
 :root {
   --paper: #fbfbf8; --ink: #1d1d1b; --soft: #5e5e58; --red: #c23a2e;
@@ -81,7 +81,20 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
   .words button::after { bottom: 4px; }
 }
 
-/* a sheet: the welcome, and making a cat. On a computer it lies in the middle, torn at both ends, with the garden to its left */
+/* a computer: a page with the garden in a frame in its middle, and a ruler on the frame with a mark for each place, longer for every fifth.
+   The same query is in first.js, which sets the sizes */
+@media (min-width: 900px) and (min-height: 501px) {
+  body { background: #efebe2; }
+  .garden, .frame { inset: auto; left: var(--left); top: var(--top); width: var(--wide); height: var(--high); }
+  .frame { position: fixed; outline: 1px solid rgba(28, 27, 25, .32); outline-offset: 7px; color: var(--soft); font-size: 12px; pointer-events: none; }
+  .frame::before, .frame::after { content: ""; position: absolute; --mark: #4a4741 1px, #0000 1px; }
+  .frame::before { left: 0; right: -1px; top: -16px; height: 8px; background: linear-gradient(90deg, var(--mark)) calc(-1 * var(--x)) 100% / var(--tile) 4px repeat-x, linear-gradient(90deg, var(--mark)) calc(-1 * var(--x)) 0 / calc(5 * var(--tile)) 8px repeat-x; }
+  .frame::after { top: 0; bottom: -1px; left: -16px; width: 8px; background: linear-gradient(var(--mark)) 100% calc(-1 * var(--y)) / 4px var(--tile) repeat-y, linear-gradient(var(--mark)) 0 calc(-1 * var(--y)) / 8px calc(5 * var(--tile)) repeat-y; }
+  .frame span { position: absolute; right: -8px; bottom: calc(100% + 18px); line-height: 16px; white-space: pre; }
+  .frame span + span { top: calc(100% + 14px); bottom: auto; }
+}
+
+/* a sheet: the welcome, and making a cat. On a computer it lies beside the garden, torn at both ends, and on a phone held sideways in the middle */
 .away { visibility: hidden; }
 .sheet h1 { white-space: normal; }
 @media (min-width: 900px) {
@@ -92,3 +105,4 @@ body { background: #d1b187; color: var(--ink); font: 400 13px/1.35 var(--text); 
   }
   .sheet h1 { font-size: 28px; }
 }
+@media (min-width: 900px) and (min-height: 501px) { .strip.sheet { left: calc(50% + var(--wide) / 2 - 214px); } }
