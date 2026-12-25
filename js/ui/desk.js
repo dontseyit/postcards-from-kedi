@@ -5,6 +5,7 @@ import { newOwn } from '../keep/store.js';
 import { change, markOffered, offerPassport } from '../keep/mine.js';
 import { todayBlocks } from './todaypage.js';
 import { catPage } from './catpage.js';
+import { familyOf, familyPage } from './familypage.js';
 import { drawPage, createUndo } from './drawpage.js';
 import { sendPage, savePage, canClip } from './sendpage.js';
 import { quoted } from './kit.js';
@@ -30,6 +31,7 @@ export const WORDS = {
   build: late('buildPage'),
   map: late('mapPage'),
   cat: catPage,
+  family: familyPage,
   draw: (app, desk, rest) => (rest ? piecePage : drawPage)(app, desk, rest),
   colours: (app, desk) => piecePage(app, desk, '', 'Colours'),
   send: sendPage,
@@ -87,7 +89,7 @@ export function lateShow(show, fail) {
  */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
-  const take = (cat) => { if (pack(cat) !== pack(mine)) { Object.assign(mine, cat); app.changed(); } };
+  const take = (stored, cat = mine) => { if (pack(stored) !== pack(cat)) { Object.assign(cat, stored); app.changed(); } };
   const show = lateShow(strip.show, strip.answer);
   let offered = null;                                  // that button
   /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. */
@@ -104,6 +106,7 @@ export function createDesk(app) {
     /** What was built and drawn in the garden, with what, and the piece that is drawn: its id. */
     built: createUndo(), good: null, piece: null,
     drawPiece(id) { desk.piece = id; show(piecePage(app, desk, ''), 'draw'); },
+    family(cat) { show(familyOf(app, desk, cat), 'family'); },
     run(text) {
       const { word, rest } = parse(text);
       if (ACTS[word]) { desk.run('today'); strip.answer(ACTS[word](app)); }
@@ -116,10 +119,10 @@ export function createDesk(app) {
       if (own) take(own.cat);
       return own ?? newOwn(mine);
     },
-    /** Change my cat, in storage, on the strip and in the garden. @returns {boolean} false when it was not saved; the answer says so */
-    edit(patch) {
-      const own = change(keep, mine.id, patch);
-      if (own) take(own.cat); else strip.answer('This change was not saved');
+    /** Change my cat, or another one of mine, in storage, on the strip and in the garden. @returns {boolean} false when it was not saved; the answer says so */
+    edit(patch, cat = mine) {
+      const own = change(keep, cat.id, patch);
+      if (own) take(own.cat, cat); else strip.answer('This change was not saved');
       return !!own;
     },
   };

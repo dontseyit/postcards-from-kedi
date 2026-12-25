@@ -15,6 +15,7 @@ import { MEETINGS } from '../../js/mind/scenes.js';
 import { waiting, whileAway, DOINGS } from '../../js/mind/day.js';
 import { dayOf } from '../../js/travel/record.js';
 import { lineCells } from '../../js/core/grid.js';
+import { kittenOf } from '../../js/travel/kitten.js';
 
 const [KEDI, BONCUK, DUMAN, , SEKER] = SAMPLES;
 /** The clipboard and the share sheet, noted instead of used. globalThis.sheet decides what the person does with the sheet. */
@@ -661,9 +662,10 @@ async function pieces() {
   await p.evaluate(`document.querySelector('${undo}').focus()`); await p.press('Enter');
   check('Undo on Build: the piece has its old name there too, is still chosen, and the keyboard is where it was', (await p.evaluate(chosen)) === 'Willow' && !(await onPage('Birch')) && await p.evaluate(`document.activeElement === document.querySelector('${undo}')`), await p.evaluate(chosen));
   await sleep(900); const other3 = await free(); await p.tap('[data-garden]', other3.slice(1)); check('and a tap still puts it there', (await p.evaluate(`kedi.garden.world.map[${other3[0]}]`)) === 'custom_1', await p.evaluate(ANSWER));
+  await p.evaluate(`{ const on = () => kedi.sim.taken().some((i) => kedi.garden.world.map[i] === 'custom_1'); for (let k = 0; k < 900 && on(); k++) kedi.sim.update(0.1); kedi.sim.pause(true); }`);   // nothing changes under a cat, also not back
   await again(); await press('Remove this piece'); check('Remove asks once more', await p.evaluate(`kedi.garden.world.byId.has('custom_1') && [...document.querySelectorAll('.panel button')].some((b) => b.textContent === 'Remove every willow?')`));
   await press('Remove every willow?'); check('and then it is gone, back to Build', await p.until(`${OPEN} === 'build' && !kedi.garden.world.byId.has('custom_1') && !kedi.garden.world.map.includes('custom_1')`, 5));
-  await p.tap(undo); check('Undo on Build brings a removed piece back into the list', await onPage('Willow') && await p.evaluate(`kedi.garden.world.byId.has('custom_1')`));
+  await p.tap(undo); check('Undo on Build brings a removed piece back into the list', await onPage('Willow') && await p.evaluate(`kedi.garden.world.byId.has('custom_1')`), await p.evaluate(`[${ANSWER}, ${OPEN}, ${LOG}, kedi.garden.world.byId.has('custom_1'), document.querySelector('${undo}')?.disabled, [...document.querySelectorAll('.goods label')].map((l) => l.title).join('/')].join(' | ')`)); await p.evaluate('kedi.sim.pause(false)');
   await press('New'); await p.until(`${OPEN} === 'draw'`, 5); await press('Build'); await p.until(`${chosen} === 'Piece'`, 5); await p.tap(undo);
   check('and takes a new one out of it: another is chosen', !(await onPage('Piece')) && !!(await p.evaluate(chosen)), await p.evaluate(chosen));
   await type(p, 'draw hut'); await p.until(`document.querySelector('.easel')?.dataset.side === '16'`, 5); await tab(p, 'Use'); check('the hut: the cat lives in it, and it stays', (await p.evaluate(`document.querySelector('.panel').textContent`)).includes('lives in it') && !(await p.evaluate(`document.querySelectorAll('.panel select, .panel button').length`)));
@@ -728,11 +730,11 @@ async function building() {
   await p.evaluate(`(({ map, byId, width: w }) => { const i = ${HUT}; for (const j of [i, i + 1, i + w, i + w + 1]) map[j] = null; kedi.sim.survey(kedi.garden.things); kedi.scene.invalidate(); })(kedi.garden.world)`);
   await p.evaluate(`document.querySelector('.goods label[title=Hut]').scrollIntoView()`); await choose('Hut'); const plot = await wide(); await p.tap('[data-garden]', await share(...plot));
   check('build: a finger puts the hut there, on four tiles', plot && (await p.evaluate(HUT)) === plot[1] * 20 + plot[0], `${plot} ${await p.evaluate(HUT)}`);
-  await p.evaluate(`document.querySelector('.goods label[title=Butterfly]').scrollIntoView()`); await choose('Butterfly'); const three = await bare(); await p.tap('[data-garden]', await share(...three));
+  await p.evaluate(`document.querySelector('.goods label[title=Butterfly]').scrollIntoView()`); await choose('Butterfly'); const three = await bare(); await p.tap('[data-garden]', await share(...three)); await p.evaluate('kedi.sim.pause(true)');   // or it may fly out of sight
   check('build: and a butterfly', (await p.evaluate(entries)) === was + 1 && (await p.evaluate('kedi.sim.state.creatures.length')) === was + 1, `${was} ${await p.evaluate(entries)}`); await sleep(300); await p.shot('shots/building-hut.png');
-  await p.evaluate(`document.querySelector('.goods label[title=Clear]').scrollIntoView()`); await choose('Clear'); await p.evaluate(`kedi.sim.pause(true)`);
+  await p.evaluate(`document.querySelector('.goods label[title=Clear]').scrollIntoView()`); await choose('Clear');
   const fly = await p.evaluate(`(({ x, y }) => [x - 0.5, y - 0.5])(kedi.sim.state.creatures.at(-1))`); await p.tap('[data-garden]', await share(...fly));
-  check('clear: the butterfly under the finger goes', (await p.evaluate(entries)) === was && (await p.evaluate('kedi.sim.state.creatures.length')) === was, `${was} ${await p.evaluate(entries)}`); await p.evaluate(`kedi.sim.pause(false)`);
+  check('clear: the butterfly under the finger goes', (await p.evaluate(entries)) === was && (await p.evaluate('kedi.sim.state.creatures.length')) === was, `${was} ${await p.evaluate(entries)}, at ${fly}, answer ${await p.evaluate(ANSWER)}, in sight ${await p.evaluate(`JSON.stringify(kedi.scene.seen())`)}`); await p.evaluate(`kedi.sim.pause(false)`);
   await p.tap('.page .undo'); check('undo: it is back', await p.until(`${entries} === ${was + 1}`, 3));
   await p.evaluate(`[...document.querySelectorAll('.page .row .tag')].find((b) => b.textContent === 'Done').click()`);
   check('done: the view goes back to the cat', await p.until(`(() => { const c = kedi.sim.state.cats[0], s = kedi.scene.seen(); return ${PAGE}.hidden && c.x > s.x && c.x < s.x + s.w && c.y > s.y && c.y < s.y + s.h; })()`, 5));
@@ -883,7 +885,7 @@ async function kittens() {
   await p.evaluate(`globalThis.store = Storage.prototype.setItem; ${NO_STORAGE}`); await p.tap(KEEP); await sleep(150);
   check('storage is full: it says so, and the button stays', (await log(p)).endsWith(NOT_KEPT) && (await p.evaluate(BUTTON)) === 'Keep this kitten' && (await p.evaluate(cats)) === 1, await log(p)); await p.evaluate('Storage.prototype.setItem = store');
   const tab = await browser.page({ beside: p }); await tab.go(next); await tab.until(READY); check('a second tab shows the same one', await tab.until(`${third} === ${id} && ${BUTTON} === 'Keep this kitten'`, 3), await tab.evaluate(BUTTON));
-  for (const q of [p, tab]) { await q.tap(KEEP); check('kept, and it is there once', await q.until(`document.querySelector('[data-log]').textContent.includes('Kept') && !document.querySelector('[data-act] button')`, 2) && (await q.evaluate(cats)) === 2, `${await log(q)}, ${await q.evaluate(cats)}`); }
+  for (const q of [p, tab]) { await q.tap(KEEP); check('kept, and it is there once', await q.until(`document.querySelector('[data-log]').textContent.includes('Kept') && !document.querySelector('[data-act] button')`, 2) && (await q.evaluate(cats)) === 2, `${await log(q)}, ${await q.evaluate(cats)}`); check('its page opens, to give it a name', await q.until(`${OPEN} === 'family' && document.querySelector('.self input')?.value === 'Kedi' && ${PAGE}.textContent.startsWith('Takes afterKediŞeker') && ${PAGE}.textContent.endsWith('Let Kedi out')`, 3), await q.evaluate(`${PAGE}.textContent`)); }
   check('mine is still out, and there is no third one to come', (await p.evaluate(`JSON.parse(localStorage.getItem('kedi:me')).out`)) === KEDI.id);
   await tab.reload(); await tab.until(READY); await sleep(400); check('opened again: no kitten waits', !(await tab.evaluate(BUTTON)) && (await tab.evaluate(third)) === undefined, await tab.evaluate(BUTTON)); check('second tab: no page error', !tab.errors.length, tab.errors.join('\n'));
 
@@ -891,8 +893,8 @@ async function kittens() {
   const q = await browser.page({ before: owning(KEDI) }); await q.go(`${next}#${pack(SEKER)}`); await q.until(READY); await ahead(q, 31); await q.until(third, 3);
   await q.evaluate(`location.hash = '${pack(BONCUK)}'`); await sleep(500); await q.until(READY); await sleep(300); await ahead(q, 20);
   check('a new visitor while a kitten waits: first their meeting', (await q.evaluate(`kedi.sim.state.cats.length`)) === 3 && (await q.evaluate(BUTTON)) === 'Send yours back', await q.evaluate(act));
-  await ahead(q, 11); check('then the kitten', await q.until(`kedi.sim.state.cats[3]?.cat.id === ${id} && ${act} === 'Keep this kitten,Send yours back (quiet)'`, 3), await q.evaluate(act)); await ahead(q, 7);
-  check('and the other visitor is not in the picture of the three', (await q.evaluate(`kedi.moment().others.map((c) => c.id).join()`)) === [SEKER.id, id].join());
+  await ahead(q, 11); check('then the kitten', await q.until(`kedi.sim.state.cats[3]?.cat.id === ${id} && ${act} === 'Keep this kitten,Send yours back (quiet)'`, 3), await q.evaluate(act)); await ahead(q, 12);   // from wherever they are, up to 9
+  check('and the other visitor is not in the picture of the three', (await q.evaluate(`kedi.moment().others.map((c) => c.id).join()`)) === [SEKER.id, id].join(), await q.evaluate(`kedi.moment().others.map((c) => c.name).join()`));
   const crowd = JSON.stringify(Array.from({ length: 19 }, (_, k) => ({ code: pack({ ...DUMAN, id: 5000 + k }) }))); await q.evaluate(`{ const me = JSON.parse(localStorage.getItem('kedi:me')); me.cats.push(...${crowd}); localStorage.setItem('kedi:me', JSON.stringify(me)); }`);
   await q.tap(KEEP); await sleep(150); check('20 cats by now: there is no room for it', (await log(q)).endsWith('There is room for 20 cats.') && (await q.evaluate(cats)) === 20 && (await q.evaluate(BUTTON)) === 'Keep this kitten', await log(q));
 
@@ -901,6 +903,42 @@ async function kittens() {
   check('a newcomer, or a visitor of no family known here: not a word of it', !(await log(first)).includes('takes after') && !(await log(boncuk)).includes('takes after'), `${await log(first)}; ${await log(boncuk)}`);
   await ahead(none, 31); await sleep(300); check('storage is switched off: no kitten comes', (await none.evaluate(third)) === undefined && !(await none.evaluate(here)), await log(none));
   for (const r of [p, q, none, first, boncuk]) { check('kittens: no page error', !r.errors.length, r.errors.join('\n')); await r.close(); }
+}
+
+/** Who takes after whom: from cat to cat, naming one that is asleep, letting it out, and families that somebody made up. */
+async function family() {
+  const kid = kittenOf(KEDI, SEKER, dayOf()), low = (cat) => cat.id % 2 ** 24, nth = (id, more) => ({ ...DUMAN, id, ...more }), many = Array.from({ length: 5 }, (_, k) => nth(700 + k, { name: ['Mila', 'Kedi', 'WWWWWWWWWWWW', 'Tekir', 'قطة صغيرة'][k], parents: [low(BONCUK), 0] }));
+  const odd = [nth(801, { name: '__proto__', parents: [802, 801] }), nth(802, { name: '<img src=x>', parents: [801, 801] })];
+  const knowing = (...cats) => `try { if (!localStorage.getItem('kedi:friends')) localStorage.setItem('kedi:friends', '${JSON.stringify({ v: 1, list: cats.map((cat) => ({ code: pack(cat), first: 1, met: {} })) })}'); } catch {}`;
+  const seen = `(() => { const g = ${PAGE}, self = g.querySelector('.self'), name = self?.querySelector('input'); return [...g.children].map((n) => (n === self ? '[' + (name ? 'name: ' + name.value : self.querySelector('.field span + span').textContent) + ']' : n.tagName === 'UL' ? [...n.children].map((li) => (li.querySelector('button') ? '' : '-') + li.textContent).join('+') : n.textContent)).join(' | '); })()`;
+  const tap = (p, name) => p.evaluate(`[...${PAGE}.querySelectorAll('.kin button')].find((b) => b.textContent === '${name}').click()`), is = async (p, what, text) => check(what, await p.until(`${OPEN} === 'family' && ${seen} === ${JSON.stringify(text)}`, 3), await p.evaluate(`${OPEN} && ${seen}`));
+  const NOBODY = 'When two cats cuddle or play, a kitten may come that takes after both.', names = async (p) => p.evaluate(`import('/js/keep/store.js').then(({ createKeep }) => createKeep(localStorage).me().cats.map((own) => own.cat.name).join())`);
+  const p = await browser.page({ before: `${owning(KEDI, kid)}\n${knowing(SEKER, DUMAN, ...odd)}` }); await p.go(next); await p.until(READY);
+  await word(p, 'Cat'); await p.evaluate(`[...document.querySelectorAll('.page .line')].find((l) => l.textContent === 'FamilyShow').querySelector('button').click()`);
+  await is(p, 'from Cat: my cat, and who takes after it', '[name: Kedi] | Take after Kedi | Kedi+Şeker'); await p.shot('shots/family-mine.png');
+  await tap(p, 'Kedi'); await is(p, 'its kitten, which is asleep, can be named and let out', `Takes after | Kedi+Şeker | [name: Kedi] | Let Kedi out`);
+  await write(p, '.self input', 'Mila'); check('naming it changes that cat alone', (await names(p)) === 'Kedi,Mila' && (await p.evaluate(READY)) === 'Kedi', await names(p));
+  await p.press('Enter'); check('and the button follows', await p.until(`${seen}.endsWith('Let Mila out')`, 2), await p.evaluate(seen));
+  await write(p, '.self input', ' '); await p.press('Enter'); check('an empty name comes back', await p.until(`document.querySelector('.self input').value === 'Mila' && ${ANSWER} === 'A name has 1 to 12 letters'`, 2) && (await names(p)) === 'Kedi,Mila', await p.evaluate(ANSWER));
+  await p.evaluate(`globalThis.store = Storage.prototype.setItem; ${NO_STORAGE}`); await write(p, '.self input', 'Simit'); check('storage is full: it says so, and the name goes back', await p.until(`${ANSWER} === 'This change was not saved' && document.querySelector('.self input').value === 'Mila'`, 2), await p.evaluate(ANSWER)); await p.evaluate('Storage.prototype.setItem = store');
+  await tap(p, 'Şeker'); await is(p, "a friend's cat: its name is text, and one parent is not known here", "Takes after | Kedi+-A cat you don't know | [Şeker] | Take after Şeker | Mila"); await p.shot('shots/family-friend.png');
+  await p.evaluate(`[...document.querySelectorAll('.kin button')].at(-1).focus()`); await p.press('Enter'); await is(p, 'on by keyboard', `Takes after | Kedi+Şeker | [name: Mila] | Let Mila out`); check('and the focus goes along', await p.evaluate(`document.activeElement === ${PAGE}`), await p.evaluate('document.activeElement.outerHTML.slice(0, 80)'));
+  await type(p, 'family  ŞEKER'); await p.until(`${seen}.includes('[Şeker]')`, 3); check('by its word and a name', (await p.evaluate(seen)).includes('[Şeker]')); await type(p, 'family xyz'); check('nobody of that name: it says so, and the page stays', await p.until(`${ANSWER} === 'No cat called “xyz”'`, 2) && (await p.evaluate(seen)).includes('[Şeker]'), await p.evaluate(ANSWER));
+  await type(p, 'family duman'); await is(p, 'a cat without any family: how one comes about', `[${DUMAN.name}] | ${NOBODY}`);
+  await type(p, 'family __proto__'); for (let k = 0; k < 6; k++) { await p.until(`${seen}.includes('[${odd[k % 2].name}]')`, 3); if (!k) await is(p, 'a made-up family: each takes after the other', 'Takes after | <img src=x> | [__proto__] | Take after __proto__ | <img src=x>'); await tap(p, odd[(k + 1) % 2].name); } check('round and round, one step at a time', !(await p.evaluate(`document.querySelector('.page img')`)));
+  await type(p, 'family mila'); await p.until(`${seen}.endsWith('Let Mila out')`, 3); await p.tap('.page .act button'); check('let out: the page starts again with it', await p.until(`${READY} === 'Mila' && kedi.arrival.mine.id === ${kid.id}`, 5), await p.evaluate(READY)); await type(p, 'family'); await is(p, 'the one that is out has no such button', `Takes after | Kedi+Şeker | [name: Mila]`);
+  await write(p, '.self input', 'Simit'); check('renaming the one that is out', (await p.evaluate(READY)) === 'Simit' && (await names(p)) === 'Kedi,Simit', await names(p)); check('family: no page error', !p.errors.length, p.errors.join('\n')); await p.close();
+
+  await Promise.all([[390, 844], [320, 568], [844, 390], [1280, 800]].map(async ([width, height]) => {
+    const q = await browser.page({ width, height, dpr: 2, before: `${owning(KEDI, kid)}\n${knowing(SEKER, BONCUK, ...many)}` }), at = `at ${width}×${height}`; await q.go(next); await q.until(READY);
+    for (const [who, tall] of [['', false], [String(kid.name), false], ['boncuk', true], ['wwwwwwwwwwww', false], ['قطة صغيرة', false]]) {
+      if (who === 'Kedi') { await type(q, 'family'); await q.until(`${OPEN} === 'family'`, 3); await tap(q, 'Kedi'); await q.until(`${seen}.includes('Let')`, 3); } else { await type(q, `family ${who}`.trim()); await q.until(`${OPEN} === 'family' && ${seen}.toLowerCase().includes('${who || 'name: '}]'.replace('name: ]', 'name: '))`, 3); }
+      await sleep(150); const f = await q.evaluate(`(() => { const g = ${PAGE}, s = document.querySelector('.paper'), r = s.getBoundingClientRect(); return { sky: Math.max(r.top, r.left), wide: Math.max(g.scrollWidth - g.clientWidth, s.scrollWidth - s.clientWidth), scroll: g.scrollHeight - g.clientHeight, foot: document.querySelector('[data-words]').getBoundingClientRect().bottom - innerHeight, small: Math.min(...[...g.querySelectorAll('.kin button')].map((b) => b.getBoundingClientRect().height)) }; })()`);
+      check(`family ${who} ${at}: nothing sideways, garden left, and big enough to touch`, f.wide <= 0 && f.sky >= 130 && f.foot <= 0 && f.small >= 44, JSON.stringify(f)); if (!tall) check(`family ${who} ${at}: all in sight`, f.scroll <= 0, JSON.stringify(f));
+      await q.shot(`shots/family-${who.length > 7 ? 'long' : who.toLowerCase() || 'mine'}-${width}.png`);
+    }
+    check(`family ${at}: no page error`, !q.errors.length, q.errors.join('\n')); await q.close();
+  }));
 }
 
 async function sizes() {
@@ -927,6 +965,6 @@ async function sizes() {
   }));
 }
 
-const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, pieces, oldPlayers, friends, postcard, reel, film, kittens, sizes].filter((part) => !only || part.name === only);
+const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, pieces, oldPlayers, friends, postcard, reel, film, kittens, family, sizes].filter((part) => !only || part.name === only);
 try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();

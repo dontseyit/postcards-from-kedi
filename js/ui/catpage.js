@@ -10,6 +10,30 @@ import { el, act, button, capital, level, codeCanvas, thing } from './kit.js';
 
 export const bornOn = (day) => new Date(2026, 0, 1 + day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
+/** Where a cat of mine gets its name, saved with each letter. @param {import('../travel/record.js').Cat} cat @param {(name: string) => boolean} rename false: it was not saved @returns {HTMLInputElement} */
+export function nameField(cat, rename, strip) {
+  const name = el('input', { value: cat.name, maxLength: 16, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done', dir: 'auto' });   // 16: four emoji and eight letters are the longest
+  const wrong = (is) => name.setAttribute('aria-invalid', String(is));
+  function typed(e) {
+    if (e.isComposing) return;                         // half a letter, from an input method
+    const good = cleanName(name.value);
+    wrong(!good);
+    if (good && !rename(good)) name.value = cat.name;
+  }
+  name.addEventListener('input', typed); name.addEventListener('compositionend', typed);
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) name.blur(); });
+  name.addEventListener('blur', () => {
+    if (!cleanName(name.value)) strip.answer('A name has 1 to 12 letters');
+    name.value = cat.name; wrong(false);
+  });
+  return name;
+}
+
+/** Its name, to be changed or to be read, and the day it was born. @param {HTMLElement} name */
+export const fields = (cat, name) => el('div', { className: 'fields' },
+  el(name.tagName === 'INPUT' ? 'label' : 'div', { className: 'field' }, el('span', { textContent: 'Name' }), name),
+  el('div', { className: 'field' }, el('span', { textContent: 'Born' }), el('span', { textContent: bornOn(cat.born) })));
+
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
 export function catPage({ mine, strip }, desk) {
   const own = desk.own(), code = button('', () => desk.run('send'), 'code'), send = act('', () => desk.run('send'));
@@ -19,20 +43,8 @@ export function catPage({ mine, strip }, desk) {
     send.firstChild.textContent = `Send ${mine.name}`;
   }
 
-  const name = el('input', { value: mine.name, maxLength: 16, autocomplete: 'off', spellcheck: false, enterKeyHint: 'done', dir: 'auto' });   // 16: four emoji and eight letters are the longest
-  const wrong = (is) => name.setAttribute('aria-invalid', String(is));
-  function typed(e) {
-    if (e.isComposing) return;                         // half a letter, from an input method
-    const good = cleanName(name.value);
-    wrong(!good);
-    if (good && !desk.edit({ name: good })) name.value = mine.name;
-  }
-  name.addEventListener('input', typed); name.addEventListener('compositionend', typed);
-  name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) name.blur(); });
-  name.addEventListener('blur', () => {
-    if (!cleanName(name.value)) strip.answer('A name has 1 to 12 letters');
-    name.value = mine.name; wrong(false); redraw();
-  });
+  const name = nameField(mine, (text) => desk.edit({ name: text }), strip);
+  name.addEventListener('blur', redraw);
 
   const habit = el('select', { onchange() { if (desk.edit({ habit: habit.selectedIndex })) redraw(); else habit.selectedIndex = mine.habit; } }, ...HABITS.map((text) => new Option(text)));
   habit.selectedIndex = mine.habit;
@@ -44,8 +56,8 @@ export function catPage({ mine, strip }, desk) {
 
   redraw();
   return [
-    el('div', { className: 'id' }, code, el('div', { className: 'fields' }, el('label', { className: 'field' }, el('span', { textContent: 'Name' }), name), el('div', { className: 'field' }, el('span', { textContent: 'Born' }), el('span', { textContent: bornOn(mine.born) })))),
-    el('div', {}, el('label', { className: 'line' }, 'Habit', el('i'), habit), ...traits, el('div', { className: 'line' }, 'With you', el('i'), el('span', { textContent: BOND[levelOf(bond)].label })), ...kinds.length ? [el('div', { className: 'line' }, 'Gifts', el('i'), ...kept)] : []),
+    el('div', { className: 'id' }, code, fields(mine, name)),
+    el('div', {}, el('label', { className: 'line' }, 'Habit', el('i'), habit), ...traits, el('div', { className: 'line' }, 'With you', el('i'), el('span', { textContent: BOND[levelOf(bond)].label })), el('div', { className: 'line' }, 'Family', el('i'), button('Show', () => desk.run('family'), 'tag')), ...kinds.length ? [el('div', { className: 'line' }, 'Gifts', el('i'), ...kept)] : []),
     send,
   ];
 }

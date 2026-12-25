@@ -110,6 +110,7 @@ async function families() {
     const done = all.keepToo(keep, kitten);
     if (done !== 'added') { strip.print(done === 'full' ? FULL : NOT_KEPT, true); return; }
     keepOther = null; buttons(); strip.print('Kept', true); counted('made');
+    desk.then(({ family }) => family(kitten), () => {});   // to give it a name
   };
   buttons();
 }
