@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 4 are built, reviewed and merged into local `main` (24 December 2026). Step 5 is built on branch `next-step-5` (25 December 2026): the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
+23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 5 are built, reviewed and merged into local `main` (25 December 2026). With step 5 the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
 
 ## 1. What this is and why
 
