@@ -26,13 +26,13 @@ export function family(cat, cats) {
   return { above: above.map((id) => others.find((c) => asParent(c) === id) ?? null), below: me ? others.filter((c) => c.parents?.includes(me)) : [] };
 }
 
-/** Whether a kitten waits now: of my cat and a guest, both grown, who cuddled or played today. @returns {{kitten: Cat, other: Cat}|null} */
-export function kittenHere(keep, myId, day) {
+/** Whether a kitten waits now: of my cat and a guest, both grown, who cuddled or played today. @param {Cat[]} present the guests in this garden: another tab may have let in more @returns {{kitten: Cat, other: Cat}|null} */
+export function kittenHere(keep, myId, day, present) {
   const cats = keep.me().cats.map((own) => own.cat), mine = cats.find((c) => c.id === myId), visits = keep.visits(), friends = keep.friends();
   if (!mine || cats.length >= ROOM || isKitten(mine, day) || visits.day !== day) return null;
   for (const other of visits.guests.toReversed()) {
     const met = friends.find((f) => f.cat.id === other.id)?.met[myId];
-    if (met?.last !== day || !CLOSE.includes(met.outcome) || isKitten(other, day)) continue;
+    if (!present.some((c) => c.id === other.id) || met?.last !== day || !CLOSE.includes(met.outcome) || isKitten(other, day)) continue;
     const kitten = kittenOf(mine, other, day);
     if (!cats.some((c) => c.id === kitten.id)) return { kitten, other };
   }

@@ -275,7 +275,9 @@ async function postcard() {
 const ENCODERS = `{ const Real = VideoEncoder; globalThis.encoders = []; globalThis.VideoEncoder = class extends Real {
   static isConfigSupported = async (c) => (globalThis.unable ? { supported: false } : Real.isConfigSupported(c));
   constructor(o) { super(o); this.failing = o.error; this.count = 0; encoders.push(this); }
-  encode(...all) { if (++this.count === globalThis.breakAt) { super.close(); this.failing(new DOMException('taken away', 'QuotaExceededError')); } else super.encode(...all); }
+  encode(...all) { if (++this.count >= 50 && globalThis.silent === 'pictures') return; if (this.count === globalThis.breakAt) { super.close(); this.failing(new DOMException('taken away', 'QuotaExceededError')); } else super.encode(...all); }
+  get encodeQueueSize() { return this.count >= 50 && globalThis.silent === 'pictures' ? 99 : super.encodeQueueSize; }
+  flush() { return globalThis.silent ? new Promise(() => {}) : super.flush(); }
 }; }`;
 const buttons = `[...document.querySelectorAll('.sends button')].map((b) => b.textContent).join()`;
 /** How far the garden in the shared clip, at a moment of the garden, is from a picture of that moment and of now: the mean over all its pixels. */
@@ -297,6 +299,13 @@ async function film() {
     return p;
   };
   const FILM = `document.querySelector('.page video')`, shown = `${OPEN} === 'clip' && ${FILM}?.readyState >= 2`, idle = `encoders.every((e) => e.state === 'closed')`;
+  /** A phone may take the encoder away without a word. */
+  const silence = Promise.all(['pictures', 'end'].map(async (what) => {
+    const q = await start(); await word(q, 'Send'); await q.evaluate(`globalThis.silent = '${what}'`); await type(q, 'clip');
+    check(`the encoder goes silent (${what}): it says so in the end`, await q.until(`${ANSWER} === 'The clip could not be made'`, 15) && (await q.evaluate(OPEN)) === 'send' && await q.evaluate(idle), `${await q.evaluate(ANSWER)}, ${await q.evaluate(OPEN)}`);
+    await q.evaluate(`globalThis.silent = ''`); await type(q, 'clip'); check(`and the next try works (${what})`, await q.until(shown, 15), await q.evaluate(ANSWER));
+    check('silence: no page error', !q.errors.length, q.errors.join('\n')); await q.close();
+  }));
   const p = await start(`${HANDS}\n${FILES}`);
   await word(p, 'Send'); await sleep(200);
   check('Send: four ways to send', (await p.evaluate(buttons)) === 'Send link,Send picture,Make a clip,Copy link', await p.evaluate(buttons));
@@ -327,7 +336,11 @@ async function film() {
     await word(p, 'Send'); await sleep(200); f = await fits('.big canvas'); check(`Send ${at}: the code and all four buttons`, good(f) && f.width >= 170, JSON.stringify(f)); await p.shot(`shots/loop-send-${width}.png`);
     await type(p, 'clip'); await p.until(shown, 15); await sleep(100);
   }
-  check('film: no page error', !p.errors.length, p.errors.join('\n')); await p.close();
+  /* a piece that was in that moment is no longer in the garden */
+  const gone = await p.evaluate(`import('/js/keep/pieces.js').then(({ removePiece }) => { const ids = [...new Set(kedi.moment().state.creatures.map((c) => c.sprite))]; ids.forEach((id) => removePiece(kedi.garden, id)); kedi.sim.survey(kedi.garden.things); kedi.scene.invalidate(); return ids.length; })`);
+  await word(p, 'Send'); await sleep(300); await type(p, 'clip'); check('its animals were taken out of the garden since: there is still a clip', gone > 0 && await p.until(shown, 15), `${gone} ${await p.evaluate(ANSWER)}`);
+  await word(p, 'Send'); await sleep(300); await p.evaluate(`globalThis.shared = ''; globalThis.sheet = ''`); await p.tap(PICTURE); check('and a picture', await p.until(`globalThis.shared === 'postcard-Kedi.png'`, 3), await p.evaluate(ANSWER));
+  check('film: no page error', !p.errors.length, p.errors.join('\n')); await p.close(); await silence;
 
   const [still, old, desk] = await Promise.all([start('', { reduced: true }), start(`delete globalThis.VideoEncoder;\n${HANDS}`), start(`${FILES}\nObject.defineProperty(navigator, 'share', { value: undefined });`, { width: 1440, height: 900, dpr: 1 })]);
   await type(still, 'clip'); await still.until(shown, 20); await sleep(300); check('reduced motion: it waits to be started', await still.evaluate(`${FILM}.paused && ${FILM}.controls`));
@@ -709,7 +722,7 @@ async function building() {
   const p = await browser.page({ before: owning({ ...KEDI, habit: 7, traits: { curious: 7, lively: 0, bold: 7, friendly: 4, bossy: 0 } }) }), W = 'kedi.garden.world.width', count = 'kedi.garden.things.length';
   const corner = `(({ x, y }) => [x, y])(kedi.scene.tileAt(0, 0))`, share = (x, y) => p.evaluate(`(() => { const a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); return [(${x} + 0.5 - a.x) / (b.x - a.x), (${y} + 0.5 - a.y) / (b.y - a.y)]; })()`);
   /** A bare tile in sight, some steps from the cat, from its other side on. */
-  const bare = () => p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))]; for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 2; y++) for (let x = Math.ceil(s.x) + 2; x < s.x + s.w - 2; x++) if (kedi.garden.world.map[y * w + x] === null && !busy.some((i) => Math.abs(i % w - x) + Math.abs(Math.floor(i / w) - y) < 3)) return [x, y]; })()`);
+  const bare = async () => { for (let k = 0; k < 50; k++) { const at = await bareNow(); if (at) return at; await sleep(100); } throw new Error('No bare tile in sight.'); }, bareNow = () => p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))]; for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 2; y++) for (let x = Math.ceil(s.x) + 2; x < s.x + s.w - 2; x++) if (kedi.garden.world.map[y * w + x] === null && !busy.some((i) => Math.abs(i % w - x) + Math.abs(Math.floor(i / w) - y) < 3)) return [x, y]; })()`);
   const rockAt = ([x, y]) => p.evaluate(`kedi.garden.things.some((t) => t.kind === 'rock' && t.x === ${x} && t.y === ${y}) && kedi.sim.state.things.some((t) => t.kind === 'rock' && t.x === ${x} && t.y === ${y})`);
   const choose = (name) => p.tap(`.goods label[title=${name}]`), start = async () => { await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); await sleep(1200); };
   await p.go(next); await start(); await word(p, 'Build'); await choose('Rock'); await sleep(900);
@@ -862,7 +875,7 @@ async function friends() {
 async function kittens() {
   const COMES = 'A kitten has come. It takes after Kedi and Şeker', act = `[...document.querySelectorAll('[data-act] button')].map((b) => b.textContent + (b.className ? ' (' + b.className + ')' : '')).join()`, KEEP = '[data-act] button';
   const WROTE = `{ const write = CanvasRenderingContext2D.prototype.fillText; globalThis.wrote = []; CanvasRenderingContext2D.prototype.fillText = function (text, ...more) { globalThis.wrote.push(text); return write.call(this, text, ...more); }; }`;
-  const ahead = (p, seconds) => p.evaluate(`kedi.sim.pause(false); for (let k = 0; k < ${seconds * 10}; k++) { kedi.sim.update(0.1); kedi.scene.draw(kedi.sim.state, 0.1); } kedi.sim.pause(true)`), third = `kedi.sim.state.cats[2]?.cat.id`, cats = `${STORED}.length`, log = (p) => p.evaluate(LOG);
+  const ahead = (p, seconds) => p.evaluate(`kedi.sim.pause(false); for (let k = 0; k < ${seconds * 10}; k++) { kedi.sim.update(0.1); kedi.scene.draw(kedi.sim.state, 0.1); } new Promise((done) => { setTimeout(done, 50); }).then(() => kedi.sim.pause(true))`), third = `kedi.sim.state.cats[2]?.cat.id`, cats = `${STORED}.length`, log = (p) => p.evaluate(LOG);
   const p = await browser.page({ before: `${owning(KEDI)}\n${HANDS}\n${WROTE}` }), here = `${LOG}.includes('${COMES}')`;
   await p.go(`${next}#${pack(SEKER)}`); await p.until(READY);
   check('a visitor that takes after a cat known here: the strip says so', await p.until(`${LOG}.endsWith('Şeker is visiting / Şeker takes after Kedi')`, 3), await log(p));
@@ -872,7 +885,7 @@ async function kittens() {
   await ahead(p, 7); await sleep(200); await p.shot('shots/kittens-three.png');
   const [with3, row] = await p.evaluate(`(() => { const { others, state, reel } = kedi.moment(); return [others.map((c) => c.id), state.cats.map((c) => [Math.floor(c.x), Math.floor(c.y)])]; })()`);
   check('the moment to send is the three of them side by side', with3.join() === [SEKER.id, id].join() && row.length === 3 && new Set(row.map(([, y]) => y)).size === 1 && Math.abs(row[0][0] - row[1][0]) === 2, JSON.stringify([with3, row]));
-  await word(p, 'Send'); await p.until(`wrote.some((text) => text.startsWith('with '))`, 5);
+  await p.evaluate('kedi.sim.pause(false)'); await word(p, 'Send'); await p.until(`wrote.some((text) => text.startsWith('with '))`, 5);
   check('the picture says who they are', await p.evaluate(`wrote.includes('with Şeker and the other Kedi')`), await p.evaluate(`wrote.join(' / ')`));
   await p.tap(PICTURE); await p.until('globalThis.sharedFile', 5); fs.writeFileSync('shots/kittens-picture.png', Buffer.from(await p.evaluate(`(async () => btoa([...new Uint8Array(await sharedFile.arrayBuffer())].map((b) => String.fromCharCode(b)).join('')))()`), 'base64'));
   await type(p, 'clip'); check('and the clip has a name for all three', await p.until(`document.querySelector('.page video')?.ariaLabel === 'A clip of Kedi, Şeker and the other Kedi'`, 15), await p.evaluate(`document.querySelector('.page video')?.ariaLabel`));
@@ -893,8 +906,10 @@ async function kittens() {
   const q = await browser.page({ before: owning(KEDI) }); await q.go(`${next}#${pack(SEKER)}`); await q.until(READY); await ahead(q, 31); await q.until(third, 3);
   await q.evaluate(`location.hash = '${pack(BONCUK)}'`); await sleep(500); await q.until(READY); await sleep(300); await ahead(q, 20);
   check('a new visitor while a kitten waits: first their meeting', (await q.evaluate(`kedi.sim.state.cats.length`)) === 3 && (await q.evaluate(BUTTON)) === 'Send yours back', await q.evaluate(act));
-  await ahead(q, 11); check('then the kitten', await q.until(`kedi.sim.state.cats[3]?.cat.id === ${id} && ${act} === 'Keep this kitten,Send yours back (quiet)'`, 3), await q.evaluate(act)); await ahead(q, 12);   // from wherever they are, up to 9
+  await ahead(q, 11); check('then the kitten', await q.until(`kedi.sim.state.cats[3]?.cat.id === ${id} && ${act} === 'Keep this kitten,Send yours back (quiet)'`, 3), await q.evaluate(act)); await ahead(q, 14);   // from wherever they are, up to 10
   check('and the other visitor is not in the picture of the three', (await q.evaluate(`kedi.moment().others.map((c) => c.id).join()`)) === [SEKER.id, id].join(), await q.evaluate(`kedi.moment().others.map((c) => c.name).join()`));
+  await type(q, 'pause'); await q.until(`${act} === 'Go on'`, 2); await word(q, 'Send'); await q.until(`${OPEN} === 'send'`, 3); await type(q, 'today'); check('paused, and Send opened and closed: Go on is still there', (await q.evaluate(act)) === 'Go on', await q.evaluate(act));
+  await q.tap(KEEP); check('and then what is due, without the answered visitor', await q.until(`${act} === 'Keep this kitten' && !kedi.sim.paused`, 2), await q.evaluate(act));
   const crowd = JSON.stringify(Array.from({ length: 19 }, (_, k) => ({ code: pack({ ...DUMAN, id: 5000 + k }) }))); await q.evaluate(`{ const me = JSON.parse(localStorage.getItem('kedi:me')); me.cats.push(...${crowd}); localStorage.setItem('kedi:me', JSON.stringify(me)); }`);
   await q.tap(KEEP); await sleep(150); check('20 cats by now: there is no room for it', (await log(q)).endsWith('There is room for 20 cats.') && (await q.evaluate(cats)) === 20 && (await q.evaluate(BUTTON)) === 'Keep this kitten', await log(q));
 

@@ -9,12 +9,12 @@ import STARTERS from '../js/content/starters.js';
 import { fromJSON } from '../js/world/format.js';
 
 /** Mine, the guests, and a kitten of mine and the newest guest, which comes when their meeting is over, or somewhat later, in the middle of anything, when they have met before. */
-function withKitten({ style = 0, seed = 1, guests = [SAMPLES[(seed + 1) % 5]], world = fromJSON(STARTERS[style]), meeting = 6, then = () => {}, ...more } = {}) {
+function withKitten({ style = 0, seed = 1, guests = [SAMPLES[(seed + 1) % 5]], other = guests.at(-1), world = fromJSON(STARTERS[style]), meeting = 6, after = seed / 3, then = () => {}, ...more } = {}) {
   if (meeting === null) world.actors = world.actors.filter((a) => a.type === 'cat');   // nobody hides from an animal at that very moment
-  const mine = SAMPLES[seed % 5], other = guests.at(-1), kitten = kittenOf(mine, other, 356), g = garden(guests, { world, seed, mine, meeting, ...more }), out = { ...g, kitten, joined: null, came: null, family: [] };
+  const mine = SAMPLES[seed % 5], kitten = kittenOf(mine, other, 356), g = garden(guests, { world, seed, mine, meeting, ...more }), out = { ...g, kitten, joined: null, came: null, family: [] };
   const join = () => { out.joined = g.sim.join(kitten, other.id); out.came = g.sim.state.t; then(out); };
   g.sim.on('family', (state) => out.family.push(state));
-  if (meeting === null) { g.run(seed / 3); join(); } else g.sim.on('over', join);
+  if (meeting === null) { g.run(after); join(); } else g.sim.on('over', join);
   return out;
 }
 /** Where a cat is, as a tile. */
@@ -39,6 +39,13 @@ export default [
       const [mine, second, other, kitten] = g.family[0].cats.map((c) => tileOf(c).join()); assert.equal(new Set([mine, second, other, kitten]).size, 4);
     }
   })],
+  ['with a guest from earlier, at any moment: nobody is in the way of another, and one from far away is waited for', () => {
+    const apart = [[0, 35], [0, 111], [0, 238], [0, 239], [0, 265], [0, 336], [0, 354], [0, 397], [1, 302], [1, 367], [2, 190]].filter(([style, seed]) => {   // found among 1200
+      const guests = [SAMPLES[(seed + 2) % 5], SAMPLES[(seed + 1) % 5]], g = withKitten({ style, seed, guests, other: guests[0], meeting: null, after: seed / 4 }); g.run(18);
+      return !g.joined || g.family.length !== 1;
+    });
+    assert.deepEqual(apart, []);
+  }],
   ['no room for three', () => {
     const { world, at } = walled(), none = withKitten({ world, things: [] }); none.run(45);
     assert.deepEqual([none.joined, none.sim.state.cats.length, none.family.length], [false, 2, 0], 'no free tile: it is not drawn'); assert.deepEqual(none.sim.state.cats.map((c) => tileOf(c).join()), [at, at]);

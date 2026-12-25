@@ -84,8 +84,9 @@ function takeIn(sent) {
 }
 
 let sendBack = false, keepOther = null;                  // whether the visitor waits for an answer; how to keep the kitten that came
-/** The buttons that are due under the log, the first in red. */
+/** The buttons that are due under the log, the first in red. While the garden is paused only "Go on" stands there, and that shows them again. */
 function buttons() {
+  if (sim.paused) return;
   const due = [
     ...newer ? [{ label: `Use this version of ${known.name}`, fn: () => takeIn(newer) }] : [],
     ...keepOther ? [{ label: 'Keep this kitten', fn: keepOther }] : [],
@@ -102,7 +103,7 @@ async function families() {
   const after = visitor ? all.family(visitor, all.known(keep)).above.filter(Boolean) : [];
   if (after.length) strip.print(`${visitor.name} takes after ${after.map((cat) => shownName(cat, visitor)).join(' and ')}`, true);
   await over;
-  const { kitten, other } = all.kittenHere(keep, mine.id, day) ?? {};
+  const { kitten, other } = all.kittenHere(keep, mine.id, day, guests) ?? {};
   if (!kitten) return;
   company = [other, kitten]; sim.join(kitten, other.id);
   strip.print(`A kitten has come. It takes after ${mine.name} and ${shownName(other, mine)}`, true);

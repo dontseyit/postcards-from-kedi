@@ -20,7 +20,7 @@ function home({ mine = [KEDI], guests = [DUMAN], outcome = 'cuddle', met = DAY, 
   const keep = createKeep(storage);
   keep.saveMe({ cats: mine.map((cat) => newOwn(cat)), out: mine[0].id }); keep.saveVisits({ day: DAY, guests, kitten: null });
   guests.forEach((cat) => befriend(keep, mine[0].id, cat, outcome, met));
-  return { storage, keep, here: (day = DAY) => kittenHere(keep, mine[0].id, day) };
+  return { storage, keep, here: (day = DAY, present = guests) => kittenHere(keep, mine[0].id, day, present) };
 }
 /** Pairs as they come: every other one is a cat and a kitten it brought to somebody. */
 function pairs(n) {
@@ -59,7 +59,7 @@ export default [
   ['one waits after a cuddle or play', () => {
     for (const outcome of ['cuddle', 'play']) {
       const { storage, here } = home({ outcome }), found = { kitten: kittenOf(KEDI, DUMAN, DAY), other: DUMAN };
-      assert.deepEqual(here(), found); assert.deepEqual(kittenHere(createKeep(storage), KEDI.id, DAY), found, 'after a reload too');
+      assert.deepEqual(here(), found); assert.deepEqual(kittenHere(createKeep(storage), KEDI.id, DAY, [DUMAN]), found, 'after a reload too');
     }
     for (const outcome of ['ignore', 'chase', 'sit apart', 'theft', '__proto__']) assert.equal(home({ outcome }).here(), null, outcome);
   }],
@@ -69,9 +69,13 @@ export default [
     assert.equal(home({ guests: [{ ...DUMAN, born: DAY - 2 }] }).here(), null, 'a kitten is visiting');
     assert.equal(home({ mine: [{ ...KEDI, born: DAY - 2 }] }).here(), null, 'mine is a kitten');
     assert.ok(home({ mine: [{ ...KEDI, born: DAY - 3 }] }).here(), 'three days old is grown');
-    assert.equal(kittenHere(home().keep, ZEYTIN.id, DAY), null, 'not my cat');
-    assert.equal(kittenHere(createKeep(null), KEDI.id, DAY), null, 'storage is switched off');
+    assert.equal(kittenHere(home().keep, ZEYTIN.id, DAY, [DUMAN]), null, 'not my cat');
+    assert.equal(kittenHere(createKeep(null), KEDI.id, DAY, [DUMAN]), null, 'storage is switched off');
     const { keep, here } = home(); sendHome(keep, DUMAN.id); assert.equal(here(), null, 'sent home');
+  }],
+  ['only of a guest who is in this garden: another tab may have let a newer one in', () => {
+    const { here } = home({ guests: [BONCUK, DUMAN] });
+    assert.equal(here(DAY, [BONCUK]).other.id, BONCUK.id); assert.equal(here(DAY, []), null);
   }],
   ['two guests: the newest first, then the other', () => {
     const { keep, here } = home({ guests: [BONCUK, DUMAN] }), first = here();

@@ -318,3 +318,42 @@ What was decided, why, and what it costs if it is wrong.
 - "Making the clip" stays until the page or another answer comes: a slow phone may take longer than an answer is shown. Cost if wrong: one argument.
 - A clip marks the cat as sent once it is made, not once it is shared: it may leave by the player's own menu. Cost if wrong: one more version of the cat after a change.
 - The check "nothing lies on anything else" compares both directions, not only heights: it called buttons beside the code an overlap. Cost if wrong: none.
+
+**Tasks 4 to 6: families**
+
+- The ids in the test are those of a kitten whose id is drawn first, as this plan says; the draft drew it second. Cost if wrong: none, nothing was kept with the draft's.
+- `asParent(cat)` in `record.js` names the 24 bits a cat carries of each parent; four files need it. Cost if wrong: one line.
+- The tests of the three together have a file of their own, `joining.test.mjs`: they take four seconds, and files run side by side. Cost if wrong: none.
+- A row of three tiles counts only if the kitten can still reach its middle once the other two sit. Cost if wrong: a few lines.
+- The picture and the clip change to the three only when all three really sit there. If one was called away or frightened, they stay with the meeting. Cost if wrong: one condition.
+- A kitten that waits comes after a new visitor's story, not into the middle of it. Cost if wrong: one line.
+- The buttons under the log come from one list (a newer version, the kitten, the answer), the first in red. Pause no longer takes "Send yours back" away. Cost if wrong: one line.
+- The three walk to the exact middle of their tiles, also when they stand on them already: a cat caught in mid-walk sat off-centre. Cost if wrong: one small step before sitting.
+- `load.mjs` lets a kitten join by itself, so a step is measured with four cats. It was 0.53 ms of 0.5 at first; the places of the other cats are now looked up once for each search instead of once for each tile. Cost if wrong: none, the 90 recorded runs are the same.
+- A kitten that joins is "Visiting" on the strip, a word that was there already. Cost if wrong: one label.
+- The line about how a kitten comes stands only with a cat without any family, not with every cat that nobody takes after: two parents show it already, and the page fits the small phones. Cost if wrong: somebody on a kitten's page isn't told how the next one comes.
+- `family luna` compares whole names, capitals aside. Of two cats with one name it takes the first; the other is a tap away. Cost if wrong: one line.
+- A new name also goes to the cat in the garden, so a kitten that is named right after "Keep" has that name on the picture and the clip. Cost if wrong: none.
+- Found on the way, from step 5: an animal in flight is drawn a little behind where it is. A tap on it could miss, and "Clear" then took the flower below. It is now looked for where it is drawn.
+- Two older checks in `loop.mjs` depended on luck: Undo while the cat stood on the piece, and a butterfly that had flown out of sight. The first now waits for the cat, the second holds the garden still.
+
+**The review of the whole branch**
+
+One reviewer who hadn't seen the work. No critical finding; two important ones and three of the four small ones are fixed, each with a check that failed first where it is about the game:
+
+- **Pause, then Send:** "Go on" was gone and the garden stood still until a reload. While the garden is paused, only "Go on" stands there now.
+- **An encoder that goes silent** without an error blocked "Make a clip" until a reload. After five seconds without a picture the clip is given up, it says so, and the next try works. A page that slept meanwhile doesn't count as silent. Tried with a stand-in only: whether a real phone does this is on the owner's list.
+- **After a piece with an animal was removed,** neither the picture nor the clip of the last meeting could be made. The animal is left out now.
+- **A kitten whose other parent is only in another tab's garden** caused an error. A tab now counts only the guests in its own garden.
+- **Found while repeating the checks:** the kitten and its two did not always sit down together, in 2 of 40 visits in the browser with an older guest there. A cat planned its way while the other still stood on its seat, and nobody waited longer than six seconds. Now a cat that joins counts as being at its seat from the start, and the others wait up to twelve. 0 of 40, and 0 of 1200 in Node.
+
+Left as it is:
+
+- A kitten kept and named in one tab still shows its old name when "Keep" is tapped in a second tab. Only the name on that page is old; what is stored is right.
+- When a third cat stands in the only lane between the two, there is no row, and the kitten comes without the three sitting together: 7 of 1200. Nobody walks through a cat. The picture stays with the meeting.
+- A stranger's link can claim to take after my cat, and the strip says so. Without a server nobody can check it. Cost: one untrue line.
+- An unwanted kitten can't be sent away; it is gone the next day. Until then no passport is offered. Cost: one button to add.
+- With two close guests, the second kitten comes when the page is opened again. Cost if wrong: one more call.
+- With storage switched off or full, "Keep" answers "This browser won't keep your cat after you leave." Cost if wrong: one sentence.
+- A clip asked for right after opening is shorter than six seconds. Cost: none.
+- Send also takes the place of "Open it again" after another tab changed the garden, as before. The next change says it again, and nothing is overwritten.

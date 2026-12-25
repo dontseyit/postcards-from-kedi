@@ -128,8 +128,8 @@ export function createScene(canvas, world, { day, reduced }) {
       ctx.fillStyle = activePalette(world).hex[world.background];
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(ground, -left, -top);
-      const bodies = [
-        ...state.creatures.map((c) => ({ y: c.y, draw: () => blit(baker.get(world, frameOf(world, world.byId.get(c.sprite), reduced ? 0 : c.frame)), whole(c.x) - 0.5, whole(c.y) - 0.5, ART, c.face < 0) })),
+      const bodies = [                                   // a kept moment may have an animal whose piece is gone by now
+        ...state.creatures.filter((c) => world.byId.has(c.sprite)).map((c) => ({ y: c.y, draw: () => blit(baker.get(world, frameOf(world, world.byId.get(c.sprite), reduced ? 0 : c.frame)), whole(c.x) - 0.5, whole(c.y) - 0.5, ART, c.face < 0) })),
         ...(state.things ?? []).map((t) => ({ y: t.y + (t.level ? 0.5005 : 0.5), draw: () => drawThing(t.kind, still(t.x), still(t.y), still(t.level)) })),
         ...cats.map((c) => ({ y: c.y + 0.001, draw: () => drawCat(c, tick) })),
       ];

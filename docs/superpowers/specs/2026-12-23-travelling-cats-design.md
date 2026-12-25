@@ -367,7 +367,7 @@ Each step ends with something to open on a phone and judge. All six are built (2
 - Before going live, by the owner: draw a piece on an iPhone and on an Android phone, and use the colour chooser on both.
 - Before going live, on a computer: the old game as it is live, then the new page at the same address in the same browser. Kedi, the gardens and their own pieces are there. A cat is brought over once, so it must be right the first time. Tried in Chrome on 25 December 2026 with a Kedi as it was and with two painted over: all as it should be. `tests/live-player.json` holds what the live game leaves in a browser, and the checks start from it.
 - Step 6, by the owner: a clip from an iPhone and one from an Android phone, played on another phone. Passed on 25 December 2026, on the owner's word, before kittens were in it.
-- Before going live, by the owner: the same with a kitten in the clip, and a look at the kittens themselves (`shots/kittens.png`, from `node tests/tools/cats.mjs`).
+- Before going live, by the owner: the same with a kitten in the clip, the screen locked once while a clip is being made (it may say that it could not be made, and the next try must work), and a look at the kittens themselves (`shots/kittens.png`, from `node tests/tools/cats.mjs`).
 - Right after going live, by the owner: the same in a browser that has really played the old game.
 - Before printing anything: three phones, on paper at 3 cm and 5 cm.
 

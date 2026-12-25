@@ -94,8 +94,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       get t() { return t; }, get phase() { return phase; },
 
       cx: () => Math.floor(body.x), cy: () => Math.floor(body.y), cell: () => c.cy() * W + c.cx(),
-      /** Where it stands, or where it is going. */
-      place() { const [x, y] = body.route.at(-1) ?? [body.x, body.y]; return Math.floor(y) * W + Math.floor(x); },
+      /** Where it stands, or where it is going: with a kitten to its seat, also before it has set off. */
+      place() { const seat = c.brain.run?.data?.seat; if (seat >= 0) return seat; const [x, y] = body.route.at(-1) ?? [body.x, body.y]; return Math.floor(y) * W + Math.floor(x); },
       open: (i) => roomFor(c)(i),
       flow() {
         const from = c.cell();
@@ -361,15 +361,15 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
    * @returns {{row: number[], from: number}|null} a's tile, the middle one and b's; and where the kitten comes from
    */
   function seats(a, b) {
-    const room = roomFor(a, b), ground = (i) => room(i) && !things.level(i);
-    const [da, db] = [a, b].map((c) => bfs(W, H, c.cell(), ground).dist), rows = [];
+    const room = roomFor(a, b), ground = (i) => room(i) && !things.level(i), ways = (from, ...taken) => bfs(W, H, from, (i) => ground(i) && !taken.includes(i));
+    const [da, db] = [a, b].map((c) => ways(c.cell()).dist), rows = [];
     for (let i = 0; i < W * H; i++) for (const step of [1, -1]) {
       const row = [i, i + step, i + 2 * step], [, , end] = row;
       if (yOf(i) === yOf(end) && row.every((j) => da[j] >= 0 && db[j] >= 0 && things.free(j))) rows.push({ row, steps: da[i] + db[end] });
     }
-    for (const { row } of rows.sort((p, q) => p.steps - q.steps)) {
-      const [left, middle, right] = row, from = comesFrom(bfs(W, H, middle, (i) => ground(i) && i !== left && i !== right), [a, b]);
-      if (from >= 0) return { row, from };
+    for (const { row } of rows.sort((p, q) => p.steps - q.steps)) {   // nobody's way leads over a seat of the others
+      const [left, middle, right] = row, from = comesFrom(ways(middle, left, right), [a, b]);
+      if (from >= 0 && ways(a.cell(), middle, right).dist[left] >= 0 && ways(b.cell(), left, middle).dist[right] >= 0) return { row, from };
     }
     return null;
   }

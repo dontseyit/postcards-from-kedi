@@ -180,7 +180,7 @@ const joining = {
     run.only = ['flee', 'scared'];
     run.scenes = [
       walk(() => seat, kitten ? 'dash' : 'trot', 'tailup', true), then((c) => { run.seated = c.cell() === seat; run.there = true; }),
-      hold('sit', 6, { until: () => others.every((c) => !theirs(c) || theirs(c).there) }), hold('sit', 0.6),   // for one that was called away nobody waits
+      hold('sit', 12, { until: () => others.every((c) => !theirs(c) || theirs(c).there) }), hold('sit', 0.6),   // for one that was called away nobody waits
       ...(kitten ? [then((c) => { if (run.seated && others.every((o) => theirs(o)?.seated)) c.together(); }), hold('sit', 1), hold('roll', 2.5), hold('sit', 2)] : [hold('sit', 5.5)]),
     ];
   },
