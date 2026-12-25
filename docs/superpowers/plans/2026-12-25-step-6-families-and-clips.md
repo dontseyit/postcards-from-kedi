@@ -300,3 +300,21 @@ If a phone can't do it, that phone either gets `MediaRecorder` or no button; the
 - [ ] **Step 6: The owner's list:** a clip from an iPhone and an Android phone with a kitten in it, sent and played on another phone; the look of the kittens, on the sheet `shots/kittens.png`.
 
   Ask the owner before merging into local `main`. Never push.
+
+---
+
+## Decisions made while building
+
+What was decided, why, and what it costs if it is wrong.
+
+**Tasks 1 to 3: clips**
+
+- The picture differs from before by at most 1 of 255, and only on the slanted edge of the torn paper: the paper is a layer of its own now, so that edge is rounded once more. Cost if wrong: none, nobody can see it.
+- Waiting for the encoder looks at its queue instead of listening for `dequeue`, so nothing hangs when a browser forgets the event. Cost if wrong: a few milliseconds per clip.
+- The check of a long evening runs two minutes at 120 frames a second, not an hour: the reel is full after six seconds. Cost if wrong: none.
+- A clip's address is given back when the next clip is made, not when its page goes: the share sheet or a download may still be reading it. Cost if wrong: one clip, up to 1 MB, stays in memory.
+- `canClip` lives in `sendpage.js`: Send asks it every time, and the encoder's file must not load for that. Cost if wrong: none.
+- On a sideways phone the buttons stand beside the code or the clip. Giving up 44px, as planned, would have left the code under the 170px a camera needs. This also ends an open point of step 2, Send's buttons below the fold there. Cost if wrong: seven lines of CSS.
+- "Making the clip" stays until the page or another answer comes: a slow phone may take longer than an answer is shown. Cost if wrong: one argument.
+- A clip marks the cat as sent once it is made, not once it is shared: it may leave by the player's own menu. Cost if wrong: one more version of the cat after a change.
+- The check "nothing lies on anything else" compares both directions, not only heights: it called buttons beside the code an overlap. Cost if wrong: none.
