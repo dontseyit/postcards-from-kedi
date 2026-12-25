@@ -1,8 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 4 are built, reviewed and merged into local `main` (24 December 2026): the new game is at the root, the old one at `/old/`, and version 1 of the record is frozen. Step 5, Part A (Tasks 1 to 6 of its plan) is built on branch `next-step-5` and waits for the owner's test on a phone; Part B, which deletes the old game, starts at the owner's word. Nothing is pushed, and pushing is the owner's alone.
-
-For the new app this document replaces `docs/product.md` wherever the two disagree. `product.md` still describes the live game until launch.
+23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 4 are built, reviewed and merged into local `main` (24 December 2026). Step 5 is built on branch `next-step-5` (25 December 2026): the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
 
 ## 1. What this is and why
 
@@ -191,7 +189,7 @@ Every command is a word. The common ones are always on the strip as buttons. All
 | On the strip | |
 |---|---|
 | Feed, Play | puts a fish or a ball of yarn near the cat |
-| Build | prints the things you can place; `build pine` picks one directly |
+| Build | every piece of the garden, to place or to draw; `build pine` picks one directly |
 | Cat | name, traits, habit, how close you are, gifts and the code; family comes with step 6 |
 | Draw | colours, pattern, body parts, mark and accessory |
 | Send | the code large, then Send link, Send picture, Copy link; on a computer the picture is saved |
@@ -202,12 +200,13 @@ Every command is a word. The common ones are always on the strip as buttons. All
 | cats | the cats you own; tap one to let it out |
 | call, stroke | the same as tapping the ground or the cat |
 | zoom in, zoom out | |
+| draw willow, colours | draws a piece of the garden; its colours |
 | tidy | everything in the garden back in its place |
 | save | the passport |
 | bring | paste a cat link |
-| worlds, export, import | your gardens, growing a new one, and files |
-| pause, forget everything | as in the live game; the second asks first |
-| about | what this is, where a cat lives, credits, and the way to the old game; also what is counted, once something is |
+| worlds, grow, export, import | your gardens, growing another one like this, and files |
+| pause, forget everything | the second asks first |
+| about | what this is, where a cat lives, credits; also what is counted, once something is |
 
 An unknown word prints one line suggesting `help`.
 
@@ -217,7 +216,9 @@ An unknown word prints one line suggesting `help`.
 - **Today.** Needs, what the cat may do next (desktop only), a chart of the day, the log.
 - **Cat.** The code at 172px, then name, traits as seven-step bars and habit, all editable, then how close you are, the gifts and Send. Pressing the code shows it at full size for a friend's camera.
 - **Draw.** The cat at 14px per pixel, always grown. Beside it five tabs, one open at a time: Parts (tap a part of the cat, then choose what colours it), Colours, Pattern, Mark (6×6) and Wear. The cat in the garden changes as you draw. Undo goes back 50 steps.
-- **Build.** Things to place, called what the garden calls them: a willow is no pine. A tap places one, a drag moves the view, Undo goes back 50 steps. The strip stays open while you do it. Pointing at a tile needs a finger or a mouse.
+- **Build.** Every piece of the garden, also the hut, the bowl and the animals, and the things that can lie in it, called what the garden calls them: a willow is no pine. A tap places one, a drag moves the view, Undo goes back 50 steps. The strip stays open while you do it. The list scrolls by itself. Pointing at a tile needs a finger or a mouse. At most 30 animals live in a garden.
+- **Piece.** Opened from Build with "Draw it" or "New". Three tabs: Pixels (with up to 64 pictures that follow each other), Colours, and Use, where one question decides what a piece is: what does the cat do with it? A piece changes everywhere in this garden at once, and the page says so. A use is refused while a cat is in the way. What lies in the garden (fish, yarn, rock, stump, flowerpot) is the game's own and can't be drawn.
+- **Grow.** Another garden like this one, with its pieces and colours and the amounts you choose. The open one never changes.
 
 ### What gets printed
 
@@ -279,22 +280,25 @@ Chat previews always show one general image, because the cat never reaches the s
 ## 11. Code and storage
 
 ```
-index.html           the page; next/index.html only sends people on to it
-old/index.html       the old game, until step 5
-next/js/first.js     storage, link, world, first frame; then loads the rest
-next/js/travel/      record, link, look to pixels, mixed-segment QR
-next/js/mind/        a cat's day, visits, uses table, meetings
-next/js/sim/         clock, list of cats, items, touch
-next/js/keep/        my cats, friends, gardens, an old player's Kedi
-next/js/render/      terrain layer, cats, camera, picture
-next/js/ui/          strip, words, pages
+index.html      the page
+js/first.js     storage, link, garden, first frame; then loads the rest
+js/ui/          strip, words, pages
+js/sim/         the running garden: list of cats, things, animals, touch
+js/render/      terrain layer, cats, camera, picture
+js/keep/        my cats, friends, gardens and their pieces, an old player's Kedi
+js/mind/        a cat's needs, feelings and choices, its day, visits, uses table, meetings
+js/travel/      record, link, look to pixels, mixed-segment QR
+js/world/       the garden as a file and a map, its generator, every change to it
+js/content/     starter gardens, Kedi, the lines
+js/core/        small helpers
+css/            the strip, its pages, the fonts
+tests/          checks; tests/codes.html prints the codes of five test cats
 ```
 
-- **Sound modules are imported from `/js/`, not copied:** `core/*`, `world/*`, `content/*`, `render/bake`, `sim/clock` and `sim/cat/body`. The world format does not change. The new app ignores the cat fields inside a world, and the one-cat rules in those modules go in step 5, when the old game does.
-- **Modules that must change are copied into `next/js/` first:** `nav` (it needs heights and cell costs, and its path smoothing must respect both), `creatures`, the brain, needs and feelings, the QR encoder and its garden look, the renderer and the picture.
+- **The world format does not change.** The game ignores the cat fields inside a world and leaves them there.
 - **Version 1 of the record is frozen** since 24 December 2026. Anything new in a record needs a new version, and version 1 must still be read.
-- **At launch only the pages moved:** the new one to the root, the old one to `/old/`, where its builder stays usable until section 12's step 5. The code stays in its folders until then. `/next/` passes on whoever has an old address, with the cat in the link.
-- Imports only go downwards: ui, then sim, render and keep, then mind and travel, then core. A test checks this, and checks the hand-written preload list.
+- **There is no `/old/` and no `/next/`.** Neither address was ever public.
+- Imports only go downwards: ui, then sim, render and keep, then mind and travel, then world, then content and core. Tests check this, the hand-written preload list, and that every file, every export and every line is used.
 
 | Key | Holds |
 |---|---|
@@ -302,42 +306,43 @@ next/js/ui/          strip, words, pages
 | `kedi:visits` | cats visiting today, and a kitten not yet kept |
 | `kedi:friends` | up to 100 cats I have met: record, first met, times met, last outcome |
 | `kedi:gardens` | what the old world format doesn't know, by garden: the things lying in it and the cat's favourite spots |
-| `garden-cat:*` | worlds and settings of the old game, unchanged. A garden is one of these worlds, and both games open the same one |
+| `garden-cat:*` | the gardens, as the old game wrote them. A garden is one of its worlds |
 
 A garden that is only looked at stays byte for byte as it was; it is written when something is built. During the preview the new keys began with `next:`. What lies there moves to the final keys, unless something is there already.
 
-One garden can be open in several tabs. A tab that hears that another one changed the garden says so, and saves nothing over it. The old game's page starts anew instead.
+One garden can be open in several tabs. A tab that hears that another one changed the garden says so, and saves nothing over it.
 
 **Existing players.** On first opening, the Kedi of the active world becomes the player's own cat. It gets the highest bond and the sum of the gifts from all their worlds. It keeps the nature that player already knows: today's curious, playful and affectionate values become curious, lively and friendly, with bold and bossy in the middle. The player can change them. Someone who only had a look at the old game, with no gift, no fonder Kedi, no other look and no world of their own, gets a kitten like everyone else. Kedis in other worlds do not become separate cats. A redrawn Kedi gets the nearest look the new choices allow, and the strip says so once. The old drawing stays in the world file, and the export still contains it. Nothing old is deleted or renamed.
 
-### What happens to the live game's features
+### What happened to the old game's features
 
-| Stays at launch | Comes back in step 5 | Goes |
+| Stayed at launch | Came back in step 5 | Went |
 |---|---|---|
-| worlds, growing a new one, starter gardens, export and import | drawing world sprites, palettes, recipes and cat spots | the QR maker for any text |
+| worlds, growing a new one, starter gardens, export and import | drawing world sprites, palettes and recipes | the QR maker for any text |
 | day and night, creatures, gifts, favourite spots | | brush and feather (stroking and yarn do their work) |
 | the postcard, as the picture you send | | the five-step guide |
 | pause, forget everything | | drawing Kedi pixel by pixel |
+| | | painting cat spots: a piece's use says where a cat naps or hides, and it finds favourite places of its own. Spots in old gardens keep working |
 
 ### Budgets
 
-| | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 |
-|---|---|---|---|---|---|---|
-| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB |
-| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms |
-| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms |
-| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms |
+| | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 |
+|---|---|---|---|---|---|---|---|
+| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s | 1.2 s |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB |
+| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms | 0.7 ms |
+| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms | 0.4 ms |
+| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms | 80 ms |
 
 Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
 
 ### Page counts
 
-GoatCounter through one image request, with no script and no cookies. Five events: arrived by QR, arrived by link, arrived without a cat, made a cat, sent a cat. The digits after `#` are never included. Counting is switched off (owner, 24 December 2026), and while it is, the game doesn't mention it. It starts when the owner puts an account's code into `next/js/count.js`; from then on the About page says what is counted.
+GoatCounter through one image request, with no script and no cookies. Five events: arrived by QR, arrived by link, arrived without a cat, made a cat, sent a cat. The digits after `#` are never included. Counting is switched off (owner, 24 December 2026), and while it is, the game doesn't mention it. It starts when the owner puts an account's code into `js/count.js`; from then on the About page says what is counted.
 
 ## 12. Build order
 
-Each step ends with something to open on a phone and judge.
+Each step ends with something to open on a phone and judge. Steps 1 to 5 are built (25 December 2026).
 
 1. **A code becomes a living cat.** Five codes, five clearly different cats. Scan one: it is on screen in under three seconds and a kitten notices it. Contains the record, link, QR, body-part art, list of cats, first frame and the arrival strip.
 2. **The loop closes.** Keep the kitten, name it, draw it, send it, see it on a second phone. The passport brings back a deleted cat.
@@ -352,6 +357,8 @@ Each step ends with something to open on a phone and judge.
 - Step 1: where does a scan open when the site is on the iPhone home screen? Is a cat still there after reopening Instagram's browser?
 - Step 3: five people watch 30-second clips and say what kind of cat it was. If they can't, the poses are fixed before anything else is built.
   Passed on 24 December 2026, on the owner's word; the answers per clip were not written down.
+- Before going live, by the owner: draw a piece on an iPhone and on an Android phone, and use the colour chooser on both.
+- Right after going live, by the owner: open the page in a browser that has played the old game there. Kedi, the gardens and their own pieces are there. A browser keeps them for one address only, so this can't be tried on the real ones before; `tests/old-player.json` holds what the old game left in a browser, and the checks start from it.
 - Before printing anything: three phones, on paper at 3 cm and 5 cm.
 
 **Automatic checks:** record round trip on random cats; at least 99.99% of single wrong digits rejected; one pinned link per version; meetings equal from both sides and matching a stored table of 20 pairs; every pair friendly within 12 meetings; no nap in a visitor's first two minutes; one migration test per starter world and one for a customised world; the budgets above; codes decoded with Vision.
@@ -374,5 +381,5 @@ Calls made by the designer, which the owner can change when approving this docum
 - a visitor stays until the end of the day;
 - the QR maker for any text, the brush and the feather are dropped;
 - an existing player's Kedi keeps its nature;
-- the old game stays at `/old/` until step 5;
+- the old game stayed at `/old/` until step 5;
 - the prompt understands English only.
