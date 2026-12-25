@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 5 are built, reviewed and merged into local `main` (25 December 2026). With step 5 the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
+23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 5 are built, reviewed and merged into local `main` (25 December 2026); step 6, the last, is built on the branch `next-step-6`. With step 5 the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
 
 ## 1. What this is and why
 
@@ -57,6 +57,7 @@ Refactoring in steps would let players see progress sooner, but every step would
 
 - *After a scan:* a kitten that takes after the visiting cat. About half of its look comes from the visitor and the rest is random. Its traits land within two steps of the visitor's. The visitor is recorded as its parent.
 - *Without a scan:* a kitten with a random look and random traits, and no parent.
+- *From two cats, once there is one:* when my cat and a visitor, both grown, have cuddled or played, a kitten comes along after their story and sits down between them. It takes after both: coat and outline from one, markings and light colour from the other, each body part, the pattern and the habit from one of the two, the traits in between. The two are recorded as its parents. It isn't born, it comes; relatives are no exception. "Keep this kitten" adds it to my cats, asleep, and the one that is out stays out. One that isn't kept is gone the next day. The same two cats always bring the same kitten, so each pair has one on each device, and the friend's is a littermate.
 - Random colours come from a curated list of about 24 good coats, so no kitten is ugly.
 
 A cat is drawn as a kitten until three days after it was born, then full size. The kitten needs no art of its own: it is the adult drawing with a few body rows and columns left out, so the head stays the same size, and the part map is cut the same way. The mockup already does this.
@@ -190,13 +191,15 @@ Every command is a word. The common ones are always on the strip as buttons. All
 |---|---|
 | Feed, Play | puts a fish or a ball of yarn near the cat |
 | Build | every piece of the garden, to place or to draw; `build pine` picks one directly |
-| Cat | name, traits, habit, how close you are, gifts and the code; family comes with step 6 |
+| Cat | name, traits, habit, how close you are, gifts and the code; its family |
 | Draw | colours, pattern, body parts, mark and accessory |
-| Send | the code large, then Send link, Send picture, Copy link; on a computer the picture is saved |
+| Send | the code large, then Send link, Send picture, Make a clip, Copy link; on a computer the picture is saved |
 
 | Typed, or tapped from `help` | |
 |---|---|
-| today, visitors, map | print that block; a visitor can be sent home, or forgotten for good. `family` comes with step 6: until then no cat has parents worth showing |
+| today, visitors, map | print that block; a visitor can be sent home, or forgotten for good |
+| family, family luna | whom my cat takes after, and who takes after it; or a cat I know by its name |
+| clip | the last moment as a short film |
 | cats | the cats you own; tap one to let it out |
 | call, stroke | the same as tapping the ground or the cat |
 | zoom in, zoom out | |
@@ -214,7 +217,9 @@ An unknown word prints one line suggesting `help`.
 
 - **Arrival.** Who came, what the two cats do, then one button. For a newcomer: "Keep this kitten". For an owner: "Send yours back". No prompt and no words until then. An owner who opens the page again on the same day has the words at once.
 - **Today.** Needs, what the cat may do next (desktop only), a chart of the day, the log.
-- **Cat.** The code at 172px, then name, traits as seven-step bars and habit, all editable, then how close you are, the gifts and Send. Pressing the code shows it at full size for a friend's camera.
+- **Cat.** The code at 172px, then name, traits as seven-step bars and habit, all editable, then how close you are, its family, the gifts and Send. Pressing the code shows it at full size for a friend's camera.
+- **Family.** One cat in the middle, with its name and the day it was born. Above it the two it takes after, below it all I know that take after it. Tap one and it stands in the middle. One of mine can be renamed and let out here. A parent I never met is "A cat you don't know". Nothing about families is stored: each cat carries the short ids of its parents.
+- **Clip.** The film, playing by itself unless the system asks for less motion, then "Send clip", or "Save clip" on a computer.
 - **Draw.** The cat at 14px per pixel, always grown. Beside it five tabs, one open at a time: Parts (tap a part of the cat, then choose what colours it), Colours, Pattern, Mark (6×6) and Wear. The cat in the garden changes as you draw. Undo goes back 50 steps.
 - **Build.** Every piece of the garden, also the hut, the bowl and the animals, and the things that can lie in it, called what the garden calls them: a willow is no pine. A tap places one, a drag moves the view, Undo goes back 50 steps. The strip stays open while you do it. The list scrolls by itself. Pointing at a tile needs a finger or a mouse. At most 30 animals live in a garden.
 - **Piece.** Opened from Build with "Draw it" or "New". Three tabs: Pixels (with up to 64 pictures that follow each other), Colours, and Use, where one question decides what a piece is: what does the cat do with it? A piece changes everywhere in this garden at once, and the page says so. A use is refused while a cat is in the way. What lies in the garden (fish, yarn, rock, stump, flowerpot) is the game's own and can't be drawn.
@@ -275,6 +280,8 @@ A cat's day is worked out from the cat, the date and the hour alone, so the char
 
 The picture shows the latest good moment with the code, the name and the site's address printed below it. The code is at least 318px wide in a 1080px picture; measure with Vision before changing that.
 
+**Make a clip** films the same moment: six seconds, four of them before its height, as an MP4 of 1080 × 1350 with the code below, up to about 1 MB and without sound. The garden keeps its last six seconds at 30 pictures a second, and nothing is encoded before somebody asks. The button is missing where a browser has no video encoder.
+
 Chat previews always show one general image, because the cat never reaches the server: `card.png`, drawn by `tests/tools/card.mjs`.
 
 ## 11. Code and storage
@@ -284,13 +291,13 @@ index.html      the page
 js/first.js     storage, link, garden, first frame; then loads the rest
 js/ui/          strip, words, pages
 js/sim/         the running garden: list of cats, things, animals, touch
-js/render/      terrain layer, cats, camera, picture
-js/keep/        my cats, friends, gardens and their pieces, an old player's Kedi
+js/render/      terrain layer, cats, camera, picture, clip
+js/keep/        my cats, friends, families, gardens and their pieces, an old player's Kedi
 js/mind/        a cat's needs, feelings and choices, its day, visits, uses table, meetings
 js/travel/      record, link, look to pixels, mixed-segment QR
 js/world/       the garden as a file and a map, its generator, every change to it
 js/content/     starter gardens, Kedi, the lines
-js/core/        small helpers
+js/core/        small helpers, also the MP4 file
 css/            the strip, its pages, the fonts
 tests/          checks; tests/codes.html prints the codes of five test cats
 ```
@@ -303,8 +310,8 @@ tests/          checks; tests/codes.html prints the codes of five test cats
 | Key | Holds |
 |---|---|
 | `kedi:me` | the cats I own and which one is out; for each, its record and its life on this device: needs, bond, gifts, last visit |
-| `kedi:visits` | cats visiting today, and a kitten not yet kept |
-| `kedi:friends` | up to 100 cats I have met: record, first met, times met, last outcome |
+| `kedi:visits` | cats visiting today, and a newcomer's kitten not yet kept |
+| `kedi:friends` | up to 100 cats I have met: record, first met, times met, last outcome. The oldest makes room, but never one that a cat of mine takes after |
 | `kedi:gardens` | what the old world format doesn't know, by garden: the things lying in it and the cat's favourite spots |
 | `garden-cat:*` | the gardens, as the old game wrote them. A garden is one of its worlds |
 
@@ -326,13 +333,13 @@ One garden can be open in several tabs. A tab that hears that another one change
 
 ### Budgets
 
-| | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 |
-|---|---|---|---|---|---|---|---|
-| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s | 1.2 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB |
-| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms | 0.7 ms |
-| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms | 0.4 ms |
-| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms | 80 ms |
+| | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 | Step 6 |
+|---|---|---|---|---|---|---|---|---|
+| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s | 1.2 s | 1.2 s |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB | 39, 110 KB |
+| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms | 0.7 ms | 0.7 ms, with four |
+| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms | 0.4 ms | 0.4 ms, with four |
+| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms | 80 ms | 80 ms |
 
 Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
 
@@ -342,14 +349,14 @@ GoatCounter through one image request, with no script and no cookies. Five event
 
 ## 12. Build order
 
-Each step ends with something to open on a phone and judge. Steps 1 to 5 are built (25 December 2026).
+Each step ends with something to open on a phone and judge. All six are built (25 December 2026).
 
 1. **A code becomes a living cat.** Five codes, five clearly different cats. Scan one: it is on screen in under three seconds and a kitten notices it. Contains the record, link, QR, body-part art, list of cats, first frame and the arrival strip.
 2. **The loop closes.** Keep the kitten, name it, draw it, send it, see it on a second phone. The passport brings back a deleted cat.
 3. **Meetings worth telling.** The eight outcomes, height, things to knock off and steal, the staged first 30 seconds, the picture.
 4. **A place to come back to.** Greeting, surprises, friends dropping by, Build, old worlds brought over, page counts. **This is launch.**
 5. **Your own world pieces.** Drawing world sprites and editing palettes in the new interface, on phones too. The old game is removed.
-6. **Families and clips.** Kittens from two cats, the family tree, a replayed clip of the last moment.
+6. **Families and clips.** Kittens from two cats, the family page, a clip of the last moment.
 
 **Tests on real phones, before the step that depends on them**
 
@@ -359,6 +366,8 @@ Each step ends with something to open on a phone and judge. Steps 1 to 5 are bui
   Passed on 24 December 2026, on the owner's word; the answers per clip were not written down.
 - Before going live, by the owner: draw a piece on an iPhone and on an Android phone, and use the colour chooser on both.
 - Before going live, on a computer: the old game as it is live, then the new page at the same address in the same browser. Kedi, the gardens and their own pieces are there. A cat is brought over once, so it must be right the first time. Tried in Chrome on 25 December 2026 with a Kedi as it was and with two painted over: all as it should be. `tests/live-player.json` holds what the live game leaves in a browser, and the checks start from it.
+- Step 6, by the owner: a clip from an iPhone and one from an Android phone, played on another phone. Passed on 25 December 2026, on the owner's word, before kittens were in it.
+- Before going live, by the owner: the same with a kitten in the clip, and a look at the kittens themselves (`shots/kittens.png`, from `node tests/tools/cats.mjs`).
 - Right after going live, by the owner: the same in a browser that has really played the old game.
 - Before printing anything: three phones, on paper at 3 cm and 5 cm.
 
