@@ -164,6 +164,16 @@ export default [
     assert.equal(lying(s, i), ''); const yarn = s.sim.state.things.find((t) => t.kind === 'yarn'), j = Math.floor(yarn.y) * s.W + Math.floor(yarn.x); assert.ok(!sprite(s.world, s.world.map[j])?.solid);
     assert.ok(Math.abs(j % s.W - i % s.W) + Math.abs(Math.floor(j / s.W) - Math.floor(i / s.W)) <= 4);
   }],
+  ['and nothing moves onto the cat', () => {
+    let tried = 0;
+    for (const kinds of [['rock'], ['stump', 'pot'], ['yarn']]) for (const way of [1, -1, 20, -20]) {
+      const s = site(0), { garden, world, W } = s, cat = s.at(), i = cat + way; if (world.map[i] !== null) continue;
+      world.map[i] = 'grass'; garden.things = kinds.map((kind) => ({ kind, x: i % W, y: Math.floor(i / W) })); tried++;
+      assert.equal(P.setUse(garden, 'grass', 'around', [cat]), true); const tiles = garden.things.map((t) => t.y * W + t.x);
+      assert.equal(tiles.length, kinds.length, 'nothing is lost'); assert.ok(!tiles.includes(cat) && !tiles.includes(i), `${kinds} beside the cat on ${cat}: ${tiles}`);
+    }
+    assert.ok(tried >= 6, `${tried}`);
+  }],
   ['what becomes an animal, and what is none any more', () => {
     const s = site(0); s.world.recipe.grove.push('grass'); assert.equal(P.setUse(s.garden, 'grass', 'hop', []), true);
     assert.ok(!s.world.map.includes('grass')); assert.ok(!Object.values(s.world.recipe).flat().includes('grass')); assert.equal(P.growsAs(s.world, 'grass'), null);
@@ -196,6 +206,13 @@ export default [
   ['names that are given', () => {
     const { world } = site(0); assert.equal(P.rename(world, 'grass', '  Red   clover '), 'Red clover'); assert.equal(P.rename(world, 'grass', '   '), 'Red clover', 'an empty one is none');
     assert.notEqual(P.rename(world, 'pine', 'Red clover'), 'Red clover'); assert.equal(P.rename(world, 'grass', 'x'.repeat(80)).length, 24);
+  }],
+  ['a second one of that name', () => {
+    const { world } = site(0), ids = [1, 2, 3].map(() => P.newPiece(world)), called = () => ids.map((id) => nameOf(world, { id }));
+    assert.deepEqual(called(), ['New piece', 'New piece 2', 'New piece 3']); assert.equal(P.findPiece(world, 'new piece 2').id, ids[1]);
+    assert.equal(P.rename(world, ids[0], 'Birch'), 'Birch'); assert.equal(P.rename(world, ids[1], 'Birch'), 'Birch 2'); assert.equal(P.rename(world, ids[1], 'Birch 2'), 'Birch 2', 'its own name is free'); assert.equal(P.rename(world, ids[2], 'Birch 2'), 'Birch 3');
+    assert.deepEqual(called(), ['Birch', 'Birch 2', 'Birch 3']); sprite(world, ids[1]).name = 'Old willow k3f'; assert.equal(called()[1], 'Willow', 'what the old game put behind a name is none');
+    assert.equal(P.rename(world, ids[2], '7'), '7'); assert.equal(called()[2], '7');
   }],
   ['a line without gaps', () => {
     const { world } = site(0), piece = sprite(world, P.newPiece(world)); assert.equal(piece.name, 'New piece'); assert.equal(P.useOf(world, piece.id), 'over'); assert.ok(piece.px.every((k) => k === null));

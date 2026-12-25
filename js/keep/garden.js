@@ -62,7 +62,7 @@ export function place(garden, good, x, y, taken) {
     if (things.length + kinds.length > MOST) return `No more than ${MOST} things`;
     things = [...kinds.map((kind) => ({ kind, x, y })), ...things];   // first, so that the yarn makes room for it
   }
-  garden.things = settle(things, world);
+  garden.things = settle(things, world, taken);
   return true;
 }
 /** Change the ground alone: the old editor minds whoever began on a tile, also when they are somewhere else by now. */
@@ -112,7 +112,8 @@ export function putBack(garden, { text, things }, taken) {
 const TRIES = 3, FEWEST = 60;                            // tiles a cat needs to walk on
 /** Whether a cat can live there: with a hut, room to walk, and a bowl it can get to if it eats from any piece. */
 function livable(world) {
-  const { width: w, height: h } = world, cat = catActor(world), { dist, order } = bfs(w, h, cat.y * w + cat.x, (i) => isOpenIdx(world, i));
+  const { width: w, height: h } = world, open = (i) => isOpenIdx(world, i), cat = catActor(world) ?? { x: 0, y: 0 };   // none in somebody else's file: then the cat starts as near to the corner as it can
+  const { dist, order } = bfs(w, h, bfs(w, h, cat.y * w + cat.x, () => true).order.find(open) ?? 0, open);
   return order.length >= FEWEST && cellsFor(world, 'home').length > 0 && (!world.recipe.food.length || cellsFor(world, 'food').some((i) => dist[i] >= 0));
 }
 

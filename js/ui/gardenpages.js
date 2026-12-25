@@ -42,18 +42,21 @@ export function stepBack(app, desk) {
 
 /** What there is to build with: choose one, and tap where it goes. Every change is saved at once. */
 export function buildPage(app, desk, rest) {
-  const { strip, sim, garden, world, hold } = app, all = goods(world), names = namesOf(world), W = world.width;
+  const { strip, sim, garden, world, hold } = app, W = world.width; let all, names, choice;
   const nameOf = ({ word, tile }) => (tile ? names.get(tile) : capital(word)), find = (good) => all.findIndex(({ word, tile }) => (good?.tile ? tile === good.tile : !tile && word === good?.word));   // a piece may have another name by now
   /** What was typed after "build": one of the words, or a piece by its name. */
   const asked = () => { const piece = findPiece(world, rest); return all.find(({ word }) => word === rest) ?? all.find(({ tile }) => tile === piece?.id) ?? all.find(({ word }) => rest.endsWith(` ${word}`)); };
-  desk.good = (rest && asked()) || all[Math.max(0, find(desk.good))];
   function picture({ word, tile }) {
     if (!tile) return word === 'clear' ? el('i', { className: 'empty' }) : thing(word, { scale: 2, up: 6 });
     const canvas = bakePixels(sprite(world, tile).px, activePalette(world).hex);
     canvas.className = 'drawn'; canvas.style.width = canvas.style.height = '32px';
     return canvas;
   }
-  const back = button('Undo', () => { stepBack(app, desk); back.disabled = !desk.built.size; }, 'undo');
+  const back = button('Undo', () => {                   // a piece may be there again, or gone, or have its old name
+    const was = choice, { tile } = desk.good, { scrollTop } = was;
+    stepBack(app, desk); back.disabled = !desk.built.size;
+    was.replaceWith(list()); choice.scrollTop = scrollTop; if (desk.good.tile !== tile) inSight();
+  }, 'undo');
   back.disabled = !desk.built.size;
 
   function build(x, y) {
@@ -75,12 +78,17 @@ export function buildPage(app, desk, rest) {
   }
 
   const easel = button('Draw it', () => desk.drawPiece(desk.good.tile), 'tag');
-  easel.disabled = !desk.good.tile;
-  const choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: find(desk.good), pick(i) { desk.good = all[i]; easel.disabled = !all[i].tile; },
-    options: all.map((good) => ({ name: nameOf(good), looks: [picture(good), el('span', { textContent: nameOf(good) })] })) });
-  hold(choice, build);
+  /** All there is now, and what is chosen of it. */
+  function list(wanted = null) {
+    all = goods(world); names = namesOf(world);
+    desk.good = wanted?.() ?? all[Math.max(0, find(desk.good))]; easel.disabled = !desk.good.tile;
+    return choice = radios({ group: 'good', label: 'What to build', className: 'goods', value: find(desk.good), pick(i) { desk.good = all[i]; easel.disabled = !all[i].tile; },
+      options: all.map((good) => ({ name: nameOf(good), looks: [picture(good), el('span', { textContent: nameOf(good) })] })) });
+  }
+  const inSight = () => choice.querySelector(':checked')?.closest('label').scrollIntoView({ block: 'nearest' });
+  list(rest ? asked : null); hold(back, build);
   strip.answer('Tap where it goes');
-  requestAnimationFrame(() => choice.querySelector(':checked')?.closest('label').scrollIntoView({ block: 'nearest' }));   // once it is on the page
+  requestAnimationFrame(inSight);                        // once it is on the page
   return [choice, el('div', { className: 'row' }, back, easel, button('New', fresh, 'tag'), button('Done', () => desk.run('today'), 'tag'))];
 }
 

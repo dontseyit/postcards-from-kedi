@@ -545,7 +545,8 @@ async function pieces() {
   await p.tap(back); check('undone while it is open: back to Build', await p.until(`${OPEN} === 'build' && !kedi.garden.world.byId.has('custom_1')`, 5), await p.evaluate(OPEN));
   await press('New'); await p.until(`${OPEN} === 'draw'`, 5); await ink(4); await p.drag([await cell(1, 1), await cell(6, 6)]); await press('Build');
   check('Build has it chosen', await p.until(`${OPEN} === 'build' && ${chosen} === 'Piece'`, 5), await p.evaluate(chosen)); await sleep(900);
-  const spot = await p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))], a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 2; y++) for (let x = Math.ceil(s.x) + 1; x < s.x + s.w - 2; x++) if (!kedi.garden.world.map[y * w + x] && !busy.includes(y * w + x)) return [y * w + x, (x + 0.5 - a.x) / (b.x - a.x), (y + 0.5 - a.y) / (b.y - a.y)]; })()`);
+  const free = () => p.evaluate(`(() => { const s = kedi.scene.seen(), w = ${W}, busy = [...kedi.sim.taken(), ...kedi.sim.state.things.map((t) => Math.floor(t.y) * w + Math.floor(t.x))], a = kedi.scene.tileAt(0, 0), b = kedi.scene.tileAt(innerWidth, innerHeight); for (let y = Math.ceil(s.y) + 1; y < s.y + s.h - 2; y++) for (let x = Math.ceil(s.x) + 1; x < s.x + s.w - 2; x++) if (!kedi.garden.world.map[y * w + x] && !busy.includes(y * w + x)) return [y * w + x, (x + 0.5 - a.x) / (b.x - a.x), (y + 0.5 - a.y) / (b.y - a.y)]; })()`);
+  const spot = await free();
   await p.tap('[data-garden]', spot.slice(1)); check('and a tap puts it there', (await p.evaluate(`kedi.garden.world.map[${spot[0]}]`)) === 'custom_1'); await sleep(200); await p.shot('shots/pieces-new.png');
   await press('Draw it'); check('Draw it: its easel again', await p.until(`${OPEN} === 'draw'`, 5));
 
@@ -561,8 +562,15 @@ async function pieces() {
   await write(p, '.panel input[name=name]', 'Old  willow '); await p.press('Enter'); check('its name', (await p.evaluate(`kedi.garden.world.byId.get('custom_1').name`)) === 'Old willow' && (await kept()).includes('Old willow'), await p.evaluate(`kedi.garden.world.byId.get('custom_1').name`));
   await write(p, '.panel input[name=name]', ' '); await p.press('Enter'); check('an empty name is none', (await p.evaluate(`document.querySelector('.panel input[name=name]').value`)) === 'Old willow');
   await write(p, '.panel input[name=name]', 'Birch'); await p.tap('.foot .tag'); check('a name is kept when the page is left by a tap, and Build has it', await p.until(`${OPEN} === 'build' && ${chosen} === 'Birch'`, 5), await p.evaluate(chosen));
-  await press('Draw it'); await p.until(`${OPEN} === 'draw'`, 5); await tab(p, 'Use'); await press('Remove this piece'); check('Remove asks once more', await p.evaluate(`kedi.garden.world.byId.has('custom_1') && [...document.querySelectorAll('.panel button')].some((b) => b.textContent === 'Remove every birch?')`));
-  await press('Remove every birch?'); check('and then it is gone, back to Build', await p.until(`${OPEN} === 'build' && !kedi.garden.world.byId.has('custom_1') && !kedi.garden.world.map.includes('custom_1')`, 5));
+  const undo = '.page .row .undo', onPage = (label) => p.evaluate(`!!document.querySelector('.goods label[title="${label}"]')`), again = async () => { await press('Draw it'); await p.until(`${OPEN} === 'draw'`, 5); await tab(p, 'Use'); };
+  await p.evaluate(`document.querySelector('${undo}').focus()`); await p.press('Enter');
+  check('Undo on Build: the piece has its old name there too, is still chosen, and the keyboard is where it was', (await p.evaluate(chosen)) === 'Willow' && !(await onPage('Birch')) && await p.evaluate(`document.activeElement === document.querySelector('${undo}')`), await p.evaluate(chosen));
+  await sleep(900); const other3 = await free(); await p.tap('[data-garden]', other3.slice(1)); check('and a tap still puts it there', (await p.evaluate(`kedi.garden.world.map[${other3[0]}]`)) === 'custom_1', await p.evaluate(ANSWER));
+  await again(); await press('Remove this piece'); check('Remove asks once more', await p.evaluate(`kedi.garden.world.byId.has('custom_1') && [...document.querySelectorAll('.panel button')].some((b) => b.textContent === 'Remove every willow?')`));
+  await press('Remove every willow?'); check('and then it is gone, back to Build', await p.until(`${OPEN} === 'build' && !kedi.garden.world.byId.has('custom_1') && !kedi.garden.world.map.includes('custom_1')`, 5));
+  await p.tap(undo); check('Undo on Build brings a removed piece back into the list', await onPage('Willow') && await p.evaluate(`kedi.garden.world.byId.has('custom_1')`));
+  await press('New'); await p.until(`${OPEN} === 'draw'`, 5); await press('Build'); await p.until(`${chosen} === 'Piece'`, 5); await p.tap(undo);
+  check('and takes a new one out of it: another is chosen', !(await onPage('Piece')) && !!(await p.evaluate(chosen)), await p.evaluate(chosen));
   await type(p, 'draw hut'); await p.until(`document.querySelector('.easel')?.dataset.side === '16'`, 5); await tab(p, 'Use'); check('the hut: the cat lives in it, and it stays', (await p.evaluate(`document.querySelector('.panel').textContent`)).includes('lives in it') && !(await p.evaluate(`document.querySelectorAll('.panel select, .panel button').length`)));
 
   /* colours */

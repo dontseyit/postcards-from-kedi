@@ -3,7 +3,7 @@
 // here lets the garden run on and saves it.
 
 import STARTERS from '../content/starters.js';
-import { catUses, newSprite, renameSprite, deleteSprite, framesOf, addFrame, deleteFrame, setPixel, uniqueIn } from '../world/edit.js';
+import { catUses, newSprite, renameSprite, deleteSprite, framesOf, addFrame, deleteFrame, setPixel, uniqueIn, TAIL } from '../world/edit.js';
 import { addSlot, setSlotColor, usePalette } from '../world/palette.js';
 import { applyRole, roleOf } from '../world/roles.js';
 import { AREA_ROLES, MEADOW_ROLES, MAX_PICKS, SCARY_MAX, roleIds, creatureIds, scaryIds } from '../world/recipe.js';
@@ -21,7 +21,7 @@ export function piecesOf(world) {
   return [...seen.filter((s) => !animal(s)), ...seen.filter(animal)];
 }
 
-const whole = (piece) => piece.name.trim() || 'Piece', lastWord = (piece) => whole(piece).split(/\s+/).at(-1).toLowerCase();
+const whole = (piece) => piece.name.trim() || 'Piece', lastWord = (piece) => whole(piece).replace(TAIL, '').split(/\s+/).at(-1).toLowerCase();
 /** What each piece is called, by its id: the last word of its name, for a willow is no pine. The whole name when something else would be called the same. @returns {Map<string, string>} */
 export function namesOf(world) {
   const pieces = piecesOf(world), called = [...LAID, ...pieces.map(lastWord)], times = new Map(); for (const word of called) times.set(word, (times.get(word) ?? 0) + 1);
@@ -114,7 +114,7 @@ export function setUse(garden, id, use, taken) {
   const move = use === 'away' ? undefined : use;
   if (!(use === 'over' ? tread(world, id) : applyRole(world, piece, to.role, { move, scary: use === 'away' }))) return FIXED;
   if (to.role === 'creature') forgetIn(world.recipe, id);
-  garden.things = settle(garden.things, world);
+  garden.things = settle(garden.things, world, taken);
   return true;
 }
 

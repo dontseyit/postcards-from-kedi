@@ -11,25 +11,18 @@ import { hasTag, isBig, bigBlocks } from './query.js';
 
 /* ---------- names and ids ---------- */
 
-/* A clash gets a short 3-character tag ("Grass k3f"); the tag always holds a digit, so an earlier tag is swapped, not stacked. */
-const HASH_TAIL = /\s(?=[a-z]*\d)[a-z0-9]{3}$/;
-function nameTag(rnd) {
-  const L = 'abcdefghjkmnpqrstuvwxyz', D = '23456789', pick = (set) => set[Math.floor(rnd() * set.length)];
-  const chars = [pick(L), pick(D), pick(L + D)];
-  for (let i = chars.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [chars[i], chars[j]] = [chars[j], chars[i]]; }
-  return chars.join('');
-}
+/** What a name ends with that was taken: a number ("Grass 2"), or in older gardens three characters ("Grass k3f"). The next clash swaps it. */
+export const TAIL = /\s(\d+|(?=[a-z]*\d)[a-z0-9]{3})$/;
 /**
- * A name not taken yet: base itself, or base with a short tag.
+ * A name not taken yet: base itself, or base with a number.
  * @param {(name:string)=>boolean} taken @param {string} base @param {number} max length
  */
-export function uniqueIn(taken, base, max, rnd = Math.random) {
+export function uniqueIn(taken, base, max) {
   base = String(base || 'Untitled').trim().slice(0, max) || 'Untitled';
   if (!taken(base)) return base;
-  const stem = base.replace(HASH_TAIL, '').slice(0, max - 4).trimEnd();
-  let name, tries = 0;
-  do { name = `${stem} ${nameTag(rnd)}`; } while (taken(name) && ++tries < 200);
-  return name;
+  const stem = base.replace(TAIL, '').slice(0, max - 4).trimEnd(); let n = 2;
+  while (taken(`${stem} ${n}`)) n++;
+  return `${stem} ${n}`;
 }
 const spriteNameTaken = (world, except) => (n) => world.sprites.some((s) => s !== except && s.name === n);
 
@@ -189,19 +182,19 @@ export const roomFor = (world, n = 1) => world.sprites.length + n <= MAX_SPRITES
 const blank = (id, name, extra = {}) => ({ id, name, px: new Array(T * T).fill(null), solid: false, hidden: false, actor: null, frames: null, tags: [], ...extra });
 
 /** A blank sprite "New element" (id custom_N), placed after the last visible sprite. @returns {Object|null} null when full */
-export function newSprite(world, rnd = Math.random) {
+export function newSprite(world) {
   if (!roomFor(world)) return null;
   let n = 1; while (world.byId.has(`custom_${n}`)) n++;
-  const s = blank(`custom_${n}`, uniqueIn(spriteNameTaken(world), 'New element', 24, rnd));
+  const s = blank(`custom_${n}`, uniqueIn(spriteNameTaken(world), 'New element', 24));
   let at = -1; world.sprites.forEach((o, i) => { if (!o.hidden) at = i; });
   world.sprites.splice(at + 1, 0, s);
   rebuildIndex(world);
   return s;
 }
-/** Rename: at most 24 characters, empty → "Untitled", a clash gets a short tag. @returns {string} the name given */
-export function renameSprite(world, id, name, rnd = Math.random) {
+/** Rename: at most 24 characters, empty → "Untitled", a clash gets a number. @returns {string} the name given */
+export function renameSprite(world, id, name) {
   const s = sp(world, id); if (!s) return '';
-  s.name = uniqueIn(spriteNameTaken(world, s), String(name || '').trim() || 'Untitled', 24, rnd);
+  s.name = uniqueIn(spriteNameTaken(world, s), String(name || '').trim() || 'Untitled', 24);
   return s.name;
 }
 /** Delete a sprite with its own frames (unless used elsewhere), its map cells and actors. Locked sprites are refused. */

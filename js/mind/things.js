@@ -64,14 +64,14 @@ export const MOST = 40;
 export const suits = (world, i) => isOpenIdx(world, i) && !NOT_ON.some((tag) => hasTag(sprite(world, world.map[i]), tag));
 /**
  * Things as they can be in this world: each on the nearest tile that suits it, one ball of yarn, the pot on a stump. What
- * finds no place is left out. @param {Thing[]} things not to be trusted @returns {Thing[]} in the same order
+ * finds no place is left out, and nothing moves onto a cat. @param {Thing[]} things not to be trusted @param {number[]} cats their tiles @returns {Thing[]} in the same order
  */
-export function settle(things, world) {
+export function settle(things, world, cats = []) {
   const { width: w, height: h } = world, within = (v, size) => Number.isInteger(v) && v >= 0 && v < size, yarn = things.find((t) => t.kind === 'yarn' && within(t.x, w) && within(t.y, h));
   const good = things.filter((t) => KEPT.includes(t.kind) && within(t.x, w) && within(t.y, h) && (t.kind !== 'yarn' || t === yarn)).slice(0, MOST);
   const taken = new Set(), stumps = new Set(), at = new Map();
   for (const thing of [...good.filter((t) => t.kind !== 'pot'), ...good.filter((t) => t.kind === 'pot')]) {
-    const pot = thing.kind === 'pot', i = bfs(w, h, thing.y * w + thing.x, () => true).order.find((j) => (pot ? stumps.has(j) : suits(world, j) && !taken.has(j)));
+    const pot = thing.kind === 'pot', from = thing.y * w + thing.x, i = bfs(w, h, from, () => true).order.find((j) => (pot ? stumps.has(j) : suits(world, j) && !taken.has(j) && (j === from || !cats.includes(j))));
     if (i === undefined) continue;
     at.set(thing, i); taken.add(i);
     if (pot) stumps.delete(i); else if (thing.kind === 'stump') stumps.add(i);

@@ -358,7 +358,8 @@ Each step ends with something to open on a phone and judge. Steps 1 to 5 are bui
 - Step 3: five people watch 30-second clips and say what kind of cat it was. If they can't, the poses are fixed before anything else is built.
   Passed on 24 December 2026, on the owner's word; the answers per clip were not written down.
 - Before going live, by the owner: draw a piece on an iPhone and on an Android phone, and use the colour chooser on both.
-- Right after going live, by the owner: open the page in a browser that has played the old game there. Kedi, the gardens and their own pieces are there. A browser keeps them for one address only, so this can't be tried on the real ones before; `tests/old-player.json` holds what the old game left in a browser, and the checks start from it.
+- Before going live, on a computer: the old game as it is live, then the new page at the same address in the same browser. Kedi, the gardens and their own pieces are there. A cat is brought over once, so it must be right the first time. Tried in Chrome on 25 December 2026 with a Kedi as it was and with two painted over: all as it should be. `tests/live-player.json` holds what the live game leaves in a browser, and the checks start from it.
+- Right after going live, by the owner: the same in a browser that has really played the old game.
 - Before printing anything: three phones, on paper at 3 cm and 5 cm.
 
 **Automatic checks:** record round trip on random cats; at least 99.99% of single wrong digits rejected; one pinned link per version; meetings equal from both sides and matching a stored table of 20 pairs; every pair friendly within 12 meetings; no nap in a visitor's first two minutes; one migration test per starter world and one for a customised world; the budgets above; codes decoded with Vision.

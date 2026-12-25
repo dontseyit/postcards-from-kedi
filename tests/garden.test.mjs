@@ -196,6 +196,12 @@ export default [
     }
     assert.ok(made > 70, `${made} of 100`);
   }],
+  ['a file without the old game\'s cat', () => {
+    const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), file = JSON.parse(JSON.stringify(STARTERS[0]));
+    file.sprites = file.sprites.filter((s) => s.actor !== 'cat'); file.actors = file.actors.filter((a) => a.type !== 'cat'); file.cat = {};
+    const { added: [id] } = gardens.importText(JSON.stringify(file), 'x.json'); assert.equal(gardens.go(id), true);
+    assert.ok(gardens.growLike(keep.garden(0), { amounts: {}, size: 20, seed: 3 }), 'another one like it');
+  }],
   ['too full, and no room', () => {
     const { storage, keep } = player(), gardens = openGardens(storage, keep, 0), garden = keep.garden(0), { world } = garden, all = P.amounts(world).filter((r) => r.key !== 'creatures');
     const before = old(storage), full = { world: fromJSON(toJSON(world)), things: [] }; for (const { key } of all) for (const id of [...full.world.recipe[key]]) P.setUse(full, id, 'around', []);

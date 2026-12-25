@@ -2,7 +2,7 @@
 // of the new kind: the look of the open world's Kedi, the closest bond, and the gifts of them all. Loaded only when no
 // cat is stored and the old game's worlds are there.
 
-import { KEDI } from '../content/catlib.js';
+import { KEDI, KEDI_8 } from '../content/catlib.js';
 import STARTERS from '../content/starters.js';
 import { fromJSON, activePalette, pxToRows, GIFT_KINDS } from '../world/format.js';
 import { closestStarter } from '../world/recipe.js';
@@ -32,10 +32,11 @@ const BLANK = 0.3, STARTS = 6;                           // what a pixel costs t
 /** The Kedi of a world in the choices there are now. @returns {{look: object, exact: boolean}} exact: it is the game's own drawing, so only its colours count */
 export function nearestLook(world) {
   const { hex } = activePalette(world), px = world.byId.get(poseSprite(world, 'sit'))?.px ?? [], n = Math.sqrt(px.length);
-  if (!px.some(Boolean) || pxToRows(px).join() === KEDI.poses.sit.join()) {
+  if (!px.some(Boolean) || [KEDI.poses.sit, KEDI_8.sit].some((own) => pxToRows(px).join() === own.join())) {
     return { look: { ...PLAIN, coat: nearestColour(hex.w), markings: nearestColour(hex.m), light: nearestColour(hex.h), outline: nearestColour(hex.e) }, exact: true };
   }
-  // its colours by how much of the drawing they fill; the one that touches the empty tile most is the outline
+  // its colours by how much of the drawing they fill; the one that touches the empty tile most is the outline. The first
+  // Kedi, 8 × 8, has none: there it is the colour of its eye, or a white cat would become a black one
   const count = new Map(), edge = new Map(), more = (map, key) => map.set(key, (map.get(key) ?? 0) + 1), at = (x, y) => (x < 0 || y < 0 || x >= n || y >= n ? null : px[y * n + x]);
   px.forEach((key, i) => {
     if (!key) return;
@@ -43,7 +44,7 @@ export function nearestLook(world) {
     more(count, key);
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !at(x + dx, y + dy))) more(edge, key);
   });
-  const most = (map) => [...map].sort((a, b) => b[1] - a[1]).map(([key]) => key), [outline] = most(edge), inside = most(count).filter((key) => key !== outline);
+  const most = (map) => [...map].sort((a, b) => b[1] - a[1]).map(([key]) => key), outline = n === 8 ? 'e' : most(edge)[0], inside = most(count).filter((key) => key !== outline);
   const [coat, second = coat, third = second] = (inside.length ? inside : [outline]).map((key) => nearestColour(hex[key]));
   // which of the three is the coat can't be told from how much it fills, so every order is tried; the likeliest first, for a tie
   const [dark, bright] = TABLE[third][0] >= TABLE[second][0] ? [second, third] : [third, second], outlined = nearestColour(hex[outline]);

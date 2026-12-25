@@ -10,7 +10,7 @@ import { COATS } from '../js/content/catlib.js';
 import { createStore } from '../js/world/store.js';
 import { createKeep } from '../js/keep/store.js';
 import { openGardens, goods, place } from '../js/keep/garden.js';
-import { piecesOf, useOf } from '../js/keep/pieces.js';
+import { piecesOf, useOf, nameOf } from '../js/keep/pieces.js';
 import { bringOver, nearestLook } from '../js/keep/old.js';
 import { arrive } from '../js/keep/arrive.js';
 import { change } from '../js/keep/mine.js';
@@ -33,6 +33,8 @@ function player(play = () => {}, files = [], active = 0) {
 const LEFT = JSON.parse(fs.readFileSync(new URL('./old-player.json', import.meta.url), 'utf8')), LEFT_WORLDS = Object.keys(LEFT).filter((k) => k.startsWith('garden-cat:world:'));
 /** The first garden of that browser, with one of the old game's coats on Kedi. */
 const coated = (coat) => { const file = JSON.parse(LEFT[LEFT_WORLDS[0]]); for (const { colors } of [{ colors: file.palette }, ...file.palettes]) for (const c of colors) c.hex = coat[c.key] ?? c.hex; return file; };
+/** The same from the game at the live address (`397567b`), written by its own modules: the first garden grown to 40 × 40, with two pieces, a spot, and one pixel of Kedi's walk painted over. Its Kedi is 8 × 8 and has no outline. */
+const LIVE = JSON.parse(fs.readFileSync(new URL('./live-player.json', import.meta.url), 'utf8')), LIVE_WORLDS = Object.keys(LIVE).filter((k) => k.startsWith('garden-cat:world:'));
 const loved = (bond, gifts = {}) => (file) => { file.meta.life = { ...file.meta.life, bond, gifts }; };
 const old = (storage) => JSON.stringify(storage.keys().filter((k) => k.startsWith('garden-cat:')).map((k) => [k, storage.getItem(k)]));
 const mine = (keep) => keep.me().cats[0];
@@ -69,6 +71,30 @@ export default [
       assert.equal(gardens.saveOpen(open), 'saved'); const now = storage.getItem(`garden-cat:world:${id}`);
       assert.deepEqual(apart(JSON.parse(text), JSON.parse(now)), [`/map/${Math.floor(i / W)}/${i % W}`], `${name}: one tree, one tile`);
     }
+  }],
+  ['someone who played the game that is live', () => {
+    const storage = memoryStorage(LIVE), keep = createKeep(storage), before = old(storage), gardens = openGardens(storage, keep, 0), { hex } = activePalette(fromJSON(JSON.parse(LIVE[LIVE_WORLDS[0]])));
+    assert.deepEqual(bringOver(keep, storage, NOON), { redrawn: false }); const { cat, life } = mine(keep);
+    assert.deepEqual([cat.coat, cat.markings, cat.light, cat.outline].map((i) => COLOURS[i]), ['w', 'm', 'h', 'e'].map((k) => hex[k].toLowerCase()), 'the colours it had');
+    assert.deepEqual([life.bond, life.gifts, cat.style], [55, GIFT_KINDS.map((k) => ({ leaf: 3, feather: 1 }[k] ?? 0)), 0]); assert.equal(old(storage), before);
+    for (const { id, name } of gardens.list()) {
+      gardens.go(id); const open = keep.garden(0), { world } = open, W = world.width, was = JSON.parse(LIVE[`garden-cat:world:${id}`]), text = toJSON(world); assert.deepEqual([open.id, world.meta.name, W], [id, name, was.width]);
+      garden([], { world, things: open.things }).run(60); assert.equal(storage.getItem(`garden-cat:world:${id}`), LIVE[`garden-cat:world:${id}`], `${name}: only lived in`);
+      if (name === 'Our moor') { assert.deepEqual(['custom_1', 'custom_2'].map((own) => [world.map.filter((t) => t === own).length, nameOf(world, { id: own })]), [[1, 'Gold tree 7en'], [1, 'My pond']]); assert.ok(world.zones.some((z) => z.name === 'Sun spot')); }
+      const tree = goods(world).find((g) => g.word === 'tree'), i = world.map.findIndex((t, k) => t === null && place(open, tree, k % W, Math.floor(k / W), []) === true); assert.equal(gardens.saveOpen(open), 'saved');
+      const now = JSON.parse(storage.getItem(`garden-cat:world:${id}`)); assert.deepEqual(apart(text, now), [`/map/${Math.floor(i / W)}/${i % W}`], `${name}: one tree, one tile`);
+      const hut = world.sprites.find((s) => s.tags.includes('home')).id, moved = was.map.flatMap((row, y) => row.flatMap((t, x) => (t !== now.map[y][x] && y * W + x !== i ? [now.map[y][x]] : []))); assert.ok(moved.length <= 3 && moved.every((t) => t === hut), `${name}: but for the hut, which is bigger now, ${moved}`);
+    }
+  }],
+  ['the Kedi that is live, painted over', () => {
+    const rnd = mulberry32(5), upTo = (n) => Math.floor(rnd() * n), hexOf = (i) => COLOURS[i], files = LIVE_WORLDS.map((key) => LIVE[key]);
+    const change = (paint) => files.map((text) => { const file = JSON.parse(text), find = (id) => file.sprites.find((s) => s.id === id); paint((id, x, y, key) => { const { rows } = find(id); rows[y] = rows[y].slice(0, x) + key + rows[y].slice(x + 1); }, find, file); return fromJSON(file); });
+    const colours = (world) => ['w', 'm', 'h', 'e'].map((k) => activePalette(world).hex[k].toLowerCase()), found = ({ look }) => [look.coat, look.markings, look.light, look.outline].map(hexOf);
+    for (const world of change((dot) => dot('cat_sleep', 0, 0, 'e'))) assert.deepEqual(found(nearestLook(world)), colours(world), 'one pixel of its sleep');
+    for (let n = 0; n < 60; n++) for (const world of change((dot, find) => { const body = find('cat').rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [[x, y]]))); for (let k = 0; k <= upTo(6); k++) dot('cat', ...body[upTo(body.length)], 'wmhe'[upTo(4)]); })) {
+      const [coat, , , outline] = found(nearestLook(world)), [w, , , e] = colours(world); assert.deepEqual([coat, outline], [w, e], `a few pixels of its coat, ${n}`);
+    }
+    for (const world of change((dot, find) => { find('cat').rows = find('cat').rows.map((row) => row.replaceAll('w', 'm')); })) assert.equal(found(nearestLook(world))[0], colours(world)[1], 'all of it in another colour');
   }],
   ['the Kedi of each starter garden', () => STARTERS.forEach((file, n) => {
     const { storage, keep } = player(loved(40), [], n), before = old(storage), hex = activePalette(fromJSON(file)).hex;
