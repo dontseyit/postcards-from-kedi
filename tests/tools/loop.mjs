@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { open, sleep } from './browser.mjs';
-import { tellings, READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, WORDS, NO_STORAGE, NOT_KEPT, owning, checks } from './strip.mjs';
+import { tellings, READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, WORDS, FOCUS, NO_STORAGE, NOT_KEPT, owning, checks } from './strip.mjs';
 import { pack, unpack, linkFor, PASSPORT } from '../../js/travel/record.js';
 import { SAMPLES } from '../samples.js';
 import { catKeys, catHex } from '../../js/travel/look.js';
@@ -334,7 +334,7 @@ async function film() {
     const at = `at ${width}×${height}`, fits = (what) => p.evaluate(`(() => { const g = ${PAGE}, box = g.getBoundingClientRect(), s = document.querySelector('.paper').getBoundingClientRect(), r = document.querySelector('${what}').getBoundingClientRect(), b = [...g.querySelectorAll('button')].at(-1).getBoundingClientRect(); return { sky: Math.max(s.top, s.left), scroll: g.scrollHeight - g.clientHeight, wide: g.scrollWidth - g.clientWidth, shape: r.width / r.height, width: r.width, below: Math.max(r.bottom, b.bottom) - box.bottom }; })()`);
     const good = ({ sky, scroll, wide, below }) => sky >= 130 && scroll <= 0 && wide <= 0 && below <= 0.5;
     let f = await fits('.page video'); check(`the clip ${at}: all of it and its button in sight`, good(f) && Math.abs(f.shape - 0.8) < 0.01 && f.width >= 120, JSON.stringify(f)); await p.shot(`shots/loop-clip-${width}.png`);
-    await word(p, 'Send'); await sleep(200); f = await fits('.big canvas'); check(`Send ${at}: the code and all four buttons`, good(f) && f.width >= 170, JSON.stringify(f)); await p.shot(`shots/loop-send-${width}.png`);
+    await word(p, 'Send'); await sleep(200); f = await fits('.big canvas'); const more = width === 320 ? 40 : height < 500 ? 60 : 0; check(`Send ${at}: the code and all four buttons${more ? ', and a little to scroll' : ''}`, good({ ...f, scroll: f.scroll - more, below: width === 320 ? f.below - 40 : f.below }) && f.width >= 170, JSON.stringify(f)); await p.shot(`shots/loop-send-${width}.png`);
     await type(p, 'clip'); await p.until(shown, 15); await sleep(100);
   }
   /* a piece that was in that moment is no longer in the garden */
@@ -443,6 +443,35 @@ async function newcomer() {
     const bold = (await stored(p)).traits.bold; await p.press(bold > 3 ? 'ArrowLeft' : 'ArrowRight'); way.push((await stored(p)).traits.bold !== bold, await to('Let Kedi into the garden') && await p.press('Enter') || await p.until(`${PAGE}.hidden && ${WORDS}`, 3));
     check('with the keyboard alone, from the first button to the garden', way.every(Boolean), way.join()); await done(p, 'by keys');
   }
+  /** The first day: three things to do, where the needs will be. */
+  const TODAY = `document.querySelector('[data-today]')`, STEPS = `[...${TODAY}.querySelectorAll('.first button')].filter((b) => b.offsetParent).map((b) => b.querySelector('b').textContent).join()`, NEEDS = `${TODAY}.querySelectorAll('.needs [role=img]').length`;
+  const intoTheGarden = async (p, button) => { await make(p, button); await tapOn(p, 'Next: its nature'); await is(p, TWO); await tapOn(p, 'Let Kedi into the garden'); await p.until(`${PAGE}.hidden && ${NO_SHEET}`, 3); };
+  async function firstDay() {
+    const p = await alone({ before: HANDS }); await make(p); await colour(p, 30); await write(p, '.who input', 'Simit'); await p.press('Enter'); await tapOn(p, 'Next: its nature'); await is(p, TWO); await tapOn(p, 'Let Simit into the garden');
+    check('first steps: all three, with the new name, in the place of the needs', await p.until(`${STEPS} === 'Play with Simit,Build its garden,Send Simit to a friend' && !${NEEDS}`, 2) && !(await p.evaluate(BUTTON)), `${await p.evaluate(STEPS)} ${await p.evaluate(BUTTON)}`);
+    await p.tap('.first button:nth-of-type(1)'); check('play: the yarn is there, and it is said', await p.until(`/^(Here is the yarn|The yarn is there already)$/.test(${ANSWER})`, 2), await p.evaluate(ANSWER));
+    await p.evaluate(`document.querySelector('.first button').focus()`); for (let k = 0; k < 30 && !(await p.evaluate(`${STORED}[0].today?.did.length`)); k++) { await p.evaluate('kedi.sim.play()'); await ahead(p, 5); }
+    check('play: once they have played it goes away, and the focus stays on the strip', await p.until(`${STEPS} === 'Build its garden,Send Simit to a friend' && document.activeElement.matches('[data-name]')`, 4), `${await p.evaluate(STEPS)} ${await p.evaluate(FOCUS)}`);
+    await p.tap('.first button:nth-of-type(1)'); check('build: opens Build', await p.until(`${OPEN} === 'build'`, 5)); await p.press('Escape'); check('build: nothing built, so it stays', await p.until(`${STEPS} === 'Build its garden,Send Simit to a friend'`, 2));
+    await p.tap('.first button:nth-of-type(1)'); await p.until(`${OPEN} === 'build'`, 5); await p.tap('.goods label[title=Rock]'); await sleep(900);
+    for (const at of [[0.5, 0.2], [0.3, 0.25], [0.7, 0.25], [0.5, 0.1], [0.2, 0.1], [0.8, 0.15]]) if (!(await p.evaluate('kedi.garden.id'))) await p.tap('[data-garden]', at);
+    await tapOn(p, 'Done'); check('build: gone after the first piece', await p.until(`${STEPS} === 'Send Simit to a friend'`, 2), `${await p.evaluate(STEPS)} ${await p.evaluate('kedi.garden.id')}`);
+    check('no passport is offered while something is left', !(await p.evaluate(BUTTON)));
+    await p.tap('.first button'); check('send: opens Send', await p.until(`${OPEN} === 'send'`, 5)); await p.press('Escape');
+    check('then the needs are there, and a passport is offered', await p.until(`${NEEDS} === 4 && !${STEPS} && ${BUTTON} === 'Save a passport for Simit'`, 2), `${await p.evaluate(STEPS)} ${await p.evaluate(BUTTON)}`);
+    await word(p, 'Draw'); await colour(p, 12); await p.press('Escape'); check('drawn again after that: no step comes back', await p.until(`${NEEDS} === 4 && !${STEPS}`, 2)); await done(p, 'the first day');
+    const q = await browser.page(); await q.go(`${next}#${pack(BONCUK)}`); await q.until(READY); await ahead(q, 15); await intoTheGarden(q, 'Make it your cat');
+    check('with a visitor: Send Kedi back', await q.until(`${STEPS}.endsWith('Send Kedi back')`, 2), await q.evaluate(STEPS)); await done(q, 'the first day, with a visitor');
+  }
+  async function firstDaySizes() {
+    await Promise.all([[320, 568, 2], [390, 844, 3], [852, 340, 3], [1280, 800, 1]].map(async ([width, height, dpr]) => {
+      const p = await alone({ width, height, dpr }); await intoTheGarden(p); await p.until(`${STEPS}.length`, 2); await sleep(400);
+      const seen = await p.evaluate(`(() => { const box = (e) => e.getBoundingClientRect(), strip = box(document.querySelector('[data-strip]')), today = box(${TODAY}), log = box(document.querySelector('[data-log]')), line = box(document.querySelector('[data-log]').lastElementChild), inside = (r, o) => r.left >= o.left - 1 && r.right <= o.right + 1 && r.top >= o.top - 1 && r.bottom <= o.bottom + 1;
+        return { steps: [...${TODAY}.querySelectorAll('.first button')].filter((b) => inside(box(b), today)).length, tall: Math.min(...[...${TODAY}.querySelectorAll('.first button')].map((b) => box(b).height)), text: [...${TODAY}.querySelectorAll('.first span')].filter((s) => s.offsetParent && inside(box(s), today)).length, line: inside(line, log), words: [...document.querySelectorAll('[data-words] button')].every((b) => inside(box(b), { left: strip.left, right: strip.right, top: 0, bottom: innerHeight })), sky: Math.max(strip.top, strip.left), over: document.querySelector('.paper').scrollWidth - document.querySelector('.paper').clientWidth }; })()`);
+      check(`first steps at ${width}×${height}: all three, a line of the log and the words in sight, and 130px of garden`, seen.steps === 3 && seen.text === (height > 500 ? 3 : 0) && seen.tall >= (height > 500 ? 44 : 26) && seen.line && seen.words && seen.sky >= 130 && seen.over <= 0, JSON.stringify(seen));
+      await p.shot(`shots/first-steps-${width}.png`); await done(p, `the first day at ${width}×${height}`);
+    }));
+  }
   async function brokenOff() {
     const p = await alone(); await make(p); await colour(p, 30); await p.reload(); await p.until(READY); await sleep(600);
     check('closed in the middle: it is mine, with its colour, in the garden', await p.evaluate(`kedi.arrival.owner && kedi.arrival.mine.coat === 30 && ${NO_SHEET} && ${PAGE}.hidden && ${WORDS}`)); await done(p, 'broken off');
@@ -476,7 +505,7 @@ async function newcomer() {
     check('bring: a passport asks', await p.until(`${NO_SHEET} && ${BUTTON} === 'Yes, this is my cat'`, 5)); await tapOn(p, 'Yes, this is my cat');
     check('bring: and is there, with the words', await p.until(`globalThis.kedi?.arrival.owner && ${READY} === 'Duman' && ${WORDS}`, 5)); await done(p, 'already');
   }
-  await Promise.all([fromTheStart, afterAScan, byKeys, brokenOff, notLoaded, noStorage, already].map((part) => part()));
+  await Promise.all([fromTheStart, afterAScan, byKeys, firstDay, firstDaySizes, brokenOff, notLoaded, noStorage, already].map((part) => part()));
 }
 
 const cleared = `location.hash === '' && globalThis.kedi`;
@@ -1057,7 +1086,7 @@ async function family() {
 }
 
 async function sizes() {
-  await Promise.all([[390, 844, 3], [360, 640, 3], [852, 340, 3], [1440, 900, 1]].map(async ([width, height, dpr]) => {
+  await Promise.all([[390, 844, 3], [360, 640, 3], [852, 340, 3], [1440, 900, 1], [320, 568, 2]].map(async ([width, height, dpr]) => {
     const p = await browser.page({ width, height, dpr, before: `${owning({ ...KEDI, name: 'WWWWWWWWWWWW' }, BONCUK, DUMAN)}\n${HANDS}` });
     await p.go(next); await p.until(READY);
     const row = await p.evaluate(`(() => { const all = [...document.querySelectorAll('[data-words] button')].map((b) => b.getBoundingClientRect()), paper = document.querySelector('.paper').getBoundingClientRect(); return [all.length, new Set(all.map((r) => Math.round(r.top))).size, Math.min(...all.slice(1).map((r, i) => r.left - all[i].right)), paper.right - all.at(-1).right]; })()`);
@@ -1072,7 +1101,9 @@ async function sizes() {
       if (label === 'Send') {
         const hidden = await p.evaluate(`(() => { const c = document.querySelector('.big canvas').getBoundingClientRect(), g = ${PAGE}.getBoundingClientRect(); return [g.top - c.top, c.bottom - g.bottom, 170 - c.width]; })()`);
         check(`Send at ${width}×${height}: the whole code is in sight, 170px or more`, hidden.every((v) => v <= 0), hidden.join());
-        check(`Send at ${width}×${height}: and every button`, await p.evaluate(`document.querySelectorAll('.sends button').length === 4 && document.querySelector('.sends').getBoundingClientRect().bottom <= ${PAGE}.getBoundingClientRect().bottom + 0.5`));
+        const below = await p.evaluate(`(() => { const all = [...document.querySelectorAll('.sends button')], g = ${PAGE}.getBoundingClientRect(), out = all.filter((b) => b.getBoundingClientRect().bottom > g.bottom + 0.5); if (out.length) ${PAGE}.scrollTop = 1e4; const last = all.at(-1).getBoundingClientRect(), still = out.length && last.bottom > g.bottom + 0.5; ${PAGE}.scrollTop = 0; return [all.length, out.length, still]; })()`);
+        check(`Send at ${width}×${height}: and every button${width === 320 ? ', the last ones after scrolling' : ''}`, below[0] === 4 && below[1] <= (width === 320 ? 2 : 0) && !below[2], below.join());
+        check(`Send at ${width}×${height}: it says what to do with it${height < 500 ? ', below the code' : ''}`, await p.evaluate(`(() => { const l = ${PAGE}.querySelector('.lead'), g = ${PAGE}.getBoundingClientRect(); if (${height} < 500) l.scrollIntoView(); const r = l.getBoundingClientRect(); return l.textContent === 'Ask a friend to scan this. WWWWWWWWWWWW walks into their garden, and stays in yours too.' && r.top >= g.top - 0.5 && r.bottom <= g.bottom + 0.5; })()`)); await p.evaluate(`${PAGE}.scrollTop = 0`);
       }
       await p.shot(`shots/loop-${label.toLowerCase().split(' ')[0]}-${width}.png`);
     }

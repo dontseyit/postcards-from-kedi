@@ -26,7 +26,7 @@ export function createStrip(root, now = Date.now) {
   let byKey = false;
   root.addEventListener('keydown', () => { byKey = true; }, true);
   root.addEventListener('pointerdown', () => { byKey = false; }, true);
-  /** Take something away that may hold the focus: a keyboard would otherwise start again from the top of the page. */
+  /** Take something away that may hold the focus: a keyboard would otherwise start again from the top of the page. @param {HTMLElement} part of the strip @param {() => void} change */
   function removing(part, change) { const held = part.contains(document.activeElement); change(); if (held && (part.hidden || !part.contains(document.activeElement))) title.focus(); }
 
   /* a phone's keyboard covers the page without making it smaller */
@@ -40,12 +40,13 @@ export function createStrip(root, now = Date.now) {
   view?.addEventListener('resize', () => { if (lift() && root.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' }); });
 
   let begun = false, answerAt = 0, waits = false;          // waits: the answer stays until a page or another answer comes
-  const showToday = () => { today.hidden = !begun || !page.hidden || !today.children.length; log.scrollTop = log.scrollHeight; };
+  const showToday = () => { removing(today, () => { today.hidden = !begun || !page.hidden || !today.children.length; }); log.scrollTop = log.scrollHeight; };
   const foot = () => { words.hidden = !begun || !!sheet; prompt.hidden = words.hidden && answer.hidden; };
   function hush() { clearTimeout(answerAt); waits = false; answer.hidden = true; foot(); }
   field.addEventListener('input', hush);
 
   return {
+    removing,
     name(text) { name = text; head(); },
     /** Not to be seen before a page or an answer comes, and from the start where a sheet will lie. */
     away() { away = true; root.classList.add('sheet', 'away'); },

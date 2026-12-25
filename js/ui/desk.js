@@ -3,7 +3,7 @@
 import { pack } from '../travel/record.js';
 import { newOwn } from '../keep/store.js';
 import { change, markOffered, offerPassport } from '../keep/mine.js';
-import { todayBlocks } from './todaypage.js';
+import { todayBlocks, firstSteps } from './todaypage.js';
 import { catPage } from './catpage.js';
 import { familyOf, familyPage } from './familypage.js';
 import { drawPage, createUndo } from './drawpage.js';
@@ -96,12 +96,12 @@ export function lateShow(show, fail) {
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
   const take = (stored, cat = mine) => { if (pack(stored) !== pack(cat)) { Object.assign(cat, stored); app.changed(); } };
-  const show = lateShow((nodes, word) => strip.show(nodes, word, nodes && (SHEETS[word] ?? (word === 'bring' && !keep.me().cats.length ? BRING : null))), strip.answer);
+  const show = lateShow((nodes, word) => { strip.show(nodes, word, nodes && (SHEETS[word] ?? (word === 'bring' && !keep.me().cats.length ? BRING : null))); if (!nodes) today.renew(); }, strip.answer);
   let offered = null;                                  // that button
-  /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. */
+  /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. Not before the first steps are done. */
   function offer() {
     const there = offered?.isConnected;
-    if (app.sim.paused || (!there && !strip.free())) return;
+    if (app.sim.paused || (!there && !strip.free()) || firstSteps(app).length) return;
     if (offerPassport(desk.own(), day)) { offered = strip.actions([{ label: `Save a passport for ${mine.name}`, fn: () => desk.run('save'), quiet: true }]); markOffered(keep, mine.id, day); }
     else if (there) strip.actions([]);
   }
@@ -134,7 +134,8 @@ export function createDesk(app) {
       return !!own;
     },
   };
-  strip.today(todayBlocks(app));
+  const today = todayBlocks(app, desk.run);
+  strip.today(today.nodes);
   offer();
   return desk;
 }

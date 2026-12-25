@@ -4,12 +4,16 @@ import assert from 'node:assert/strict';
 import { parse, noWord, lateShow, WORDS, ACTS } from '../js/ui/desk.js';
 import { helpWords, findCode, aboutText } from '../js/ui/lists.js';
 import { share } from '../js/ui/sendpage.js';
+import { firstSteps } from '../js/ui/todaypage.js';
 import { bornOn } from '../js/ui/catpage.js';
+import { createKeep, newOwn } from '../js/keep/store.js';
+import { warm, markSent, change } from '../js/keep/mine.js';
 import { createUndo } from '../js/ui/drawpage.js';
 import { pack, linkFor, PASSPORT } from '../js/travel/record.js';
 import { CODE } from '../js/count.js';
 import { SAMPLES } from './samples.js';
 import { site } from './tools/garden.mjs';
+import { memoryStorage } from './tools/storage.mjs';
 
 export default [
   ['words', () => {
@@ -47,6 +51,16 @@ export default [
     show(gone.promise); gone.reject(new Error('offline')); await gone.promise.catch(() => {}); await null; await null;
     assert.deepEqual(shown, [['cat'], 'Could not load this. Try again later']);
     show(null); assert.equal(shown.at(-1), null);
+  }],
+  ['first steps go away one by one, and with the day', () => {
+    const keep = createKeep(memoryStorage()), [KEDI, BONCUK] = SAMPLES, mine = { ...KEDI, born: 358 }, garden = { id: null }, left = (day = 358) => firstSteps({ keep, mine, garden, day });
+    assert.deepEqual(left(), ['play', 'build', 'send'], 'also before it is stored');
+    keep.saveMe({ cats: [newOwn(mine)], out: mine.id }); assert.deepEqual([left(), left(359)], [['play', 'build', 'send'], []]);
+    warm(keep, mine.id, 'stroke', 358); assert.deepEqual(left(), ['build', 'send']);
+    garden.id = 'w1'; assert.deepEqual(left(), ['send']);
+    markSent(keep, mine.id); assert.deepEqual(left(), []);
+    change(keep, mine.id, { coat: 30 }); assert.deepEqual(left(), [], 'nor does the last come back when the cat is drawn again');
+    keep.saveMe({ cats: [newOwn(mine), newOwn(BONCUK)], out: mine.id }); assert.deepEqual(left(), [], 'not with a second cat');
   }],
   ['draw is the cat, draw pine is the pine', async () => {
     const said = [], app = { world: site(0).world, mine: SAMPLES[0], strip: { answer: (text) => said.push(text) } };

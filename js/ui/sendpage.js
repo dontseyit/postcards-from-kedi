@@ -64,6 +64,7 @@ export function sendPage({ keep, mine, strip, sim, world, day, moment, counted }
   const sendLink = act('Send link', async () => { const end = await share({ url }); if (end === 'shared') counted('sent'); else if (end === 'missing') copy(); });
   const asPicture = act(canShare && onPhone() ? 'Send picture' : 'Save picture', sendPicture, 'plain'), asClip = canClip() ? [act('Make a clip', () => desk.run('clip'), 'plain')] : [];
   return [
+    el('p', { className: 'lead', textContent: `Ask a friend to scan this. ${mine.name} walks into their garden, and stays in yours too.` }),
     big,
     el('div', { className: 'sends' }, ...canShare ? [sendLink, asPicture, ...asClip, act('Copy link', copy, 'plain')] : [act('Copy link', copy), asPicture, ...asClip]),
     field,

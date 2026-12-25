@@ -35,7 +35,8 @@ async function visit(cat, [width, height, dpr]) {
   await p.shot(`shots/page-${SAMPLES.indexOf(cat)}-${width}-met.png`);
   const free = await p.evaluate(`(() => { const r = document.querySelector('[data-strip]').getBoundingClientRect(); return r.top > 0 ? [innerWidth, r.top] : [r.left, innerHeight]; })()`);
   check(`${at}: room for two cats three tiles apart`, Math.min(...free) >= 4 * 48, free.join(' × '));
-  await p.press('Tab'); await p.press('Enter');
+  for (let k = 0; k < 2 && !(await p.evaluate(`document.activeElement.matches('[data-act] button')`)); k++) await p.press('Tab');   // a log with more lines than fit can be scrolled by key, so it comes first
+  await p.press('Enter');
   check(`${at}: with the keyboard it is mine, and the first step opens`, await p.until(`!${BUTTON} && !${PAGE}.hidden && ${PAGE}.getAttribute('aria-label') === 'look' && localStorage.getItem('kedi:me')`, 5), await p.evaluate(LOG));
   await p.reload(); await p.until(READY);
   check(`${at}: an owned cat after a reload`, await p.evaluate('kedi.arrival.owner') && ids === await p.evaluate(IDS));
