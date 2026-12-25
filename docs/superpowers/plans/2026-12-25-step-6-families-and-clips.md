@@ -45,7 +45,7 @@ The owner can change any of them when reviewing. The first two are matters of ta
 - **With 20 cats no more kittens come,** and nothing is said about it.
 - **The tree shows one cat with who it takes after and who takes after it.** Tap any of them to go on from there. No drawn tree: on 320px a second generation has no room, and two cats may take after each other's families.
 - **When a visitor takes after a cat you know, the strip says so.** It is the only way to see how far your cat has got, and it needs no server.
-- **A clip is made when asked for,** not with every visit to Send. It takes one to three seconds, and you see it before you send it. On a phone that is also the only sure way: the share sheet opens only right after a tap.
+- **A clip is made when asked for,** not with every visit to Send. It took 0.7 to 1.6 seconds here, real phones will tell, and you see it before you send it. On a phone that is also the only sure way: the share sheet opens only right after a tap.
 - **MP4 with H.264 and nothing else.** `MediaRecorder` was the alternative: it needs the whole six seconds, gives WebM in some browsers, and there are reports of broken MP4 files from it in Safari 18.4 and 26. Firefox on Android can't encode and shows no button.
 - **No sound,** as in the whole game.
 
