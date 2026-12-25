@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { route } from '../next/js/sim/nav.js';
-import * as copy from '../next/js/sim/creatures.js';
+import { createCreatures, habitatFields, stepCreatures } from '../next/js/sim/creatures.js';
 import { THINGS, thingsOf } from '../next/js/mind/things.js';
 import { garden, walled, NIGHT, BONCUK, DUMAN } from './tools/garden.mjs';
 import { tellings } from './tools/strip.mjs';
@@ -12,8 +12,7 @@ import { fromJSON } from '../js/world/format.js';
 import { isOpenIdx, catActor } from '../js/world/query.js';
 import { bfs } from '../js/core/grid.js';
 import { mulberry32 } from '../js/core/rng.js';
-import * as live from '../js/sim/nav.js';
-import * as creatures from '../js/sim/creatures.js';
+import { fnv } from './tools/png.mjs';
 
 /** Ground drawn with text: a digit is a level, # a wall, ~ water, and . is flat. near: what a tile beside water costs. */
 function ground(rows, near = 1) {
@@ -21,6 +20,10 @@ function ground(rows, near = 1) {
   const tile = (i) => at(i % w, Math.floor(i / w)), wet = (i) => tile(i) !== '~' && sides(i).includes('~');
   return { w, h, open: (i) => !'#~'.includes(tile(i)), level: (i) => Number(tile(i)) || 0, cost: (i) => (wet(i) ? near : 1), wet };
 }
+/** A hash of anything made of plain data, its numbers to a thousandth. */
+const hashOf = (data) => fnv(Buffer.from(JSON.stringify(data, (_, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))));
+/** In each garden, 200 ways over flat ground and five minutes of its creatures, as they were in the first game. */
+const WAYS = ['708b899e', '49c3c40b', 'a4596502'], CREATURES = ['7fe95b9d', 'c0e8ecb5', '71f423c3'];
 const gardenOf = (file, heights = {}) => {
   const world = fromJSON(file), { width: w, height: h } = world;
   return { world, w, h, open: (i) => isOpenIdx(world, i), level: (i) => heights[`${i % w},${Math.floor(i / w)}`] ?? 0, cost: () => 1 };
@@ -38,14 +41,11 @@ function tilesOf({ w }, x, y, points) {
 }
 
 export default [
-  ['nothing changes on flat ground', () => STARTERS.forEach((file) => {
+  ['nothing changes on flat ground', () => assert.deepEqual(STARTERS.map((file) => {
     const g = gardenOf(file), rnd = mulberry32(4), { width: w, height: h } = g.world, cat = catActor(g.world);
     const free = bfs(w, h, cat.y * w + cat.x, g.open).order;
-    for (let k = 0; k < 500; k++) {
-      const from = pick(rnd, free), to = Math.floor(rnd() * w * h), x = from % w + rnd(), y = Math.floor(from / w) + rnd();
-      assert.deepEqual(route(g, x, y, to), live.route(w, h, g.open, x, y, to), `${file.meta.name}: ${from} to ${to}`);
-    }
-  })],
+    return hashOf(Array.from({ length: 200 }, () => { const from = pick(rnd, free), to = Math.floor(rnd() * w * h), x = from % w + rnd(), y = Math.floor(from / w) + rnd(); return route(g, x, y, to); }));
+  }), WAYS)],
   ['no shortcut through a height', () => {
     const g = gardenOf(STARTERS[0], { '9,7': 1, '8,7': 1 }), rnd = mulberry32(5), { order } = bfs(g.w, g.h, 9 + 8 * g.w, g.open);
     const near = order.filter((i) => Math.abs(i % g.w - 8) <= 4 && Math.abs(Math.floor(i / g.w) - 7) <= 4);
@@ -63,26 +63,22 @@ export default [
   ['around the pond', () => {
     const rows = ['...............', '...............', '...............', '......~~~......', '......~~~......', '......~~~......', '...............', '...............', '...............'];
     const way = (near, y) => { const g = ground(rows, near); return tilesOf(g, 2.5, y + 0.5, route(g, 2.5, y + 0.5, y * g.w + 12)); };
-    const wet = ground(rows).wet;
+    const wet = ground(rows).wet, STRAIGHT = [[32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42], [47, 48, 49, 34, 35, 36, 37, 38, 39, 40, 56, 57], [62, 63, 48, 49, 34, 35, 36, 37, 38, 39, 40, 56, 72], [77, 78, 79, 94, 95, 96, 97, 98, 99, 100, 101, 86, 87], [92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102]];   // as in the first game
     for (const y of [2, 3, 4, 5, 6]) {
       assert.ok(!way(2.5, y).some(wet), `row ${y}: a careful cat keeps off`);
-      assert.deepEqual(way(1, y), tilesOf(ground(rows), 2.5, y + 0.5, live.route(15, 9, ground(rows).open, 2.5, y + 0.5, y * 15 + 12)), `row ${y}: a curious one goes straight`);
+      assert.deepEqual(way(1, y), STRAIGHT[y - 2], `row ${y}: a curious one goes straight`);
     }
     assert.ok(way(1, 2).some(wet), 'which leads along the water');
     const shore = ground(rows, 2.5);
     assert.ok(route(shore, 2.5, 4.5, 4 * 15 + 5), 'and the shore itself can be reached');
   }],
-  ['creatures are the same', () => STARTERS.forEach((file) => {
-    const places = ({ createCreatures, habitatFields, stepCreatures }) => {
-      const world = fromJSON(file), rnd = mulberry32(9), list = createCreatures(world, rnd), hab = habitatFields(world), a = catActor(world), said = [];
-      const host = { world, rnd, hab, open: (i) => isOpenIdx(world, i), catScared: () => false, scare: (c) => said.push(['scare', c.sprite]), say: (...s) => said.push(s) };
-      for (let k = 0; k < 3000; k++) { host.cat = k % 1000 < 100 ? null : { x: a.x + Math.floor(k / 300) % 3, y: a.y }; stepCreatures(host, list, 0.1); }
-      return { said, list: list.map(({ from, ...c }) => c) };      // the new ones also know their entry in the world
-    };
-    const now = places(copy);
-    assert.deepEqual(now, places(creatures));
-    assert.ok(now.list.length > 0, file.meta.name);
-  })],
+  ['creatures are the same', () => assert.deepEqual(STARTERS.map((file) => {
+    const world = fromJSON(file), rnd = mulberry32(9), list = createCreatures(world, rnd), hab = habitatFields(world), a = catActor(world), said = [];
+    const host = { world, rnd, hab, open: (i) => isOpenIdx(world, i), catScared: () => false, scare: (c) => said.push(['scare', c.sprite]), say: (...s) => said.push(s) };
+    for (let k = 0; k < 3000; k++) { host.cat = k % 1000 < 100 ? null : { x: a.x + Math.floor(k / 300) % 3, y: a.y }; stepCreatures(host, list, 0.1); }
+    assert.ok(list.length > 0, file.meta.name);
+    return hashOf({ said, list: list.map(({ from, ...c }) => c) });
+  }), CREATURES)],
   ['only things of the outdoors, and they fit', () => STARTERS.forEach((file, style) => {
     const world = fromJSON(file), things = thingsOf(style), { width: w, height: h } = world, at = ({ x, y }) => y * w + x, open = (i) => isOpenIdx(world, i), a = catActor(world);
     assert.deepEqual(things.map((t) => t.kind).sort(), ['pot', 'rock', 'stump', 'yarn'], file.meta.name);

@@ -1,12 +1,12 @@
 // Players of the old game find their Kedi in the new one. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import STARTERS from '../js/content/starters.js';
 import { mulberry32 } from '../js/core/rng.js';
 import { fromJSON, toJSON, activePalette, rowsToPx, GIFT_KINDS } from '../js/world/format.js';
 import { poseSprite } from '../js/world/query.js';
 import { COATS } from '../js/content/catlib.js';
-import { applyCoat } from '../js/world/cats.js';
 import { createStore } from '../js/world/store.js';
 import { createKeep } from '../next/js/keep/store.js';
 import { openGardens } from '../next/js/keep/garden.js';
@@ -28,6 +28,10 @@ function player(play = () => {}, files = [], active = 0) {
   store.active = store.list()[active].id;
   return { storage, store, keep: createKeep(storage) };
 }
+/** What the old game left in a browser that had played it, written down before it went: a piece and a cat spot of the player's own in the first garden and in one of 40 × 40, where Kedi is drawn anew. */
+const LEFT = JSON.parse(fs.readFileSync(new URL('./old-player.json', import.meta.url), 'utf8')), LEFT_WORLDS = Object.keys(LEFT).filter((k) => k.startsWith('garden-cat:world:'));
+/** The first garden of that browser, with one of the old game's coats on Kedi. */
+const coated = (coat) => { const file = JSON.parse(LEFT[LEFT_WORLDS[0]]); for (const { colors } of [{ colors: file.palette }, ...file.palettes]) for (const c of colors) c.hex = coat[c.key] ?? c.hex; return file; };
 const loved = (bond, gifts = {}) => (file) => { file.meta.life = { ...file.meta.life, bond, gifts }; };
 const old = (storage) => JSON.stringify(storage.keys().filter((k) => k.startsWith('garden-cat:')).map((k) => [k, storage.getItem(k)]));
 const mine = (keep) => keep.me().cats[0];
@@ -51,10 +55,10 @@ export default [
   })],
   ['every coat of the old game', () => {
     for (const { id, coat } of COATS) {
-      const world = fromJSON(STARTERS[0]); applyCoat(world, id); const { look, exact } = nearestLook(world); assert.equal(exact, true);
+      const world = fromJSON(coated(coat)), { look, exact } = nearestLook(world); assert.equal(exact, true);
       assert.deepEqual([look.coat, look.markings, look.light, look.outline].map((i) => COLOURS[i]), ['w', 'm', 'h', 'e'].map((k) => coat[k].toLowerCase()), id);
     }
-    const { storage, keep } = player((file, n) => { if (n === 0) { const world = fromJSON(file); applyCoat(world, COATS[1].id); Object.assign(file, toJSON(world)); } });
+    const { storage, keep } = player((file, n) => { if (n === 0) Object.assign(file, coated(COATS[1].coat)); });
     assert.deepEqual(bringOver(keep, storage, NOON), { redrawn: false }, 'another coat is enough to be a player');
   }],
   ['a Kedi drawn anew', () => {
