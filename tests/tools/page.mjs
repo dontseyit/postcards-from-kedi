@@ -216,8 +216,8 @@ async function framed() {
   const p = await browser.page({ width: 1440, height: 900, dpr: 1, before: owning(SAMPLES[0]) }), centred = `(() => { const r = document.querySelector('[data-garden]').getBoundingClientRect(); return r.width === 640 && Math.abs(r.left + r.right - innerWidth) <= 2 && Math.abs(r.top + r.bottom - innerHeight) <= 2; })()`;
   const sized = async (width, height, dpr) => { await p.s('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: false }); await sleep(200); return p.evaluate(SEEN); };
   await p.go(next); await p.until(READY); await p.until(`document.querySelector('[data-today] .needs')`, 5);
-  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('welcome'); await p.press('Enter'); await p.until(`${PAGE}.querySelector('.ways')`, 5); await sleep(100);
-  check('framed: a sheet moves the garden aside', !(await p.evaluate(centred))); await p.evaluate(`${PAGE}.querySelector('.act button').click()`);
+  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('welcome'); await p.press('Enter'); await p.until(`${PAGE}.querySelector('.ways')`, 5);
+  check('framed: a sheet moves the garden aside', await p.until(`!${centred}`, 2), JSON.stringify(await p.evaluate(SEEN))); await p.evaluate(`${PAGE}.querySelector('.act button').click()`);
   check('framed: and when it closes the garden is in the middle again', await p.until(centred, 2), JSON.stringify(await p.evaluate(SEEN)));
   await sized(1700, 900, 1); check('framed: in a wider window it moves to the middle, though nothing else changes', await p.evaluate(centred), JSON.stringify(await p.evaluate(SEEN)));
   const low = await sized(1000, 600, 1), slim = await sized(600, 800, 1);
