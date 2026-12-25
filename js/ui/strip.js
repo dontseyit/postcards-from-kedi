@@ -54,7 +54,7 @@ export function createStrip(root, now = Date.now) {
     },
     /** What stands above the log once the words are there. @param {Node[]} nodes */
     today(nodes) { today.replaceChildren(...nodes); showToday(); },
-    /** The buttons under the log, none for an empty list. The first is red. @param {{label:string, fn:() => void, quiet?:boolean}[]} list */
+    /** The buttons under the log, none for an empty list. The first is red. @param {{label:string, fn:() => void, quiet?:boolean}[]} list @returns {Element|null} the first */
     actions(list) {
       removing(act, () => {
         act.replaceChildren(...list.map(({ label, fn, quiet }) => {
@@ -65,6 +65,7 @@ export function createStrip(root, now = Date.now) {
       });
       act.hidden = !list.length || !page.hidden;
       if (list.length) aloud(list[0].label);
+      return act.firstElementChild;
     },
     /** Whether the words are there and no button is under the log. */
     free: () => begun && !act.children.length,

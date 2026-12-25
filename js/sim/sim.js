@@ -66,7 +66,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   for (const cr of creatures) { cr.x = cr.cx; cr.y = cr.cy; }
   const behaviours = behavioursFor(residents.length > 1 ? AWAKE : 0);
   /** The ground as one cat sees it: the less curious, the wider its way around water. */
-  const groundFor = (c) => ({ w: W, h: H, open: c.open, level: things.level, cost: (i) => (things.level(i) ? UP : shore.has(i) ? 1 + SHORE * (1 - c.cat.traits.curious / 7) : 1) });
+  const groundFor = (c) => ({ w: W, h: H, open: roomFor(c), level: things.level, cost: (i) => (things.level(i) ? UP : shore.has(i) ? 1 + SHORE * (1 - c.cat.traits.curious / 7) : 1) });
   /** My cat and I were together here: one of its favourite spots from now on, the newest first. */
   function like(i) {
     if (favourites.some((j) => cheb(xOf(i), yOf(i), xOf(j), yOf(j)) <= CLOSE)) return;
@@ -80,6 +80,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
 
   /* ---------- a cat, as its behaviours see it ---------- */
 
+  /** Where these cats can go, for choosing and planning only: another cat's place is taken. Walking checks the world alone. Good for one search: the places are looked up once. */
+  function roomFor(...own) { const taken = cats.filter((o) => !own.includes(o)).map((o) => o.place()); return (i) => openTile(i) && !taken.includes(i); }
   function makeCat({ cat, role }, at) {
     let flow = null, wary = null;
     const traits = oldTraits(cat), body = createBody(xOf(at) + 0.5, yOf(at) + 0.5);
@@ -94,11 +96,10 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       cx: () => Math.floor(body.x), cy: () => Math.floor(body.y), cell: () => c.cy() * W + c.cx(),
       /** Where it stands, or where it is going. */
       place() { const [x, y] = body.route.at(-1) ?? [body.x, body.y]; return Math.floor(y) * W + Math.floor(x); },
-      /** For choosing and planning only: another cat's place is taken. Walking checks the world alone. */
-      open: (i) => openTile(i) && !cats.some((o) => o !== c && o.place() === i),
+      open: (i) => roomFor(c)(i),
       flow() {
         const from = c.cell();
-        if (flow?.from !== from || t - flow.t > 1) flow = { from, t, ...bfs(W, H, from, c.open) };
+        if (flow?.from !== from || t - flow.t > 1) flow = { from, t, ...bfs(W, H, from, roomFor(c)) };
         return flow;
       },
       dist: () => c.flow().dist, reachable: () => c.flow().order,
@@ -117,6 +118,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       feel: (p) => push(c.em, p),
       /** The story's scene is at its height in `sec` seconds; the first one counts. A third cat has no say. */
       moment(sec = 0) { if (story.part === 'scene' && (c === mine || c === visitor)) story.height ??= t + sec; },
+      /** The kitten and the two it takes after sit side by side. */
+      together() { events.emit('family', look()); },
       fond(more) { c.needs.love = Math.min(100, c.needs.love + more); },
       /** Something the two of you did together. */
       warm(act) {
@@ -353,8 +356,48 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
   /** Into your hand. */
   function pickUp(gift) { things.take(gift); mine.warm('gift'); events.emit('gift', { kind: gift.kind, name: shownName(gift.by ?? mine.cat, mine.cat) }); }
 
+  /**
+   * Three free tiles in a row where a and b can sit with a kitten between them: those they reach with the fewest steps together, if the kitten can come there too.
+   * @returns {{row: number[], from: number}|null} a's tile, the middle one and b's; and where the kitten comes from
+   */
+  function seats(a, b) {
+    const room = roomFor(a, b), ground = (i) => room(i) && !things.level(i);
+    const [da, db] = [a, b].map((c) => bfs(W, H, c.cell(), ground).dist), rows = [];
+    for (let i = 0; i < W * H; i++) for (const step of [1, -1]) {
+      const row = [i, i + step, i + 2 * step], [, , end] = row;
+      if (yOf(i) === yOf(end) && row.every((j) => da[j] >= 0 && db[j] >= 0 && things.free(j))) rows.push({ row, steps: da[i] + db[end] });
+    }
+    for (const { row } of rows.sort((p, q) => p.steps - q.steps)) {
+      const [left, middle, right] = row, from = comesFrom(bfs(W, H, middle, (i) => ground(i) && i !== left && i !== right), [a, b]);
+      if (from >= 0) return { row, from };
+    }
+    return null;
+  }
+  /** Where a kitten comes from: 5 to 12 steps away and as far to the side as that goes, or else anywhere but where these cats are. -1: nowhere */
+  function comesFrom({ dist, order }, others) {
+    const free = order.filter((i) => dist[i] > 0 && things.free(i) && !others.some((c) => c.cell() === i)), off = free.filter((i) => dist[i] >= 5 && dist[i] <= 12), [to] = order;
+    const aside = (i) => Math.abs(xOf(i) - xOf(to)) - Math.abs(yOf(i) - yOf(to)) / 4;
+    return (off.length ? off : free).reduce((p, q) => (p < 0 || aside(q) > aside(p) ? q : p), -1);
+  }
+
   const actions = {
     on: events.on,
+    /**
+     * A kitten comes running, from as far to the side as twelve steps go, and sits down between mine and the one it is with. Then `family` is told.
+     * @param {import('../travel/record.js').Cat} cat @param {number} otherId @returns {boolean} false when there is no place for the three. It comes all the same, if there is any for it
+     */
+    join(cat, otherId) {
+      const other = cats.find((c) => c !== mine && c.cat.id === otherId), found = seats(mine, other), from = found?.from ?? comesFrom(mine.flow(), cats);
+      if (from < 0) return false;
+      const kitten = makeCat({ cat, role: 'guest' }, from);
+      cats.push(kitten);
+      if (found) [mine, kitten, other].forEach((c, k, all) => {
+        if (c.scared()) return;
+        if (!c.leaping) stop(c.body);
+        c.brain.force('join', { seat: found.row[k], kitten: c === kitten, others: all.filter((o) => o !== c) }, c);
+      });
+      return !!found;
+    },
     /** A fish near my cat, or on a tile. @returns {'here'|'already'|'nowhere'} */
     feed(i = spot()) {
       if (kept('fish') || held('fish')) return 'already';

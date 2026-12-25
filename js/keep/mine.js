@@ -1,7 +1,7 @@
 // Everything that changes my cats and whom they know. Each function reads storage again before it writes, so two open tabs can't undo each
 // other, and gives back what is stored now, or null when it could not be saved.
 
-import { pack } from '../travel/record.js';
+import { pack, asParent } from '../travel/record.js';
 import { newOwn } from './store.js';
 import { levelOf } from '../mind/day.js';
 import { GIFT_KINDS } from '../world/format.js';
@@ -107,12 +107,14 @@ export function isHere(keep, id, day) {
   return visits.day === day && visits.guests.some((c) => c.id === id);
 }
 
-/** They have met today: `cat` is a friend, as it is now. The one not seen for the longest time makes room. @returns {boolean} whether it is stored */
+/** They have met today: `cat` is a friend, as it is now. The one not seen for the longest time makes room, but never one that a cat of mine takes after. @returns {boolean} whether it is stored */
 export function befriend(keep, myId, cat, outcome, day) {
   const friends = keep.friends(), old = friends.find((f) => f.cat.id === cat.id), { n } = story(keep, myId, cat.id, day);
   const friend = { cat: old?.cat.rev > cat.rev ? old.cat : cat, first: old?.first ?? day, met: { ...old?.met, [myId]: { times: n, last: day, outcome } } };
   const seen = ({ met }) => Math.max(0, ...Object.values(met).map((m) => m.last));
-  return keep.saveFriends([friend, ...friends.filter((f) => f !== old).sort((a, b) => seen(b) - seen(a))].slice(0, FRIENDS));
+  const all = [friend, ...friends.filter((f) => f !== old).sort((a, b) => seen(b) - seen(a))], kin = keep.me().cats.flatMap((own) => own.cat.parents ?? []);
+  const others = all.filter((f) => !kin.includes(asParent(f.cat))), gone = others.slice(others.length - Math.max(0, all.length - FRIENDS));
+  return keep.saveFriends(all.filter((f) => !gone.includes(f)));
 }
 
 /** As if they had never met. */

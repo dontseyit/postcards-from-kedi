@@ -11,8 +11,8 @@ import { THINGS, USES } from './things.js';
 
 /** Come to within `far` steps of the other cat. Skipped when already that close, or when there is no way. */
 export const go = (far, gait, pose = 'walk') => ({ far, gait, pose });
-/** Go to the tile that pick(ctx, other) gives; -1 skips the scene. */
-export const walk = (pick, gait, pose = 'walk') => ({ pick, gait, pose });
+/** Go to the tile that pick(ctx, other) gives; -1 skips the scene. exact: also to its middle, when already on it. */
+export const walk = (pick, gait, pose = 'walk', exact = false) => ({ pick, gait, pose, exact });
 /** Hold a pose for some seconds, or until(ctx, other). turn: 1 faces the other cat, -1 turns its back, 0 stays as it is. */
 export const hold = (pose, sec, { until, turn = 1 } = {}) => ({ pose, sec, until, turn });
 /** Scenes that depend on the garden, chosen when their time comes: choose(ctx, other) → scenes, or null when it can't be done here. */
@@ -20,7 +20,7 @@ export const show = (what, name, choose) => ({ what, name, choose });
 /** Something that happens at once, between two scenes. do(ctx, other) may give more scenes, which come next. */
 export const then = (act) => ({ choose: (ctx, other) => { const more = act(ctx, other); return Array.isArray(more) ? more : []; } });
 
-function setOff(ctx, other, { far, gait, pick }) {
+function setOff(ctx, other, { far, gait, pick, exact }) {
   let goal;
   if (pick) goal = pick(ctx, other);
   else {
@@ -28,7 +28,7 @@ function setOff(ctx, other, { far, gait, pick }) {
     const from = other.dist();
     goal = nearest(ctx.dist(), ctx.reachable().filter((i) => from[i] === far), ctx.rnd, Infinity, 1);
   }
-  return goal >= 0 && goal !== ctx.cell() && ctx.walkTo(goal, gait);
+  return goal >= 0 && (exact || goal !== ctx.cell()) && ctx.walkTo(goal, gait);
 }
 
 /** Play run.scenes for one step. @returns {boolean} false when there are none left */

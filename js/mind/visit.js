@@ -172,8 +172,23 @@ const answers = [
   because('off', 'Walking off', () => [walk(aside(3), 'walk'), hold('sit', 3)]),
 ];
 
+/** A kitten has come: it and the two it takes after sit down in a row, and it rolls over. It never starts by itself. data: seat: a tile; kitten: whether it is the kitten; others: the other two */
+const joining = {
+  id: 'join', label: 'Visiting', score: () => 0, interruptible: false,
+  start(ctx, run) {
+    const { seat, kitten, others } = run.data, theirs = (c) => (c.brain.current === joining ? c.brain.run : null);
+    run.only = ['flee', 'scared'];
+    run.scenes = [
+      walk(() => seat, kitten ? 'dash' : 'trot', 'tailup', true), then((c) => { run.seated = c.cell() === seat; run.there = true; }),
+      hold('sit', 6, { until: () => others.every((c) => !theirs(c) || theirs(c).there) }), hold('sit', 0.6),   // for one that was called away nobody waits
+      ...(kitten ? [then((c) => { if (run.seated && others.every((o) => theirs(o)?.seated)) c.together(); }), hold('sit', 1), hold('roll', 2.5), hold('sit', 2)] : [hold('sit', 5.5)]),
+    ];
+  },
+  step: (ctx, run, dt) => (play(ctx, run, dt, run.data.others[0]) ? 'running' : 'done'),
+};
+
 /** The list for createBrain. @param {number} awakeFor seconds without a nap, so nobody sleeps through a visit */
 export function behavioursFor(awakeFor = 0) {
   const list = BEHAVIOURS.map((b) => (b.id === 'nap' ? { ...b, score: (ctx) => (ctx.t < awakeFor ? 0 : b.score(ctx)) } : b));
-  return [...list, visit, nature, habit, ...uses, ...answers];
+  return [...list, visit, nature, habit, ...uses, ...answers, joining];
 }

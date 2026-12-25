@@ -11,7 +11,7 @@ const SAYS = { failed: 'The clip could not be made', held: 'Look in your downloa
 let making = null, url = null;                           // the one that is being made; where the last one can be played from
 
 async function make({ keep, mine, strip, world, day, moment, counted }, desk) {
-  const { others, ...seen } = moment(), who = [mine.name, ...others.map((other) => shownName(other, mine))].join(' and ');
+  const { others, ...seen } = moment(), names = [mine.name, ...others.map((other) => shownName(other, mine))], who = [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ');
   let file;
   try { file = await fileOf(`clip-${mine.name}`, clip({ ...seen, others, world, cat: mine, day, code: codeCanvas(desk.own(), desk), site: desk.site })); } catch { strip.answer(SAYS.failed); return undefined; }
   markSent(keep, mine.id);                               // its code is about to leave: the next change makes a new version

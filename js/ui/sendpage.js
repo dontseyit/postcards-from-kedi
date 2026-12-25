@@ -50,10 +50,10 @@ export function sendPage({ keep, mine, strip, sim, world, day, moment, counted }
       field.hidden = false; field.focus(); field.select(); strip.answer('Copy it from here');
     }
   }
-  /* made as soon as the page is seen: a share sheet opens only right after a tap. And once more when the meeting is at its height */
+  /* made as soon as the page is seen: a share sheet opens only right after a tap. And once more when the meeting is at its height, or a kitten has joined them */
   const make = () => fileOf(`postcard-${mine.name}`, new Promise((seen) => { setTimeout(seen, 50); }).then(() => picture({ ...moment(), world, cat: mine, day, code, site: desk.site })));
   let file = make();
-  sim.on('moment', () => { if (big.isConnected) file = make(); });
+  for (const what of ['moment', 'family']) sim.on(what, () => { if (big.isConnected) file = make(); });
   async function sendPicture() {
     const end = await handOver(file, strip);
     if (end === 'shared' || end === 'saved') counted('sent');

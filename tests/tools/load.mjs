@@ -41,9 +41,10 @@ async function load() {
 async function cost() {
   const p = await browser.page({ cpu: CPU });
   await p.go(`${browser.url}#${pack(SAMPLES[2])}`); await p.until(`location.hash === ''`);
-  await p.go(`${browser.url}?debug#${digits}`);   // a second guest the same day: three cats
+  await p.go(`${browser.url}?debug#${digits}`);   // a second guest the same day, and below a kitten: four cats
   await p.until('globalThis.kedi?.sim.state.cats.length === 3');
   const result = await p.evaluate(`(async () => {
+    const { mine, guests: [guest] } = kedi.arrival, { kittenOf } = await import('/js/travel/kitten.js'); kedi.sim.join(kittenOf(mine, guest, 400), guest.id);
     const { sim, scene } = kedi, canvas = document.querySelector('[data-world]'), pixel = canvas.getContext('2d');
     const time = (n, fn) => { const from = performance.now(); for (let i = 0; i < n; i++) fn(); return (performance.now() - from) / n; };
     const done = () => pixel.getImageData(0, 0, 1, 1);   // waits until everything drawn so far is really on the canvas

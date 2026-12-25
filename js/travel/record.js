@@ -13,6 +13,8 @@ import { PATTERNS, ACCESSORIES, TRAITS, HABITS, STYLES } from './tables.js';
  * Colours are positions in COLOURS; born is dayOf(); mark.pixels is 36 characters of 0 and 1, row by row;
  * parents are the low 24 bits of two ids, 0 when unknown.
  */
+/** What a cat is called in its kitten's parents. @param {Cat} cat */
+export const asParent = (cat) => cat.id % 2 ** 24;
 
 const VERSION = 1;
 /** Kinds of record: a visit by QR code, the owner's passport, a visit by link. */

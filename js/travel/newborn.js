@@ -3,11 +3,12 @@
 
 import { COATS, HABITS, STYLES, TRAITS } from './tables.js';
 import { catKeys, catHex } from './look.js';
+import { asParent } from './record.js';
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 
-/** A sitting cat as text, to tell two looks apart. A kitten has no mark or accessory, so those don't count. */
-function looks(cat) {
+/** A sitting cat as text, to tell two looks apart. A new kitten has no mark or accessory, so those don't count. */
+export function looks(cat) {
   const plain = { ...cat, mark: null, accessory: 0 }, hex = catHex(plain);
   return catKeys(plain, 'sit').map((k) => hex[k]).join();
 }
@@ -24,7 +25,7 @@ export function newborn(rnd, day, visitor = null) {
     parts: Array.from({ length: 10 }, (_, i) => (visitor && coin() ? visitor.parts[i] : 0)), accessory: 0, accessoryColour: 0,
     traits: Object.fromEntries(TRAITS.map((t) => [t, visitor ? clamp(visitor.traits[t] + below(5) - 2, 0, 7) : below(8)])),
     habit: visitor && coin() ? visitor.habit : below(HABITS.length), style: visitor ? visitor.style : below(STYLES.length),
-    mark: null, parents: visitor && [visitor.id % 2 ** 24, 0],
+    mark: null, parents: visitor && [asParent(visitor), 0],
   };
   const first = below(COATS.length), coatIsTheirs = coin(), patternIsTheirs = coin(), n = below(12);
   for (let i = 0; i < COATS.length; i++) {                      // the next coat when it came out as the visitor's double

@@ -4,7 +4,7 @@
 import { line, GIFT_NAMES } from './content/lines.js';
 import { cellsFor } from './world/query.js';
 import { BOND, AWAY } from './mind/tuning.js';
-import { dayOf, pack } from './travel/record.js';
+import { dayOf, pack, shownName } from './travel/record.js';
 import { openStorage, createKeep, WORLDS } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
 import { adopt, story, befriend, isHere, leave, warm, keepGift, take, ROOM } from './keep/mine.js';
@@ -14,7 +14,7 @@ import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
 import { createStrip } from './ui/strip.js';
 
-const NOT_KEPT = "This browser won't keep your cat after you leave.", UNREAD = 'This code could not be read.', OTHER_TAB = 'This garden was changed in another tab';
+const NOT_KEPT = "This browser won't keep your cat after you leave.", UNREAD = 'This code could not be read.', OTHER_TAB = 'This garden was changed in another tab', FULL = `There is room for ${ROOM} cats.`;
 const SAY_GAP = 5000;   // ms between two lines about what the cats do
 
 const debug = new URLSearchParams(location.search), clock = () => Date.now() + (debug.has('debug') ? Number(debug.get('ahead')) || 0 : 0) * 3600e3;   // ?debug&ahead=9: nine hours later, for the checks
@@ -32,8 +32,8 @@ const own = keep.me().cats.find(({ cat }) => cat.id === mine.id), needs = needsN
 const since = own?.rest?.at ?? now, greets = !staged && !asked && now - since >= AWAY.greetAfter * 1000;
 let bond = own?.life.bond ?? 0;
 const sim = createSim(world, [{ cat: mine, role: 'mine' }, ...guests.map((cat) => ({ cat, role: 'guest' }))], { now: clock, needs, bond: () => bond, greets, waits, things: garden.things, spots: garden.spots, meeting: staged ? past.n : null });
-let height = null;                                       // the last meeting at its best, for the picture and the clip
-sim.on('moment', (state) => { height = { state, others: [visitor], date: new Date(), reel: null }; });
+let height = null, company = [visitor];                  // the last meeting at its best, for the picture and the clip; who is in it with mine
+for (const what of ['moment', 'family']) sim.on(what, (state) => { height = { state, others: company, date: new Date(), reel: null }; });
 const FILM = { long: 6, after: 2 };                      // seconds of the garden in a clip, and how many of them come after the height
 let reel = [];
 /** Keep what was drawn, about 30 times in a second of the garden's own time, which stands still while it is paused. */
@@ -45,6 +45,7 @@ function film(state) {
 }
 const moment = () => ({ ...height ?? { state: sim.state, others: guests.slice(-1), date: new Date() }, reel: height?.reel ?? reel });
 sim.on('over', ({ outcome }) => { if (isHere(keep, visitor.id, day)) befriend(keep, mine.id, visitor, outcome, day); });
+const over = staged && new Promise((done) => { sim.on('over', done); });   // after that line: what is stored then decides whether a kitten comes
 const ground = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(ground.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper, clock);
@@ -77,13 +78,41 @@ function keepIt() {
 /** Take a passport's cat, or a newer version of mine. The page starts again with it. */
 function takeIn(sent) {
   const done = adopt(keep, sent);
-  if (done === 'full') strip.print(`There is room for ${ROOM} cats.`, true);
+  if (done === 'full') strip.print(FULL, true);
   else if (done === 'failed') strip.print(NOT_KEPT, true);
   else { cleanAddress(); location.reload(); }
 }
 
-let sendBack = false;                                    // whether that button is under the log
-function sending() { if (sendBack) strip.actions([]); sendBack = false; }
+let sendBack = false, keepOther = null;                  // whether the visitor waits for an answer; how to keep the kitten that came
+/** The buttons that are due under the log, the first in red. */
+function buttons() {
+  const due = [
+    ...newer ? [{ label: `Use this version of ${known.name}`, fn: () => takeIn(newer) }] : [],
+    ...keepOther ? [{ label: 'Keep this kitten', fn: keepOther }] : [],
+    ...sendBack ? [{ label: 'Send yours back', fn: () => run('send') }] : [],
+  ];
+  strip.actions(due.map((button, k) => ({ ...button, quiet: k > 0 })));
+}
+function sending() { if (sendBack) { sendBack = false; buttons(); } }
+
+/** Whom the visitor takes after, if we know them. And when it and mine have grown close, a kitten that takes after both: after their story, or at once if that was earlier today. */
+async function families() {
+  const all = await import('./keep/family.js').catch(() => null);
+  if (!all) return;                                      // it comes the next time
+  const after = visitor ? all.family(visitor, all.known(keep)).above.filter(Boolean) : [];
+  if (after.length) strip.print(`${visitor.name} takes after ${after.map((cat) => shownName(cat, visitor)).join(' and ')}`, true);
+  await over;
+  const { kitten, other } = all.kittenHere(keep, mine.id, day) ?? {};
+  if (!kitten) return;
+  company = [other, kitten]; sim.join(kitten, other.id);
+  strip.print(`A kitten has come. It takes after ${mine.name} and ${shownName(other, mine)}`, true);
+  keepOther = () => {
+    const done = all.keepToo(keep, kitten);
+    if (done !== 'added') { strip.print(done === 'full' ? FULL : NOT_KEPT, true); return; }
+    keepOther = null; buttons(); strip.print('Kept', true); counted('made');
+  };
+  buttons();
+}
 
 /** What happened while nobody looked, each at its own time. */
 function catchUp() {
@@ -108,10 +137,10 @@ function greet() {
   if (news === 'unread') strip.print(UNREAD, true);
   if (!saved && !owner) strip.print(NOT_KEPT, true);
   const next = owner
-    ? () => { begin(); if (meeting) { sendBack = true; strip.actions([{ label: 'Send yours back', fn: () => run('send') }]); } }
+    ? () => { begin(); if (meeting) { sendBack = true; buttons(); } }
     : () => strip.actions([{ label: 'Keep this kitten', fn: keepIt }, { label: 'Already have a cat? Bring it here', fn: () => run('bring'), quiet: true }]);
   if (meeting) sim.on('met', () => { next(); fit(); }); else next();
-  if (newer) strip.actions([{ label: `Use this version of ${known.name}`, fn: () => takeIn(newer) }]);
+  if (newer) buttons();
 }
 
 let quietUntil = now + SAY_GAP;
@@ -192,9 +221,10 @@ const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at); counted();
   styles('fonts');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('pages')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, hold, zoomBy, moment, counted })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('pages')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, buttons, hold, zoomBy, moment, counted })));
   const watch = new ResizeObserver(fit);
   watch.observe(ground); watch.observe(paper);
+  if (owner && !asked) families();
 });
 
 /* ---------- the address ---------- */

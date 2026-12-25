@@ -56,9 +56,9 @@ export const ACTS = {
   tidy({ sim }) { sim.tidy(); return 'Everything is in its place'; },
   'zoom in': ({ zoomBy }) => (zoomBy(1) ? 'Closer' : 'No closer than this'),
   'zoom out': ({ zoomBy }) => (zoomBy(-1) ? 'Further away' : 'No further than this'),
-  pause({ sim, strip, sending }) {
-    sending(); sim.pause(true);
-    strip.actions([{ label: 'Go on', fn() { sim.pause(false); strip.actions([]); } }]);
+  pause({ sim, strip, buttons }) {
+    sim.pause(true);
+    strip.actions([{ label: 'Go on', fn() { sim.pause(false); buttons(); } }]);
     return 'Paused';
   },
 };
@@ -82,21 +82,20 @@ export function lateShow(show, fail) {
 }
 
 /**
- * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, others: import('../travel/record.js').Cat[], date: Date, reel: object[]}, counted: (event: string) => void}} app
- *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is, and in reel the seconds around it. counted: for the owner's counts
+ * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, buttons: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, others: import('../travel/record.js').Cat[], date: Date, reel: object[]}, counted: (event: string) => void}} app
+ *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. buttons: shows again those that are due under the log. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is, and in reel the seconds around it. counted: for the owner's counts
  */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
   const take = (cat) => { if (pack(cat) !== pack(mine)) { Object.assign(mine, cat); app.changed(); } };
   const show = lateShow(strip.show, strip.answer);
-  let offered = false;                                 // whether the button under the log is this one
+  let offered = null;                                  // that button
   /** Under the log, when no other button is there: a passport for a cat worth keeping that has none. */
   function offer() {
-    if (app.sim.paused || (!offered && !strip.free())) return;
-    const wanted = offerPassport(desk.own(), day);
-    if (wanted) { strip.actions([{ label: `Save a passport for ${mine.name}`, fn: () => desk.run('save'), quiet: true }]); markOffered(keep, mine.id, day); }
-    else if (offered) strip.actions([]);
-    offered = wanted;
+    const there = offered?.isConnected;
+    if (app.sim.paused || (!there && !strip.free())) return;
+    if (offerPassport(desk.own(), day)) { offered = strip.actions([{ label: `Save a passport for ${mine.name}`, fn: () => desk.run('save'), quiet: true }]); markOffered(keep, mine.id, day); }
+    else if (there) strip.actions([]);
   }
   const desk = {
     /** Where codes and links lead: the copy of the game this page came from. */
