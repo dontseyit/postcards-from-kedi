@@ -1,4 +1,4 @@
-// The whole loop in a real browser: two phones, each with its own storage. Keep a kitten, name it, send it, see it on the
+// The whole loop in a real browser: two phones, each with its own storage. Make a cat, name it, send it, see it on the
 // other phone. node tests/tools/loop.mjs, or one part of it: node tests/tools/loop.mjs gardens. The Mac's own QR reader reads the codes from pictures of the screen. Pictures go
 // to shots/.
 
@@ -49,10 +49,11 @@ const stored = async (p) => unpack((await p.evaluate(`${STORED}[0].code`))).cat;
 
 async function twoPhones() {
   const [one, two] = await Promise.all([browser.page({ before: HANDS }), browser.page({ before: HANDS })]);
-  await one.go(`${next}#${pack(BONCUK)}`); await one.until(`${BUTTON} === 'Keep this kitten'`, 15);
+  await one.go(`${next}#${pack(BONCUK)}`); await one.until(`${BUTTON} === 'Make it your cat'`, 15);
   await one.tap('[data-act] button');
-  check('keeping the kitten opens Cat', await one.until(`${OPEN} === 'cat'`, 5));
+  check('the first step opens', await one.until(`${OPEN} === 'look'`, 5));
   check('a kitten starts as Kedi', (await one.evaluate(`document.querySelector('.field input').value`)) === 'Kedi');
+  await tapOn(one, 'Next: its nature'); await one.until(`${OPEN} === 'nature'`, 3); await tapOn(one, 'Let Kedi into the garden'); await one.until(`${PAGE}.hidden && ${WORDS}`, 3); await word(one, 'Cat');
 
   await write(one, '.field input', 'Simit');
   check('the name is on the strip at once', (await one.evaluate(READY)) === 'Simit' && (await stored(one)).name === 'Simit');
@@ -379,6 +380,105 @@ async function reel() {
   await alone.close();
 }
 
+/** Tap the button that says this, on the strip. */
+async function tapOn(p, text) {
+  const mark = `(() => { document.querySelector('[data-tap]')?.removeAttribute('data-tap'); const b = [...document.querySelectorAll('[data-strip] button')].find((e) => e.offsetParent && e.textContent === ${JSON.stringify(text)}); b?.setAttribute('data-tap', ''); return !!b; })()`;
+  if (!await p.until(mark, 5)) throw new Error(`No button says ${text}`);
+  await p.tap('[data-tap]');
+}
+/** Somebody who has never been here: what this is, a cat of their own, and only then the garden. */
+async function newcomer() {
+  const TITLE = `[document.querySelector('[data-name]').textContent, document.querySelector('[data-clock]').textContent].join(' ').trim()`, BUTTONS = `[...document.querySelectorAll('[data-act] button, .page .act button')].filter((b) => b.offsetParent).map((b) => b.textContent).join()`;
+  const LEAD = `document.querySelector('[data-act]:not([hidden]) .lead')?.textContent`, NO_SHEET = `!document.querySelector('.sheet') && getComputedStyle(document.querySelector('[data-strip]')).visibility === 'visible'`, THREE = 'Make it your cat,What is this?,I already have a cat';
+  const FIRST = `{ const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (!globalThis.first && this.canvas.matches?.('[data-world]')) globalThis.first = getComputedStyle(document.querySelector('[data-strip]')).visibility; return draw.apply(this, a); }; }`;
+  const WELCOME = 'Postcards from Kedi', ONE = 'Make your cat 1 of 2', TWO = 'Make your cat 2 of 2', is = (p, title) => p.until(`${TITLE} === '${title}' && !${PAGE}.hidden`, 8), cats = (p) => p.evaluate(`${STORED}?.length ?? 0`).catch(() => 0);
+  const ahead = (p, seconds) => p.evaluate(`for (let k = 0; k < ${seconds * 10}; k++) kedi.sim.update(0.1)`), done = async (p, name) => { check(`newcomer, ${name}: no page error`, !p.errors.length, p.errors.join('\n')); await p.close(); };
+  const look = ({ coat, markings, light, outline, pattern, parts }) => JSON.stringify([coat, markings, light, outline, pattern, parts]), here = (p) => p.evaluate('kedi.arrival.mine'), colour = async (p, n) => { await p.tap('.tabs label[title=Colours]'); await p.tap(`.palette label:nth-child(${n + 1})`); };
+  const alone = async (more = {}) => { const p = await browser.page(more); await p.go(next); await is(p, WELCOME); return p; }, make = async (p, button = 'Make your cat') => { await tapOn(p, button); await is(p, ONE); };
+
+  async function fromTheStart() {
+    const p = await alone({ before: `${HANDS}\n${FIRST}` });
+    check('newcomer: the garden comes first, without the paper', (await p.evaluate('globalThis.first')) === 'hidden', await p.evaluate('globalThis.first'));
+    check('newcomer: then the welcome, by itself', (await p.evaluate(TITLE)) === WELCOME && (await p.evaluate(BUTTONS)) === 'Make your cat,I already have a cat' && !await p.evaluate(WORDS), await p.evaluate(BUTTONS));
+    check('newcomer: nothing is mine yet', (await cats(p)) === 0);
+    await make(p); let cat = await stored(p);
+    check('make: it is stored at once, the white Kedi', (await cats(p)) === 1 && look(cat) === look(KEDI) && cat.name === 'Kedi', JSON.stringify(cat));
+    await write(p, '.who input', 'Simit'); check('make: a name, and the paper keeps its title', (await stored(p)).name === 'Simit' && (await p.evaluate(TITLE)) === ONE, await p.evaluate(TITLE));
+    await p.press('Enter'); await colour(p, 30); cat = await stored(p);
+    check('make: a colour, stored and in the garden', cat.coat === 30 && (await here(p)).coat === 30, cat.coat);
+    await sleep(150); await p.shot('shots/newcomer-look.png');
+    await tapOn(p, 'Surprise me'); const chance = await stored(p);
+    check('make: "Surprise me" gives another look and leaves the name', look(chance) !== look(cat) && chance.name === 'Simit' && look(await here(p)) === look(chance));
+    await tapOn(p, 'Undo'); check('make: Undo brings the one before back, exactly', pack(await stored(p)) === pack(cat) && look(await here(p)) === look(cat));
+    await tapOn(p, 'Next: its nature'); check('make: then its nature', await is(p, TWO));
+    await p.evaluate(`document.querySelector('[name=bold]').focus()`); await p.press('End'); await p.evaluate(`(() => { const s = document.querySelector('.line select'); s.selectedIndex = 6; s.dispatchEvent(new Event('change')); })()`);
+    cat = await stored(p); check('make: a trait and a habit', cat.traits.bold === 7 && cat.habit === 6, JSON.stringify([cat.traits, cat.habit]));
+    await sleep(150); await p.shot('shots/newcomer-nature.png');
+    await tapOn(p, 'Back to its looks'); check('make: back to its looks, with its name', await is(p, ONE) && (await p.evaluate(`document.querySelector('.who input').value`)) === 'Simit');
+    await tapOn(p, 'Next: its nature'); await is(p, TWO); await tapOn(p, 'Let Simit into the garden');
+    check('make: in the garden, with its name and the words', await p.until(`${PAGE}.hidden && ${NO_SHEET} && ${WORDS} && ${READY} === 'Simit'`, 3) && (await p.evaluate(LOG)).endsWith('Simit is yours'), await p.evaluate(LOG));
+    await sleep(200); await p.shot('shots/newcomer-garden.png');
+    await p.reload(); await p.until(READY); await sleep(600);
+    check('opened again: an owner, and no welcome', await p.evaluate(`kedi.arrival.owner && ${PAGE}.hidden && ${NO_SHEET} && ${WORDS}`) && pack(await here(p)) === pack(cat));
+    await done(p, 'from the start');
+  }
+  async function afterAScan() {
+    const p = await browser.page(), text = (cat, more) => `${cat.name} is a friend's cat, here on a visit. The kitten ${more}can be yours.`; await p.go(`${next}#${pack(BONCUK)}`); await p.until(READY); await sleep(500);
+    check('after a scan: the cats, and nothing in front of them', await p.evaluate(`${NO_SHEET} && ${PAGE}.hidden && !(${BUTTON})`)); await ahead(p, 15);
+    check('once they have met: who that is, and what one can do', await p.until(`${BUTTONS} === '${THREE}'`, 3) && (await p.evaluate(LEAD)) === text(BONCUK, 'takes after it, and '), `${await p.evaluate(LEAD)} ${await p.evaluate(BUTTONS)}`);
+    await sleep(200); await p.shot('shots/newcomer-scanned.png');
+    await tapOn(p, 'What is this?'); check('what is this: the welcome, and a way back', await is(p, WELCOME) && (await p.evaluate(BUTTONS)) === 'Make your cat,Back to the garden', await p.evaluate(BUTTONS));
+    await tapOn(p, 'Back to the garden'); check('and back', await p.until(`${NO_SHEET} && ${BUTTONS} === '${THREE}'`, 2));
+    await tapOn(p, 'I already have a cat'); check('bring: a sheet too', await is(p, 'Bring your cat')); await tapOn(p, 'Back'); check('bring: back to the strip', await p.until(`${NO_SHEET} && ${BUTTONS} === '${THREE}'`, 2));
+    await make(p, 'Make it your cat'); const looksOf = [];
+    for (let k = 0; k < 8; k++) { await tapOn(p, 'Surprise me'); looksOf.push(await stored(p)); }
+    check('a surprise still takes after the visitor', looksOf.every((c) => (c.coat === BONCUK.coat || c.markings === BONCUK.markings) && c.parents[0] === BONCUK.id % 2 ** 24) && new Set(looksOf.map(look)).size > 4, looksOf.map(look).join());
+    await done(p, 'after a scan');
+    const q = await browser.page(); await q.go(`${next}#${pack(BONCUK)}`); await q.until(READY); await ahead(q, 15); await q.until(LEAD, 3); await q.evaluate(`location.hash = '${pack(DUMAN)}'`); await sleep(500); await q.until(READY); await ahead(q, 15);
+    check('a second friend: the kitten is still the first one\'s', await q.until(`${LEAD} === ${JSON.stringify(text(DUMAN, ''))}`, 3), await q.evaluate(LEAD)); await done(q, 'two friends');
+  }
+  async function byKeys() {
+    const p = await alone(), to = async (name) => { for (let k = 0; k < 60; k++) { await p.press('Tab'); if ((await p.evaluate(`(document.activeElement.getAttribute('aria-label') || document.activeElement.name || document.activeElement.textContent).trim()`)) === name) return true; } return false; };
+    const way = [await to('Make your cat') && await p.press('Enter') || await is(p, ONE), await to('Surprise me') && await p.press('Enter') || look(await stored(p)) !== look(KEDI), await to('Next: its nature') && await p.press('Enter') || await is(p, TWO), await to('bold')];
+    const bold = (await stored(p)).traits.bold; await p.press(bold > 3 ? 'ArrowLeft' : 'ArrowRight'); way.push((await stored(p)).traits.bold !== bold, await to('Let Kedi into the garden') && await p.press('Enter') || await p.until(`${PAGE}.hidden && ${WORDS}`, 3));
+    check('with the keyboard alone, from the first button to the garden', way.every(Boolean), way.join()); await done(p, 'by keys');
+  }
+  async function brokenOff() {
+    const p = await alone(); await make(p); await colour(p, 30); await p.reload(); await p.until(READY); await sleep(600);
+    check('closed in the middle: it is mine, with its colour, in the garden', await p.evaluate(`kedi.arrival.owner && kedi.arrival.mine.coat === 30 && ${NO_SHEET} && ${PAGE}.hidden && ${WORDS}`)); await done(p, 'broken off');
+    const q = await alone(); await make(q); await colour(q, 30); await q.evaluate(`location.hash = '${pack(BONCUK)}'`);
+    check('a code scanned while making it: a visit, and nothing drawn is lost', await q.until(`globalThis.kedi?.arrival.guests.length === 1 && kedi.arrival.owner && kedi.arrival.mine.coat === 30`, 5) && (await cats(q)) === 1); await done(q, 'scanned while making');
+    const r = await alone(); await r.evaluate(`location.hash = '${pack(BONCUK)}'`);
+    check('a code scanned at the welcome: the cats first, and a kitten that takes after the visitor', await r.until(`globalThis.kedi?.arrival.news === 'visit' && kedi.arrival.mine.parents?.[0] === ${BONCUK.id % 2 ** 24} && ${NO_SHEET}`, 5) && (await cats(r)) === 0); await done(r, 'scanned at the welcome');
+    const one = await alone(), two = await browser.page({ beside: one }); await two.go(next); await is(two, WELCOME); await make(one); await colour(one, 30); await make(two);
+    check('two tabs: one cat, as it was drawn', (await cats(two)) === 1 && (await stored(two)).coat === 30 && await two.until(`kedi.arrival.mine.coat === 30`, 2)); await done(one, 'two tabs');
+  }
+  async function notLoaded() {
+    await Promise.all(['startpages', 'desk'].map(async (file) => {
+      const p = await browser.page(); await p.s('Network.setBlockedURLs', { urls: [`*/${file}.js*`] }); await p.go(next);
+      check(`${file}.js does not load: the paper comes and says so, with its buttons`, await p.until(`${ANSWER} === 'Could not load this. Try again later' && ${NO_SHEET} && ${BUTTONS} === '${THREE}'`, 8), `${await p.evaluate(ANSWER)} ${await p.evaluate(BUTTONS)}`);
+      await sleep(200); await p.shot(`shots/newcomer-no-${file}.png`); await tapOn(p, 'Make it your cat');
+      check(`${file}.js does not load: the cat is mine all the same, and the words are there`, await p.until(`${WORDS} && ${NO_SHEET} && ${ANSWER} === 'Could not load this. Try again later'`, 5) && (await cats(p)) === 1); await done(p, `without ${file}.js`);
+    }));
+  }
+  async function noStorage() {
+    const p = await browser.page({ before: NO_STORAGE }); await p.go(next); await p.until(READY); await sleep(600);
+    check('storage is off: no welcome by itself, and it says why', await p.evaluate(`${NO_SHEET} && ${BUTTONS} === '${THREE}'`) && (await p.evaluate(LOG)).includes(NOT_KEPT), await p.evaluate(LOG)); await p.evaluate(`document.querySelector('[data-log]').replaceChildren()`);
+    await tapOn(p, 'What is this?'); await is(p, WELCOME); await tapOn(p, 'Make your cat');
+    check('storage is off: it says so again, and the buttons stay', await p.until(`${NO_SHEET} && ${PAGE}.hidden && ${BUTTONS} === '${THREE}'`, 3) && (await p.evaluate(LOG)) === NOT_KEPT, await p.evaluate(LOG)); await done(p, 'no storage');
+    const q = await browser.page(); await q.go(`${next}#${pack(KEDI).slice(0, 50)}`); await q.until(READY); await sleep(600);
+    check('a code that can\'t be read: the strip says so, and has the buttons', await q.evaluate(`${NO_SHEET} && ${BUTTONS} === '${THREE}'`) && (await q.evaluate(LOG)).includes('This code could not be read.') && !await q.evaluate(LEAD), await q.evaluate(LOG)); await done(q, 'unread');
+  }
+  async function already() {
+    const p = await alone(); await tapOn(p, 'I already have a cat'); check('I already have a cat: a sheet', await is(p, 'Bring your cat')); await sleep(150); await p.shot('shots/newcomer-bring.png');
+    await tapOn(p, 'Back'); check('bring: back to the welcome', await is(p, WELCOME)); await tapOn(p, 'I already have a cat'); await is(p, 'Bring your cat');
+    await write(p, '.bring input', `my cat ${browser.url}#${pack(DUMAN, PASSPORT, { bond: 40, gifts: [0, 0, 0, 0, 0, 0] })}`); await p.press('Enter');
+    check('bring: a passport asks', await p.until(`${NO_SHEET} && ${BUTTON} === 'Yes, this is my cat'`, 5)); await tapOn(p, 'Yes, this is my cat');
+    check('bring: and is there, with the words', await p.until(`globalThis.kedi?.arrival.owner && ${READY} === 'Duman' && ${WORDS}`, 5)); await done(p, 'already');
+  }
+  await Promise.all([fromTheStart, afterAScan, byKeys, brokenOff, notLoaded, noStorage, already].map((part) => part()));
+}
+
 const cleared = `location.hash === '' && globalThis.kedi`;
 /** Save a passport, lose everything, and bring the cat back. */
 async function lostAndFound() {
@@ -420,15 +520,15 @@ async function lostAndFound() {
   await p.tap('.page .quiet');
   check('"Keep them" keeps them', await p.until(`${PAGE}.hidden`, 2) && (await p.evaluate(`${STORED}.length`)) === 2);
   await type(p, 'forget everything'); await p.until(`${OPEN} === 'forget everything'`, 3); await p.tap('.page .act button');
-  check('forgotten: a newcomer again', await p.until(`${BUTTON} === 'Keep this kitten' && !kedi.arrival.owner`, 5));
+  check('forgotten: a newcomer again', await p.until(`${OPEN} === 'welcome' && !kedi.arrival.owner`, 5));
   check('forgotten: the old gardens too, and nothing that is not ours', await p.evaluate(`localStorage.getItem('garden-cat:index') === null && localStorage.getItem('other') === 'mine' && !localStorage.getItem('kedi:me')`));
 
-  await p.tap('[data-act] .quiet'); await p.until(`${OPEN} === 'bring'`, 5); await sleep(150); await p.shot('shots/loop-bring.png');
+  await tapOn(p, 'I already have a cat'); await p.until(`${OPEN} === 'bring'`, 5); await sleep(150); await p.shot('shots/loop-bring.png');
   await write(p, '.bring input', 'where is my cat'); await p.press('Enter');
   check('bring: a text with no cat', await p.until(`${ANSWER} === 'There is no cat in this text'`, 2));
   await p.tap('.page .tag');
-  check('bring: Back brings the kitten back', await p.until(`${PAGE}.hidden && ${BUTTON} === 'Keep this kitten'`, 2));
-  await p.tap('[data-act] .quiet'); await p.until(`${OPEN} === 'bring'`, 5);
+  check('bring: Back leads to the welcome', await p.until(`${OPEN} === 'welcome'`, 2));
+  await tapOn(p, 'I already have a cat'); await p.until(`${OPEN} === 'bring'`, 5);
   const digits = pack(kept, PASSPORT, life);
   await write(p, '.bring input', `my cat 😺 ${browser.url}#${digits} keep it`); await p.press('Enter');
   check('bring: a passport in a message asks', await p.until(`${BUTTON} === 'Yes, this is my cat' && ${READY} === 'Simit'`, 5), await p.evaluate(LOG));
@@ -980,6 +1080,6 @@ async function sizes() {
   }));
 }
 
-const only = process.argv[2], parts = [twoPhones, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, pieces, oldPlayers, friends, postcard, reel, film, kittens, family, sizes].filter((part) => !only || part.name === only);
+const only = process.argv[2], parts = [twoPhones, newcomer, trouble, drawing, otherTab, twoTabs, lostAndFound, things, hand, slept, comeBack, gardens, building, pieces, oldPlayers, friends, postcard, reel, film, kittens, family, sizes].filter((part) => !only || part.name === only);
 try { await Promise.all(parts.map((part) => part().then(() => ([twoPhones, lostAndFound, postcard].includes(part) ? readCodes() : null)))); } finally { await browser.close(); }
 end();

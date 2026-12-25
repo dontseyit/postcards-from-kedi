@@ -43,7 +43,7 @@ export function visitorsPage({ keep, strip, mine }) {
 export const findCode = (text) => (text.match(/(?<!\d)\d{41,170}(?!\d)/g) ?? []).find((digits) => unpack(digits)) ?? null;
 
 /** Paste a link: it opens as if it had been scanned. */
-export function bringPage({ keep, strip }, desk) {
+export function bringPage({ keep, strip, alone }, desk) {
   const field = el('input', { 'aria-label': "Paste a cat's link", placeholder: "Paste a cat's link", autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
   function bring(e) {
     e.preventDefault();
@@ -55,7 +55,7 @@ export function bringPage({ keep, strip }, desk) {
   return [
     el('form', { className: 'bring', onsubmit: bring }, field, el('div', { className: 'act' }, el('button', { textContent: 'Bring' }))),
     note('Or scan its passport with your camera.'),
-    ...(keep.me().cats.length ? [] : [button('Back', () => desk.run('today'), 'tag')]),
+    ...(keep.me().cats.length ? [] : [button('Back', () => desk.run(alone ? 'welcome' : 'today'), 'tag')]),
   ];
 }
 

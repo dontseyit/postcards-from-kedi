@@ -30,15 +30,13 @@ async function visit(cat, [width, height, dpr]) {
   await p.shot(`shots/page-${SAMPLES.indexOf(cat)}-${width}.png`);
   await p.reload(); await p.until(READY);
   check(`${at}: the same two after a reload`, ids.split(',').length === 2 && ids === await p.evaluate(IDS), ids);
-  check(`${at}: "Keep this kitten" within 15 s`, await p.until(`${BUTTON} === 'Keep this kitten'`, 15), await p.evaluate(LOG));
+  check(`${at}: "Make it your cat" within 15 s`, await p.until(`${BUTTON} === 'Make it your cat'`, 15), await p.evaluate(LOG));
   await sleep(400);
   await p.shot(`shots/page-${SAMPLES.indexOf(cat)}-${width}-met.png`);
   const free = await p.evaluate(`(() => { const r = document.querySelector('[data-strip]').getBoundingClientRect(); return r.top > 0 ? [innerWidth, r.top] : [r.left, innerHeight]; })()`);
   check(`${at}: room for two cats three tiles apart`, Math.min(...free) >= 4 * 48, free.join(' × '));
   await p.press('Tab'); await p.press('Enter');
-  check(`${at}: kept with the keyboard`, await p.until(`!${BUTTON} && ${LOG}.includes('Kept')`, 3), await p.evaluate(LOG));
-  await sleep(300);
-  await p.shot(`shots/page-${SAMPLES.indexOf(cat)}-${width}-kept.png`);
+  check(`${at}: with the keyboard it is mine, and the first step opens`, await p.until(`!${BUTTON} && !${PAGE}.hidden && ${PAGE}.getAttribute('aria-label') === 'look' && localStorage.getItem('kedi:me')`, 5), await p.evaluate(LOG));
   await p.reload(); await p.until(READY);
   check(`${at}: an owned cat after a reload`, await p.evaluate('kedi.arrival.owner') && ids === await p.evaluate(IDS));
   check(`${at}: no page error`, !p.errors.length, p.errors.join('\n'));
@@ -66,15 +64,15 @@ async function blocked() {
   check('blocked storage: it says so', (await p.evaluate(LOG)).includes(NOT_KEPT), await p.evaluate(LOG));
   check('blocked storage: the link stays in the address', (await p.evaluate('location.hash')) === `#${digits}`);
   await p.until(BUTTON, 15); await p.evaluate(`document.querySelector('[data-act] button').click()`);
-  check('blocked storage: the button stays', (await p.evaluate(BUTTON)) === 'Keep this kitten');
+  check('blocked storage: it says so again, and the button stays', (await p.evaluate(BUTTON)) === 'Make it your cat' && (await p.evaluate(LOG)).endsWith(NOT_KEPT), await p.evaluate(LOG));
   check('blocked storage: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
 }
 
 async function fullLater() {
   const p = await browser.page({ before: FULL_LATER });
-  await p.go(next); await p.until(BUTTON); await p.evaluate(`document.querySelector('[data-act] button').click()`);
-  await p.until(`${LOG}.includes('Kept')`, 3); await p.evaluate(`localStorage.setItem('full', '1')`);
+  await p.go(next); await p.until(`${PAGE}.querySelector('.ways')`, 5); await p.evaluate(`${PAGE}.querySelector('.act button').click()`);
+  await p.until(`localStorage.getItem('kedi:me')`, 3); await p.evaluate(`localStorage.setItem('full', '1')`);
   await p.go(`${next}#${pack(SAMPLES[1])}`);
   check('an owner with full storage: the visitor comes', await p.until(`${READY} === '${SAMPLES[1].name}'`, 5) && await p.evaluate('kedi.arrival.owner && !kedi.arrival.saved'), await p.evaluate(LOG));
   check('an owner with full storage: not told their cat is lost', !(await p.evaluate(LOG)).includes(NOT_KEPT), await p.evaluate(LOG));
@@ -153,7 +151,9 @@ const SHEET = `(() => {
   page.scrollTop = 0; return { ...found, away: away.join() };
 })()`;
 const SHEETS = [[320, 568, 2], [390, 844, 3], [852, 340, 3], [900, 500, 1], [1280, 800, 1]];
-function lies(at, seen, width) {
+const ARRIVED = `(() => { const me = kedi.sim.state.cats[0], s = kedi.scene.seen(); return me.x >= s.x && me.x <= s.x + s.w && me.y >= s.y && me.y <= s.y + s.h; })()`;   // the camera glides there
+async function lies(at, p, width) {
+  await p.until(ARRIVED, 2); const seen = await p.evaluate(SHEET);
   check(`${at}: the red button is in sight, everything is in reach, nothing is cut or too wide`, seen.red && !seen.away && !seen.cut && seen.over <= 0, JSON.stringify(seen));
   check(`${at}: at least 130px of garden, and my cat is in it`, Math.max(seen.top, seen.left) >= 130 && seen.cat, JSON.stringify(seen));
   if (width >= 900) check(`${at}: in the middle`, Math.abs(seen.left - seen.right) <= 1 && seen.wide === 460, JSON.stringify(seen));
@@ -168,7 +168,7 @@ async function start() {
     check(`${at}: it has a title, and neither time, prompt nor words`, (await p.evaluate(HEAD)) === 'Postcards from Kedi,,false,false', await p.evaluate(HEAD));
     check(`${at}: three things to do, and the way back`, (await p.evaluate(`[...${PAGE}.querySelectorAll('.ways b, button')].map((e) => e.textContent).join()`)) === 'Make your cat,Give it a garden,Send it to a friend,Back to the garden', await p.evaluate(`${PAGE}.textContent`));
     check(`${at}: a screen reader hears what it is`, await p.until(`${STATUS} === 'Postcards from Kedi'`, 2), await p.evaluate(STATUS));
-    await p.evaluate(`document.activeElement.blur()`); await sleep(1500); lies(at, await p.evaluate(SHEET), width); await p.shot(`shots/start-welcome-${width}.png`);
+    await p.evaluate(`document.activeElement.blur()`); await sleep(1500); await lies(at, p, width); await p.shot(`shots/start-welcome-${width}.png`);
     await p.evaluate(`kedi.strip.answer('Said on the paper')`);
     check(`${at}: an answer comes and goes`, (await p.evaluate(`(() => { const r = document.querySelector('[data-answer]').getBoundingClientRect(); return r.height > 0 && r.bottom <= innerHeight; })()`)) && await p.until(`document.querySelector('[data-prompt]').hidden`, 5));
     await p.tap(`.page .act button`);
@@ -176,6 +176,19 @@ async function start() {
     await go(); await p.press('Escape');
     check(`${at}: Escape too, and the focus stays on the strip`, await p.until(`${PAGE}.hidden && ${WORDS} && document.activeElement.matches('[data-name]')`, 2), await p.evaluate(FOCUS));
     check(`${at}: no page error`, !p.errors.length, p.errors.join('\n')); await p.close();
+  }));
+  await Promise.all(SHEETS.map(async ([width, height, dpr]) => {
+    const p = await browser.page({ width, height, dpr }), title = (text) => p.until(`document.querySelector('[data-name]').textContent + document.querySelector('[data-clock]').textContent === '${text}'`, 8), press = () => p.evaluate(`${PAGE}.querySelector('.act button').click()`), name = `document.querySelector('.who input')`;
+    await p.go(next); await title('Postcards from Kedi'); await sleep(400); await lies(`first welcome at ${width}×${height}`, p, width); await p.shot(`shots/start-first-${width}.png`);
+    await press(); await title('Make your cat1 of 2'); await p.evaluate(`${name}.focus(); ${name}.select()`); await p.type('WWWWWWWWWWWW'); const keys = Math.round(height * 0.4);
+    if (width < 900) {
+      const seen = await p.evaluate(`(() => { Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight - ${keys} }); visualViewport.dispatchEvent(new Event('resize')); const r = ${name}.getBoundingClientRect(), size = parseFloat(getComputedStyle(${name}).fontSize); return [r.top, r.bottom, size]; })()`);
+      check(`name at ${width}×${height}: with the phone's keyboard open it is in sight, in letters iOS leaves alone`, seen[0] >= 0 && seen[1] <= height - keys && seen[2] >= 16, seen.join());
+      await p.evaluate(`Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight }); visualViewport.dispatchEvent(new Event('resize'))`);
+    }
+    await p.evaluate('document.activeElement.blur()'); await sleep(1200); await lies(`look at ${width}×${height}`, p, width); await p.shot(`shots/start-look-${width}.png`);
+    await press(); await title('Make your cat2 of 2'); await sleep(1200); await lies(`nature at ${width}×${height}`, p, width); await p.shot(`shots/start-nature-${width}.png`);
+    check(`start at ${width}×${height}: no page error`, !p.errors.length, p.errors.join('\n')); await p.close();
   }));
 }
 
@@ -331,7 +344,7 @@ async function keyboard() {
 async function badFrame(n) {
   const p = await browser.page({ before: FAULT.replace('FAULT_AT', n) });
   await p.go(`${next}#${pack(SAMPLES[1])}`);
-  check(`a bad frame (drawing ${n}): the visit goes on`, await p.until(`${BUTTON} === 'Keep this kitten' && document.querySelector('link[href$="css/fonts.css"]')`, 15), p.errors.join('\n'));
+  check(`a bad frame (drawing ${n}): the visit goes on`, await p.until(`${BUTTON} === 'Make it your cat' && document.querySelector('link[href$="css/fonts.css"]')`, 15), p.errors.join('\n'));
   check(`a bad frame (drawing ${n}): it is reported once`, p.errors.length === 1 && p.errors[0].includes('one bad frame'), p.errors.join('\n'));
   await p.close();
 }
@@ -349,7 +362,7 @@ async function others() {
   const p = await browser.page();
   await p.go(`${next}#${pack(SAMPLES[0]).slice(0, 50)}`); await p.until(READY);
   check('a cut link: a kitten and a line', (await p.evaluate(LOG)).includes('This code could not be read.') && (await p.evaluate(IDS)).split(',').length === 1, await p.evaluate(LOG));
-  check('a cut link: the kitten can be kept at once', (await p.evaluate(BUTTON)) === 'Keep this kitten');
+  check('a cut link: the kitten can be mine at once', (await p.evaluate(BUTTON)) === 'Make it your cat');
   await p.evaluate(`location.hash = '${pack(SAMPLES[4])}'`);
   check('another link in the same tab opens', await p.until(`${READY} === '${SAMPLES[4].name}'`, 5), await p.evaluate(LOG).catch(String));
   check('links in one tab: no page error', !p.errors.length, p.errors.join('\n'));

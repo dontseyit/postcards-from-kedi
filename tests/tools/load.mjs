@@ -7,7 +7,7 @@ import { SAMPLES } from '../samples.js';
 import { owning } from './strip.mjs';
 
 const RUNS = Number(process.argv[2]) || 5, SLOW_4G = { rtt: 150, down: 1.6, up: 0.75 }, CPU = 4;
-const LIMIT = { cat: 1600, files: 40, kb: 120, frame: 5, step: 0.5, code: 200 };
+const LIMIT = { cat: 1600, welcome: 3000, files: 40, kb: 120, frame: 5, step: 0.5, code: 200 };
 /** Notes when the frame that first holds the drawn garden is on screen, in ms since this page's own start. */
 const HOOK = `(() => {
   const draw = CanvasRenderingContext2D.prototype.drawImage;
@@ -15,6 +15,12 @@ const HOOK = `(() => {
     if (!window.drawn && this.canvas.matches?.('[data-world]')) { window.drawn = true; requestAnimationFrame(() => setTimeout(() => { window.shown = Date.now(); })); }
     return draw.apply(this, a);
   };
+})()`;
+/** Notes when the welcome is on screen: its page is there, with its styles, and the paper can be seen. */
+const WELCOME = `(() => {
+  const look = () => { const paper = document.querySelector('.sheet'), way = document.querySelector('.ways b');
+    if (way?.offsetParent && document.querySelector('link[href$="css/pages.css"]')?.sheet && getComputedStyle(paper).visibility === 'visible' && !paper.closest('.away')) setTimeout(() => { window.shown = Date.now(); }); else requestAnimationFrame(look); };
+  look();
 })()`;
 const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
@@ -36,6 +42,18 @@ async function load() {
     await p.close();
   }
   return { ms: middle(runs.map((r) => r.ms)), all: runs.map((r) => r.ms), files: middle(runs.map((r) => r.files)), kb: middle(runs.map((r) => r.kb)) };
+}
+
+/** A newcomer without a link: from the start to the welcome, which comes with the pages. */
+async function welcome() {
+  const runs = [];
+  for (let k = 0; k < RUNS; k++) {
+    const p = await browser.page({ cpu: CPU, net: SLOW_4G, before: WELCOME }), start = Date.now();
+    await p.go(browser.url); const shown = await p.until('window.shown', 20);
+    if (!shown) throw new Error(`No welcome: ${p.errors.join('\n')}`);
+    runs.push(shown - start); await p.close();
+  }
+  return middle(runs);
 }
 
 async function cost() {
@@ -77,9 +95,10 @@ async function send() {
 }
 
 try {
-  const now = await load(), c = await cost(), code = await send();
+  const now = await load(), hello = await welcome(), c = await cost(), code = await send();
   console.log(`cat on screen, each run: ${now.all.join(' ')} ms`);
   row('cat on screen, slow 4G', now.ms, LIMIT.cat, 'ms');
+  row('the welcome on screen, slow 4G', hello, LIMIT.welcome, 'ms');
   row('files before the cat', now.files, LIMIT.files, 'files');
   row('size before the cat', now.kb, LIMIT.kb, 'KB');
   row(`one step with ${c.cats} cats`, c.step, LIMIT.step, 'ms');

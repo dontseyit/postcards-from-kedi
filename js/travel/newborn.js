@@ -44,3 +44,11 @@ export function firstKedi(rnd, day) {
   const { coat, markings, light, outline } = COATS[0];
   return { ...newborn(rnd, day), coat, markings, light, outline, pattern: 0 };
 }
+
+/** Another look than a cat has now, as a new kitten could have it. @param {import('./record.js').Cat|null} visitor whom it takes after */
+export function chanceLook(rnd, visitor, now) {
+  for (;;) {
+    const { coat, markings, light, outline, pattern, parts } = newborn(rnd, 0, visitor), look = { coat, markings, light, outline, pattern, parts };
+    if (looks({ ...now, ...look }) !== looks(now)) return look;
+  }
+}

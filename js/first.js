@@ -4,7 +4,7 @@
 import { line, GIFT_NAMES } from './content/lines.js';
 import { cellsFor } from './world/query.js';
 import { BOND, AWAY } from './mind/tuning.js';
-import { dayOf, pack, shownName } from './travel/record.js';
+import { asParent, dayOf, pack, shownName } from './travel/record.js';
 import { openStorage, createKeep, WORLDS } from './keep/store.js';
 import { arrive, keepKitten } from './keep/arrive.js';
 import { adopt, story, befriend, isHere, leave, warm, keepGift, take, ROOM } from './keep/mine.js';
@@ -14,7 +14,7 @@ import { createSim } from './sim/sim.js';
 import { createScene } from './render/scene.js';
 import { createStrip } from './ui/strip.js';
 
-const NOT_KEPT = "This browser won't keep your cat after you leave.", UNREAD = 'This code could not be read.', OTHER_TAB = 'This garden was changed in another tab', FULL = `There is room for ${ROOM} cats.`;
+const LATER = 'Could not load this. Try again later', NOT_KEPT = "This browser won't keep your cat after you leave.", UNREAD = 'This code could not be read.', OTHER_TAB = 'This garden was changed in another tab', FULL = `There is room for ${ROOM} cats.`;
 const SAY_GAP = 5000;   // ms between two lines about what the cats do
 
 const debug = new URLSearchParams(location.search), clock = () => Date.now() + (debug.has('debug') ? Number(debug.get('ahead')) || 0 : 0) * 3600e3;   // ?debug&ahead=9: nine hours later, for the checks
@@ -49,6 +49,7 @@ const over = staged && new Promise((done) => { sim.on('over', done); });   // af
 const ground = document.querySelector('[data-garden]'), paper = document.querySelector('[data-strip]');
 const scene = createScene(ground.querySelector('canvas'), world, { day, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
 const strip = createStrip(paper, clock);
+const alone = !owner && !asked && !visitor && !news && saved;   // a newcomer with nobody to meet: once the garden is there, the welcome comes by itself
 let zoom = meeting || asked || !owner ? 'arrival' : 'home';
 
 /** For the owner's five counts. Not a word of it before the first frame, and if it can't be loaded nobody notices. */
@@ -61,7 +62,7 @@ const cleanAddress = () => history.replaceState(null, '', location.pathname + lo
 let deskIsHere;
 const desk = new Promise((done) => { deskIsHere = done; });
 /** Run a word. What is tapped before the pages have loaded waits for them. */
-const run = (text) => desk.then(({ run: act }) => act(text), () => strip.answer('Could not load this. Try again later'));
+const run = (text) => desk.then(({ run: act }) => act(text), () => strip.answer(LATER));
 
 /** The words at the foot of the strip, and my cat's name at its head: from here on the page is mine. */
 function begin() {
@@ -69,10 +70,17 @@ function begin() {
   zoom = 'home';
 }
 
-function keepIt() {
-  if (!keepKitten(keep, mine)) { strip.print(NOT_KEPT, true); return; }
-  strip.actions([]); strip.print('Kept', true); counted('made');
-  begin(); fit(); run('cat');
+/** A newcomer's cat is theirs before they change anything, so nothing is lost when the page closes; and the words are there, whatever fails to load. */
+function make() {
+  if (!keepKitten(keep, mine)) { strip.show(null); strip.print(NOT_KEPT, true); return; }
+  strip.actions([]); counted('made');
+  begin(); fit(); desk.then(({ step }) => step('look'), () => strip.answer(LATER));
+}
+/** What a newcomer can do, and who came to see them. */
+function offerThem() {
+  const theirs = visitor && mine.parents?.includes(asParent(visitor)) ? 'takes after it, and ' : '';
+  strip.actions([{ label: 'Make it your cat', fn: make }, { label: 'What is this?', fn: () => run('welcome'), quiet: true }, { label: 'I already have a cat', fn: () => run('bring'), quiet: true }],
+    visitor ? `${visitor.name} is a friend's cat, here on a visit. The kitten ${theirs}can be yours.` : '');
 }
 
 /** Take a passport's cat, or a newer version of mine. The page starts again with it. */
@@ -140,9 +148,10 @@ function greet() {
   if (!saved && !owner) strip.print(NOT_KEPT, true);
   const next = owner
     ? () => { begin(); if (meeting) { sendBack = true; buttons(); } }
-    : () => strip.actions([{ label: 'Keep this kitten', fn: keepIt }, { label: 'Already have a cat? Bring it here', fn: () => run('bring'), quiet: true }]);
+    : offerThem;
   if (meeting) sim.on('met', () => { next(); fit(); }); else next();
   if (newer) buttons();
+  if (alone) { strip.away(); run('welcome'); }
 }
 
 let quietUntil = now + SAY_GAP;
@@ -223,7 +232,7 @@ const changed = () => { strip.name(mine.name); scene.invalidate(); };
 requestAnimationFrame((at) => {
   frame(at); counted();
   styles('fonts');
-  deskIsHere(Promise.all([import('./ui/desk.js'), styles('pages')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, buttons, hold, zoomBy, moment, counted })));
+  deskIsHere(Promise.all([import('./ui/desk.js'), styles('pages')]).then(([{ createDesk }]) => createDesk({ keep, storage, strip, sim, scene, clock, garden, world, mine, day, changed, sending, buttons, hold, zoomBy, moment, counted, alone, make })));
   const watch = new ResizeObserver(fit);
   watch.observe(ground); watch.observe(paper);
   if (owner && !asked) families();

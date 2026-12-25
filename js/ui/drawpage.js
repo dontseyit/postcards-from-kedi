@@ -42,8 +42,8 @@ function paint(canvas, cat, part) {
   }
 }
 
-/** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
-export function drawPage({ mine }, desk) {
+/** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk @param {(set: (patch: object) => void) => Node[]} [head] what stands above the easel; its changes can be undone too */
+export function drawPage({ mine }, desk, head = () => []) {
   desk.own();
   const { undo } = desk;
   let tab = 0, part = PARTS.indexOf('tail'), field = 0;                  // what is open: a tab, a part of the body, one of the FOUR
@@ -148,5 +148,5 @@ export function drawPage({ mine }, desk) {
     show();
   }
   render();
-  return [el('div', { className: 'draw' }, easel, el('div', { className: 'side' }, tabs, back)), panel];
+  return [...head(set), el('div', { className: 'draw' }, easel, el('div', { className: 'side' }, tabs, back)), panel];
 }

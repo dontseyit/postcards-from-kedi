@@ -1,7 +1,7 @@
 // Who is in the garden after a link is opened: kittens, guests, coming home, and what is kept. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
-import { newborn } from '../js/travel/newborn.js';
+import { newborn, chanceLook } from '../js/travel/newborn.js';
 import { createKeep, newOwn } from '../js/keep/store.js';
 import { arrive, keepKitten } from '../js/keep/arrive.js';
 import { adopt, befriend, leave, take, story } from '../js/keep/mine.js';
@@ -133,6 +133,15 @@ export default [
     assert.deepEqual([later.id, first.born, later.born], [first.id, 356, 361]);
     keepKitten(keep, later); assert.equal(open('', 9).mine.born, 361);
     for (const days of [-400, 9000]) { const odd = browser(); odd.open(); pack(odd.open('', days).mine); }   // a clock that is years out
+  }],
+  ['a look by chance is always another one, and after a scan it takes after the visitor', () => {
+    const [KEDI, BONCUK] = SAMPLES;
+    for (let seed = 0; seed < 300; seed++) for (const visitor of [null, BONCUK]) {
+      const look = chanceLook(mulberry32(seed), visitor, KEDI), cat = { ...KEDI, ...look };
+      assert.notEqual(drawn(cat), drawn(KEDI)); assert.deepEqual(Object.keys(look).sort(), ['coat', 'light', 'markings', 'outline', 'parts', 'pattern']);
+      if (visitor) assert.ok(look.coat === BONCUK.coat || look.markings === BONCUK.markings);
+      pack(cat);
+    }
   }],
   ['first scan', () => {
     const { open } = browser(), first = open(link(SAMPLES[1])), again = open();

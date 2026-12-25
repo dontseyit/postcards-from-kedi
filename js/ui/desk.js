@@ -15,10 +15,11 @@ const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Tr
 /** The pages about the garden, with all that can change a world: most visits don't need them. */
 const late = (page) => (...all) => import('./gardenpages.js').then((pages) => pages[page](...all));
 const piecePage = (...all) => import('./piecepage.js').then((page) => page.piecePage(...all));
-/** What a newcomer sees first. */
+/** What a newcomer sees: the welcome, and then two steps that are no words, for they come one after the other. */
 const start = (page) => (...all) => import('./startpages.js').then((pages) => pages[page](...all));
 /** Pages that lie in the middle, with a title of their own. Somebody without a cat has no name and no words to keep in sight, so bringing one is one too. */
-const SHEETS = { welcome: ['Postcards from Kedi'] }, BRING = ['Bring your cat'];
+const STEPS = { look: start('lookPage'), nature: start('naturePage') };
+const SHEETS = { welcome: ['Postcards from Kedi'], look: ['Make your cat', '1 of 2'], nature: ['Make your cat', '2 of 2'] }, BRING = ['Bring your cat'];
 /** It takes a moment, so it says so; the page that is open stays until the clip is there. */
 async function clipPage(app, desk) {
   if (!canClip()) { app.strip.answer("This browser can't make clips"); return undefined; }
@@ -36,7 +37,7 @@ export const WORDS = {
   map: late('mapPage'),
   cat: catPage,
   family: familyPage,
-  draw: (app, desk, rest) => (rest ? piecePage : drawPage)(app, desk, rest),
+  draw: (app, desk, rest) => (rest ? piecePage(app, desk, rest) : drawPage(app, desk)),
   colours: (app, desk) => piecePage(app, desk, '', 'Colours'),
   send: sendPage,
   clip: clipPage,
@@ -89,8 +90,8 @@ export function lateShow(show, fail) {
 }
 
 /**
- * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, buttons: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, others: import('../travel/record.js').Cat[], date: Date, reel: object[]}, counted: (event: string) => void}} app
- *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. buttons: shows again those that are due under the log. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is, and in reel the seconds around it. counted: for the owner's counts
+ * @param {{keep, storage, strip, sim, scene, clock: () => number, garden: ReturnType<import('../keep/store.js').createKeep>['garden'], world: object, mine: import('../travel/record.js').Cat, day: number, changed: () => void, sending: () => void, buttons: () => void, hold: (page: Node, tap?: (x: number, y: number) => void) => void, zoomBy: (step: 1|-1) => boolean, moment: () => {state: object, others: import('../travel/record.js').Cat[], date: Date, reel: object[]}, counted: (event: string) => void, alone: boolean, make: () => void}} app
+ *   changed: call it when mine has new values, or the garden. sending: call it when Send opens. buttons: shows again those that are due under the log. hold: for a page that needs the garden: until it closes a drag moves the view, and a tap is for the page. moment: the height of the last meeting, or else the garden as it is, and in reel the seconds around it. counted: for the owner's counts. alone: the welcome came by itself. make: the cat in the garden becomes mine
  */
 export function createDesk(app) {
   const { keep, strip, mine, day } = app;
@@ -112,6 +113,8 @@ export function createDesk(app) {
     built: createUndo(), good: null, piece: null,
     drawPiece(id) { desk.piece = id; show(piecePage(app, desk, ''), 'draw'); },
     family(cat) { show(familyOf(app, desk, cat), 'family'); },
+    /** @param {'look'|'nature'} name */
+    step(name) { show(STEPS[name](app, desk), name); },
     run(text) {
       const { word, rest } = parse(text);
       if (ACTS[word]) { desk.run('today'); strip.answer(ACTS[word](app)); }

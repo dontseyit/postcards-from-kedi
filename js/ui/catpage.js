@@ -34,6 +34,16 @@ export const fields = (cat, name) => el('div', { className: 'fields' },
   el(name.tagName === 'INPUT' ? 'label' : 'div', { className: 'field' }, el('span', { textContent: 'Name' }), name),
   el('div', { className: 'field' }, el('span', { textContent: 'Born' }), el('span', { textContent: bornOn(cat.born) })));
 
+/** Its habit and its traits, to be changed. @param {() => void} done after each change that is finished */
+export function natureLines(mine, desk, done = () => {}) {
+  const habit = el('select', { onchange() { if (desk.edit({ habit: habit.selectedIndex })) done(); else habit.selectedIndex = mine.habit; } }, ...HABITS.map((text) => new Option(text)));
+  habit.selectedIndex = mine.habit;
+  return [
+    el('label', { className: 'line' }, 'Habit', el('i'), habit),
+    ...TRAITS.map((trait) => level(capital(trait), { name: trait, value: mine.traits[trait], set(value) { desk.edit({ traits: { [trait]: value } }); return mine.traits[trait]; }, done })),
+  ];
+}
+
 /** @param {object} app @param {ReturnType<import('./desk.js').createDesk>} desk */
 export function catPage({ mine, strip }, desk) {
   const own = desk.own(), code = button('', () => desk.run('send'), 'code'), send = act('', () => desk.run('send'));
@@ -46,18 +56,13 @@ export function catPage({ mine, strip }, desk) {
   const name = nameField(mine, (text) => desk.edit({ name: text }), strip);
   name.addEventListener('blur', redraw);
 
-  const habit = el('select', { onchange() { if (desk.edit({ habit: habit.selectedIndex })) redraw(); else habit.selectedIndex = mine.habit; } }, ...HABITS.map((text) => new Option(text)));
-  habit.selectedIndex = mine.habit;
-
-  const traits = TRAITS.map((trait) => level(capital(trait), { name: trait, value: mine.traits[trait], set(value) { desk.edit({ traits: { [trait]: value } }); return mine.traits[trait]; }, done: redraw }));
-
   const { bond, gifts } = own.life, kinds = GIFT_KINDS.filter((_, i) => gifts[i]);
   const kept = kinds.map((kind) => el('span', { className: 'gift', role: 'img', title: GIFT_NAMES[kind], 'aria-label': `${GIFT_NAMES[kind]}, ${gifts[GIFT_KINDS.indexOf(kind)]} times` }, thing(kind), String(gifts[GIFT_KINDS.indexOf(kind)])));
 
   redraw();
   return [
     el('div', { className: 'id' }, code, fields(mine, name)),
-    el('div', {}, el('label', { className: 'line' }, 'Habit', el('i'), habit), ...traits, el('div', { className: 'line' }, 'With you', el('i'), el('span', { textContent: BOND[levelOf(bond)].label })), el('div', { className: 'line' }, 'Family', el('i'), button('Show', () => desk.run('family'), 'tag')), ...kinds.length ? [el('div', { className: 'line' }, 'Gifts', el('i'), ...kept)] : []),
+    el('div', {}, ...natureLines(mine, desk, redraw), el('div', { className: 'line' }, 'With you', el('i'), el('span', { textContent: BOND[levelOf(bond)].label })), el('div', { className: 'line' }, 'Family', el('i'), button('Show', () => desk.run('family'), 'tag')), ...kinds.length ? [el('div', { className: 'line' }, 'Gifts', el('i'), ...kept)] : []),
     send,
   ];
 }

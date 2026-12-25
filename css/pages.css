@@ -161,6 +161,8 @@
 
 /* a newcomer's pages. The red button stays in sight while the rest scrolls */
 .sheet .page > .act:has(> button:not(.quiet)) { position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding: 8px 0 10px; background: var(--paper); }
+.sheet .page > .act button { padding: 0; }   /* twelve wide letters and their sentence just fit */
+.who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }
 .ways { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .ways li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; align-items: center; }
 .ways canvas { justify-self: center; }
@@ -213,4 +215,8 @@
   .draw.piece { grid-template-columns: 177px minmax(0, 1fr); gap: 0 14px; justify-items: stretch; }
   .piece .easel { width: 177px; height: 177px; }
   .piece :is(.side, .tabs) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 900px) {   /* on a sheet there is room beside the easel */
+  .sheet .draw { grid-template-columns: 225px minmax(0, 1fr); gap: 0 14px; justify-items: stretch; }
+  .sheet :is(.side, .tabs) { grid-template-columns: minmax(0, 1fr); }
 }
