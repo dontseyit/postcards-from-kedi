@@ -87,7 +87,7 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
   - `birthday(day: number) => number`: the day kept within 0 to 8191, as `newborn` does it now and then uses too
 - `newborn(rnd, day, visitor)` itself stays as it is; other tests and tools use it.
 
-- [ ] **Step 1: Write the failing tests** in `tests/arrive.test.mjs`:
+- [x] **Step 1: Write the failing tests** in `tests/arrive.test.mjs`:
 
 ```js
 ['without a scan everybody starts with the white Kedi, each with a nature of its own', () => {
@@ -127,10 +127,10 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
 }],
 ```
 
-- [ ] **Step 2: Run** `node tests/run.mjs arrive.test.mjs`. Expected: FAIL, `chanceLook` is not exported and the first cat isn't white.
-- [ ] **Step 3: Implement.** In `arrive.js`: the stored kitten stays if it has parents or no visit is new (`news` would be `'visit'`), then with `born: birthday(day)`; otherwise `visit ? newborn(rnd, day, sent.cat) : firstKedi(rnd, day)`. `known` still compares with the stored kitten.
-- [ ] **Step 4: Run** `node tests/run.mjs`. Expected: all pass. An older test that opened the page without a scan and expected chance colours is changed to this design, and the change noted.
-- [ ] **Step 5: Commit:** `Everybody starts with the white Kedi`.
+- [x] **Step 2: Run** `node tests/run.mjs arrive.test.mjs`. Expected: FAIL, `chanceLook` is not exported and the first cat isn't white.
+- [x] **Step 3: Implement.** In `arrive.js`: the stored kitten stays if it has parents or no visit is new (`news` would be `'visit'`), then with `born: birthday(day)`; otherwise `visit ? newborn(rnd, day, sent.cat) : firstKedi(rnd, day)`. `known` still compares with the stored kitten.
+- [x] **Step 4: Run** `node tests/run.mjs`. Expected: all pass. An older test that opened the page without a scan and expected chance colours is changed to this design, and the change noted.
+- [x] **Step 5: Commit:** `Everybody starts with the white Kedi`.
 
 ---
 
@@ -150,17 +150,17 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
 - Produces, on the desk: `WORDS.welcome`; `desk.step(word: 'look'|'nature')` opens a page that isn't a word; a table `SHEETS = { welcome: ['Postcards from Kedi'], look: ['Make your cat', '1 of 2'], nature: ['Make your cat', '2 of 2'] }`. `bring` is a sheet `['Bring your cat']` as long as no cat is stored.
 - Produces, in `startpages.js`: `welcomePage(app, desk) => Node[]`. It uses `app.alone: boolean` (the welcome came by itself) and `app.make: () => void`, which Task 3 provides; until then both are missing and an owner never needs them.
 
-- [ ] **Step 1: Write the failing checks.** Add `'welcome'` to the design's word list in `tests/desk.test.mjs`. In `page.mjs` a part `start` with an owner of `SAMPLES[0]`, at 320×568, 390×844, 852×340, 900×500, 1280×800:
+- [x] **Step 1: Write the failing checks.** Add `'welcome'` to the design's word list in `tests/desk.test.mjs`. In `page.mjs` a part `start` with an owner of `SAMPLES[0]`, at 320×568, 390×844, 852×340, 900×500, 1280×800:
   - typing `welcome` opens it: the title is `Postcards from Kedi`, no prompt, no words, no time; the three headings are `Make your cat`, `Give it a garden`, `Send it to a friend`; the only button is `Back to the garden`
   - from 900px the paper is in the middle: left and right space differ by at most 1px, 460px wide, at least 130px of garden on its left; the cat is left of the paper within 3 s
   - the red button lies inside the page's box without scrolling; nothing is wider than the paper; the page can be scrolled to its end
   - the button brings back the name, the time, the prompt and the words; so does Escape; the focus is on the strip afterwards
   - `strip` answers inside a sheet are in sight and gone after 3 s, and the prompt doesn't come with them
-- [ ] **Step 2: Run** `node tests/run.mjs` and `node tests/tools/page.mjs start`. Expected: FAIL, no word `welcome`.
-- [ ] **Step 3: Implement.** Words, from the draft: the sentences `In this world every cat is a Kedi. Yours lives in this browser, and visits your friends by QR code.`; the rows `Start with this Kedi. Change its colours, its name and its nature.` (its picture stands beside it), `Feed it, play with it, and build the world it lives in.`, `They scan its code, and your cat walks into their garden. Theirs can visit yours.`; for somebody without a cat the red `Make your cat`, then the quiet `I already have a cat` (or `Back to the garden` when `!app.alone`), then the note `Free, and no account.`. Pictures: my cat, the flowerpot (`thing('pot', { scale: 2 })`), two `newborn` cats side by side.
+- [x] **Step 2: Run** `node tests/run.mjs` and `node tests/tools/page.mjs start`. Expected: FAIL, no word `welcome`.
+- [x] **Step 3: Implement.** Words, from the draft: the sentences `In this world every cat is a Kedi. Yours lives in this browser, and visits your friends by QR code.`; the rows `Start with this Kedi. Change its colours, its name and its nature.` (its picture stands beside it), `Feed it, play with it, and build the world it lives in.`, `They scan its code, and your cat walks into their garden. Theirs can visit yours.`; for somebody without a cat the red `Make your cat`, then the quiet `I already have a cat` (or `Back to the garden` when `!app.alone`), then the note `Free, and no account.`. Pictures: my cat, the flowerpot (`thing('pot', { scale: 2 })`), two `newborn` cats side by side.
   CSS from the draft: where the sheet lies goes into `strip.css` (the camera needs it before the pages load), the rest into `pages.css`. `top` counts the keyboard: `calc(50% - var(--keyboard, 0px) / 2)`. The red button is `position: sticky` at the bottom of the page.
-- [ ] **Step 4: Run** `run.mjs`, then `page.mjs`. Expected: all pass. Look at the five pictures in `shots/`.
-- [ ] **Step 5: Commit:** `The welcome`.
+- [x] **Step 4: Run** `run.mjs`, then `page.mjs`. Expected: all pass. Look at the five pictures in `shots/`.
+- [x] **Step 5: Commit:** `The welcome`.
 
 ---
 
@@ -178,7 +178,7 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
   - `lookPage(app, desk)`, `naturePage(app, desk)` in `startpages.js`.
   - `app.alone`, `app.make` from `first.js`.
 
-- [ ] **Step 1: Write the failing checks.** `loop.mjs`, part `newcomer`:
+- [x] **Step 1: Write the failing checks.** `loop.mjs`, part `newcomer`:
   - **Without a scan:** the garden is drawn while the paper can't be seen; then the welcome opens by itself, with `I already have a cat`. `Make your cat` opens the title `Make your cat` with `1 of 2`, and one cat is stored, white, called Kedi. A name typed there, a colour, `Surprise me` and Undo change the stored cat and the one in the garden; Undo after `Surprise me` brings the look back exactly. `Next: its nature`, a trait, the habit; `Back to its looks` and forward again. `Let Simit into the garden` closes the sheet, prints `Simit is yours`, and the words are there.
   - **After a scan:** no sheet; once the two have met the paper says `Boncuk is a friend's cat, here on a visit. The kitten takes after it, and can be yours.` with `Make it your cat`, `What is this?`, `I already have a cat`. `What is this?` opens the welcome with `Back to the garden`, which gives the three buttons back. `Surprise me` still shares a colour with Boncuk. A second friend scanned before the cat is made: the text says `Duman is a friend's cat, here on a visit. The kitten can be yours.`
   - **With the keyboard alone:** from the first button to the garden with Tab, Enter and arrows.
@@ -189,11 +189,11 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
   - **`I already have a cat`** is a sheet, a pasted passport asks as before, `Back` leads to the welcome, or after a scan to the strip.
 
   In `page.mjs`, part `start`: `look` and `nature` at the same five sizes and with the name `WWWWWWWWWWWW`: the red button in sight, every control can be reached, nothing wider than the paper, no text cut; at 390×844 with a keyboard of 336px over it the name field is in sight in letters of 16px. In `load.mjs`: a row `the welcome on screen, slow 4G`, limit 3000 ms.
-- [ ] **Step 2: Run** `node tests/tools/loop.mjs newcomer`. Expected: FAIL.
-- [ ] **Step 3: Implement.** In `first.js`: `alone = !owner && !asked && !visitor && !news && saved`; then `strip.away()` before the first frame and `run('welcome')`. A newcomer's three buttons are set in every case, so they are there if the pages fail. `makeIt()` replaces `keepIt()`: stored, or `strip.show(null)` and `NOT_KEPT`; then `begin()` and `desk.step('look')`. The kitten takes after the visitor if `mine.parents` has `asParent(visitor)`. Words on step 2 of 2: `What is Kedi like? You will see it in the garden: a bold cat climbs higher, a curious one looks at everything.`
-- [ ] **Step 4: Bring the older checks in line.** `page.mjs`: `visit`, `blocked`, `fullLater`, `badFrame`, `others`, `today`; `loop.mjs`: `twoPhones`, `lostAndFound`. "Keep this kitten" stays only where an owner gets a second kitten. No check is dropped: what it protected is checked on the new way.
-- [ ] **Step 5: Run** `run.mjs`, `page.mjs`, `loop.mjs`, one after the other. Expected: all pass. Repeat `loop.mjs newcomer` ten times; a check that fails now and then is traced, not repeated until it passes.
-- [ ] **Step 6: Commit:** `Make your cat before anything else`.
+- [x] **Step 2: Run** `node tests/tools/loop.mjs newcomer`. Expected: FAIL.
+- [x] **Step 3: Implement.** In `first.js`: `alone = !owner && !asked && !visitor && !news && saved`; then `strip.away()` before the first frame and `run('welcome')`. A newcomer's three buttons are set in every case, so they are there if the pages fail. `makeIt()` replaces `keepIt()`: stored, or `strip.show(null)` and `NOT_KEPT`; then `begin()` and `desk.step('look')`. The kitten takes after the visitor if `mine.parents` has `asParent(visitor)`. Words on step 2 of 2: `What is Kedi like? You will see it in the garden: a bold cat climbs higher, a curious one looks at everything.`
+- [x] **Step 4: Bring the older checks in line.** `page.mjs`: `visit`, `blocked`, `fullLater`, `badFrame`, `others`, `today`; `loop.mjs`: `twoPhones`, `lostAndFound`. "Keep this kitten" stays only where an owner gets a second kitten. No check is dropped: what it protected is checked on the new way.
+- [x] **Step 5: Run** `run.mjs`, `page.mjs`, `loop.mjs`, one after the other. Expected: all pass. Repeat `loop.mjs newcomer` ten times; a check that fails now and then is traced, not repeated until it passes.
+- [x] **Step 6: Commit:** `Make your cat before anything else`.
 
 ---
 
@@ -208,7 +208,7 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
   - `firstSteps({ keep, mine, garden, day }) => ('play'|'build'|'send')[]`: what is left to do with a first cat on the day it was born; empty on any other day, or with a second cat
   - `todayBlocks(app) => { nodes: Node[], renew: () => void }`; the desk calls `renew` whenever the garden's side of the strip comes back
 
-- [ ] **Step 1: Write the failing test** in `tests/desk.test.mjs`:
+- [x] **Step 1: Write the failing test** in `tests/desk.test.mjs`:
 
 ```js
 ['first steps go away one by one, and with the day', () => {
@@ -223,11 +223,11 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
 ```
 
   And in the browser, part `newcomer`: after `Let Simit into the garden` the three steps stand where the needs would, with the new name at once; `Play with Simit` answers in the prompt's line, and goes away once they have played; `Build its garden` opens Build and is gone after the first piece; the third opens Send and is gone afterwards; then the needs are there, and only then a passport is offered. With Boncuk in the garden the third says `Send Simit back`. At 320×568, 390×844, 852×340 and 1280×800: all three steps, all words and one line of the log are in sight, with 130px of garden. In `sizes`: Send as today (the whole code, 170px or more, every button in sight), now with its line, also at 320×568, where the last row of buttons may need scrolling.
-- [ ] **Step 2: Run** `node tests/run.mjs` and `node tests/tools/loop.mjs newcomer`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Words: `First steps`; `Play with Kedi` / `Give it a fish or the yarn, or tap it.`; `Build its garden` / `Plant trees, lay water, draw your own.`; `Send Kedi to a friend` or `Send Kedi back` / `It visits them, and theirs can visit you.` A step is one button and runs its word. Up to 500px high the explanations are hidden. `offer()` waits while a step is left.
+- [x] **Step 2: Run** `node tests/run.mjs` and `node tests/tools/loop.mjs newcomer`. Expected: FAIL.
+- [x] **Step 3: Implement.** Words: `First steps`; `Play with Kedi` / `Give it a fish or the yarn, or tap it.`; `Build its garden` / `Plant trees, lay water, draw your own.`; `Send Kedi to a friend` or `Send Kedi back` / `It visits them, and theirs can visit you.` A step is one button and runs its word. Up to 500px high the explanations are hidden. `offer()` waits while a step is left.
   Send: `Ask a friend to scan this. Kedi walks into their garden, and stays in yours too.` above the code; on a phone held sideways below the buttons. The code is `max(172px, min(100%, 100dvh - 426px))` on a phone, `min(100%, 100dvh - 228px)` beside the garden, and stays as it is held sideways.
-- [ ] **Step 4: Run** `run.mjs`, `page.mjs`, `loop.mjs`, `codes.mjs`, one after the other. Expected: all pass.
-- [ ] **Step 5: Commit:** `First steps in the garden`.
+- [x] **Step 4: Run** `run.mjs`, `page.mjs`, `loop.mjs`, `codes.mjs`, one after the other. Expected: all pass.
+- [x] **Step 5: Commit:** `First steps in the garden`.
 
 ---
 
@@ -237,21 +237,46 @@ The drafts are in `/Users/zor/Developer/cat-in-a-garden/.claude/redesign/step7/`
 - Modify: `js/render/scene.js` (`tileFor`)
 - Test: `tests/scene.test.mjs`
 
-- [ ] **Step 1: Write the failing test:** for a garden of 20 × 20, `tileFor` gives 32 CSS pixels a tile at 1280×800, 1440×900 and 2560×1440, both for `home` and `arrival`, and 48 for `near`; at 390×844, 320×568 and 844×390 it gives 32 at home and 48 on arrival, as today.
-- [ ] **Step 2: Run** `node tests/run.mjs scene.test.mjs`. Expected: FAIL, 48 at 1280×800.
-- [ ] **Step 3: Implement:** no larger scale for a small garden; `arrival` counts as `home` from 900px wide.
-- [ ] **Step 4: Run** `run.mjs`, `page.mjs`, `loop.mjs`, one after the other. Expected: all pass. Look at the garden at 1280×800 and 1920×1080, with and without the welcome.
-- [ ] **Step 5: Commit:** `A smaller garden on a computer`.
+- [x] **Step 1: Write the failing test:** for a garden of 20 × 20, `tileFor` gives 32 CSS pixels a tile at 1280×800, 1440×900 and 2560×1440, both for `home` and `arrival`, and 48 for `near`; at 390×844, 320×568 and 844×390 it gives 32 at home and 48 on arrival, as today.
+- [x] **Step 2: Run** `node tests/run.mjs scene.test.mjs`. Expected: FAIL, 48 at 1280×800.
+- [x] **Step 3: Implement:** no larger scale for a small garden; `arrival` counts as `home` from 900px wide.
+- [x] **Step 4: Run** `run.mjs`, `page.mjs`, `loop.mjs`, one after the other. Expected: all pass. Look at the garden at 1280×800 and 1920×1080, with and without the welcome.
+- [x] **Step 5: Commit:** `A smaller garden on a computer`.
 
 ---
 
 ### Task 6: Measured, reviewed, and in the owner's hands
 
-- [ ] **Step 1: Run** `node tests/tools/load.mjs` alone. Write the numbers into the budget table as a new column, "Step 7", with the welcome.
-- [ ] **Step 2: Bring the documents up to date:** the design's status and section 12; `README.md`'s first paragraph, if its words no longer fit.
-- [ ] **Step 3: Full check:** `run.mjs`, `page.mjs`, `loop.mjs`, `codes.mjs`, one after the other. Expected: all pass. The recorded runs of the garden are unchanged: this step touches nothing in `js/sim`, `js/mind` or `js/render`.
-- [ ] **Step 4: Commit:** `Step 7 measured`.
-- [ ] **Step 5: One review of the whole branch** by a reviewer who hasn't seen the work, with this plan's Review Focus. Real bugs are fixed, each with a test that failed first.
+- [x] **Step 1: Run** `node tests/tools/load.mjs` alone. Write the numbers into the budget table as a new column, "Step 7", with the welcome.
+- [x] **Step 2: Bring the documents up to date:** the design's status and section 12; `README.md`'s first paragraph, if its words no longer fit.
+- [x] **Step 3: Full check:** `run.mjs`, `page.mjs`, `loop.mjs`, `codes.mjs`, one after the other. Expected: all pass. The recorded runs of the garden are unchanged: this step touches nothing in `js/sim`, `js/mind` or `js/render`.
+- [x] **Step 4: Commit:** `Step 7 measured`.
+- [x] **Step 5: One review of the whole branch** by a reviewer who hasn't seen the work, with this plan's Review Focus. Real bugs are fixed, each with a test that failed first.
 - [ ] **Step 6: The owner's test, on a computer:** a private window without a link, from the welcome to Send; then a friend's code in another private window.
 
   Ask the owner before merging into local `main`. Never push.
+
+## Decisions made while building
+
+- `chanceLook` came with its first user, the look page (Task 3), and not in Task 1: a check of this repository wants every export used by the game. Cost if wrong: none.
+- The size checks wait up to two seconds for the camera instead of looking after a fixed moment. Its glide of half a second is as old as step 2. Cost if wrong: none.
+- `todayBlocks(app, run)`: a step runs its word, and only the desk can do that. Cost if wrong: none.
+- "Send" counts as done also when the cat has a revision. A change after sending clears the mark, and the step would have come back. Cost if wrong: none.
+- Held sideways, Send's sentence stands below the code and needs a little scrolling; at 320×568 the last row of buttons does. The code is always whole and in sight. Cost if wrong: somebody holding the phone sideways may not see the sentence.
+- A window up to 500px high counts as a phone, also from 900px wide: the largest phones held sideways are 956px wide, and phones stay as they were. Cost if wrong: in a very low window on a computer a cat arrives closer.
+- Found on the way: a tapped step that went away took the focus with it, and Escape did nothing. The strip's name has it then, as after every other button that goes.
+
+**The review of the whole branch**
+
+One reviewer who hadn't seen the work. No critical finding; three important ones and three of the four small ones are fixed, each with a check that failed first:
+
+- **A stalled connection:** files that neither came nor failed left a newcomer with a garden and no paper. After four seconds the paper is there with its three buttons and says "Still loading"; the welcome opens once it has come.
+- **Two tabs could make two cats:** the welcome in one, a friend's code in the other, and a different kitten in each. A newcomer's tab that hears of a cat made elsewhere starts again as its owner's, and "Make your cat" looks once more before it stores one. This also mends "I already have a cat", which had no way back in such a tab.
+- **On a phone held sideways the red button lay on the name while it was typed.** It scrolls with the rest there until the keyboard is gone. And what the Tab key reaches comes out from under the button at every size.
+- **When the pages failed to load, the buttons moved by one row after three seconds,** and a tap at that moment could make a cat. Before the words are there the answer stays.
+
+Left as it is:
+
+- After a name is ended with Enter, Escape does nothing until something on the paper is touched. The red button is there. Cost: one key.
+- On the smallest phone a cat that runs upwards is half over the edge for about half a second, while the camera follows. Cost: none.
+- Not tried: Safari, an iPhone and an Android phone, and a real screen reader. The keyboard over the name, held sideways, is worth a look on a real phone.
