@@ -2,7 +2,7 @@
 
 Scan my code, and my cat visits your world.
 
-A browser game about a pixel cat that lives on your device and travels by QR code. A friend scans your code, and your cat walks into their garden. It meets their cat, or leaves them a kitten of their own to name, draw and send back. How the two get on depends on who they are, and they remember each other.
+A browser game about a pixel cat, a Kedi as all cats are called here, that lives on your device and travels by QR code. A friend scans your code, and your cat walks into their garden. It meets their cat, or leaves them a kitten of their own to name, draw and send back. How the two get on depends on who they are, and they remember each other.
 
 Play it at https://postcardsfromkedi.com
 
@@ -25,7 +25,7 @@ It prints an address for this computer and for phones on the same Wi-Fi. Sharing
 ```sh
 node tests/run.mjs              # the rules, without a browser
 node tests/tools/page.mjs       # the page in a real Chrome
-node tests/tools/loop.mjs       # keep, draw, send and visit, between two phones
+node tests/tools/loop.mjs       # make a cat, draw it, send it and visit, between two phones
 node tests/tools/codes.mjs      # every code, read by the Mac's own reader
 node tests/tools/load.mjs       # how soon the cat is there on a slow phone; run it alone
 ```

@@ -1,6 +1,6 @@
 # Travelling cats: design for the new Postcards from Kedi
 
-23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 6 are built, reviewed and merged into local `main` (25 December 2026). Step 7, the newcomer's start, was asked for by the owner after trying the game on a computer, and approved the same day; it is not built yet. With step 5 the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
+23 December 2026. Status: approved by the owner on 23 December 2026. Steps 1 to 6 are built, reviewed and merged into local `main` (25 December 2026). Step 7, the newcomer's start, was asked for by the owner after trying the game on a computer, and approved and built the same day. With step 5 the old game is gone, everything is in one folder, and what the old game left in a browser is still read. Nothing is pushed, and pushing is the owner's alone: until then the live site shows the old game.
 
 ## 1. What this is and why
 
@@ -350,14 +350,14 @@ One garden can be open in several tabs. A tab that hears that another one change
 
 ### Budgets
 
-| | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 | Step 6 |
-|---|---|---|---|---|---|---|---|---|
-| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s | 1.2 s | 1.2 s |
-| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB | 39, 110 KB |
-| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms | 0.7 ms | 0.7 ms, with four |
-| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms | 0.4 ms | 0.4 ms, with four |
-| The welcome on screen, slow 4G profile (from step 7) | 3 s | | | | | | | |
-| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms | 80 ms | 80 ms |
+| | Limit | Old game | Step 1 | Step 2 | Step 3 | Step 4 | Step 5 | Step 6 | Step 7 |
+|---|---|---|---|---|---|---|---|---|---|
+| Cat on screen, slow 4G profile (1.6 Mbps, 150 ms, CPU slowed 4×) | 1.6 s | 1.93 s | 1.1 s | 1.2 s | 1.2 s | 1.3 s | 1.2 s | 1.2 s | 1.3 s |
+| Files before the cat | 40 requests, 120 KB | 64, 205 KB | 36, 97 KB | 37, 104 KB | 40, 113 KB | 40, 119 KB | 39, 107 KB | 39, 110 KB | 39, 111 KB |
+| One frame with three cats, CPU slowed 4× | 5 ms | 6.2 ms with one | 0.3 ms | 0.3 ms | 0.4 ms | 0.6 ms | 0.7 ms | 0.7 ms, with four | 0.6 ms, with four |
+| One simulation step with three cats, CPU slowed 4× | 0.5 ms | 0.09 ms with one | 0.2 ms | 0.3 ms | 0.4 ms | 0.4 ms | 0.4 ms | 0.4 ms, with four | 0.5 ms, with four |
+| The welcome on screen, slow 4G profile (from step 7) | 3 s | | | | | | | 2.3 s |
+| From a tap on Send to its code, CPU slowed 4× | 200 ms | | | 80 ms | 75 ms | 75 ms | 80 ms | 80 ms | 80 ms |
 
 Measured with `node tests/tools/load.mjs`. Terrain is drawn once to its own layer and redrawn only when it changes. The garden is drawn at one canvas pixel per drawn pixel and enlarged by the browser. Fonts load after the first frame.
 
@@ -367,7 +367,7 @@ GoatCounter through one image request, with no script and no cookies. Five event
 
 ## 12. Build order
 
-Each step ends with something to open on a phone and judge. Steps 1 to 6 are built (25 December 2026).
+Each step ends with something to open on a phone and judge. All seven steps are built (25 December 2026).
 
 1. **A code becomes a living cat.** Five codes, five clearly different cats. Scan one: it is on screen in under three seconds and a kitten notices it. Contains the record, link, QR, body-part art, list of cats, first frame and the arrival strip.
 2. **The loop closes.** Keep the kitten, name it, draw it, send it, see it on a second phone. The passport brings back a deleted cat.
