@@ -81,6 +81,14 @@ export default [
     assert.equal(s.away(found), true); assert.ok(!s.sim.state.creatures.some((o) => o.sprite === crab.sprite)); assert.ok(!animals(reread(s.world)).some((a) => a.sprite === crab.sprite));
     assert.equal(s.world.map[crab.y * s.W + crab.x], ground); assert.equal(typeof s.away(found), 'string', 'it is gone already');
   }],
+  ['an animal in flight is found where it is drawn', () => {
+    const s = site(0), { world, sim } = s, fly = world.sprites.find((p) => p.name === 'Butterfly');
+    world.actors = [{ type: 'creature', sprite: fly.id, x: 9, y: 9 }]; sim.survey(s.garden.things);
+    for (let n = 0; n < 3000; n++) {
+      sim.update(0.043); const [c] = sim.state.creatures;     // not in step with the garden's own beat, as on a screen
+      assert.ok(sim.creatureAt(Math.floor(c.y) * world.width + Math.floor(c.x)), `${n}: ${c.x} ${c.y}`);
+    }
+  }],
   ['where animals can be', () => {
     const s = site(2), crab = pieceGood(s, 'Crab'), bird = pieceGood(s, 'Swallowtail'), water = s.world.map.findLastIndex((id) => hasTag(sprite(s.world, id), 'water')), rock = s.garden.things.find((t) => t.kind === 'rock'), [i] = s.free().slice(-1);
     assert.equal(s.put(crab, water), FIRST); assert.equal(s.put(crab, rock.y * s.W + rock.x), FIRST); assert.equal(s.put(bird, water), true, 'it flies');

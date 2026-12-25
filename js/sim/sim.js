@@ -435,8 +435,11 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     call: (x = mine.body.x, y = mine.body.y + 3) => comeTo(x, y),
     /** Tiles to leave alone while building: where a cat is, where it is going, and where it is about to land. */
     taken: () => [...new Set(cats.flatMap(({ cell, place, body }) => [cell(), place(), ...body.route.slice(0, 1).map(([x, y]) => Math.floor(y) * W + Math.floor(x))]))],
-    /** The animal on tile i just now, as it is written in the world: by the tile where it was put. @returns {{sprite: string, x: number, y: number}|null} */
-    creatureAt: (i) => creatures.find((cr) => cr.cy * W + cr.cx === i || Math.round(cr.y) * W + Math.round(cr.x) === i)?.from ?? null,
+    /** The animal that is seen on tile i, or is on its way there, as it is written in the world: by the tile where it was put. @returns {{sprite: string, x: number, y: number}|null} */
+    creatureAt(i) {
+      const { creatures: seen } = look();
+      return creatures.find((cr, k) => cr.cy * W + cr.cx === i || Math.floor(seen[k].y) * W + Math.floor(seen[k].x) === i)?.from ?? null;
+    },
     /** The world has changed, or the things that belong to it. @param {import('../mind/things.js').Thing[]} list all of them now */
     survey(list) {
       const was = dry, busy = actions.taken();
