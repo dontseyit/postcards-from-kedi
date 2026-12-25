@@ -166,6 +166,7 @@
 
 /* a newcomer's pages. The red button stays in sight while the rest scrolls */
 .sheet .page > .act:has(> button:not(.quiet)) { position: sticky; bottom: -10px; z-index: 2; margin-bottom: -10px; padding: 8px 0 10px; background: var(--paper); }
+.sheet .page { scroll-padding-bottom: 54px; }   /* its height: what the Tab key reaches comes out from under it */
 .sheet .page > .act button { padding: 0; }   /* twelve wide letters and their sentence just fit */
 .who { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end; }
 .ways { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
@@ -216,6 +217,10 @@
   .page > .big > video { max-height: calc(100dvh - 168px); }
   .page > .link { grid-column: 1 / -1; }
   .page:has(> .sends) > .lead { grid-column: 1 / -1; order: 1; }
+}
+@media (max-height: 500px) and (pointer: coarse) {   /* a name is typed, and the keyboard leaves only a strip of the page */
+  .sheet .page:has(.field input:focus) { scroll-padding-bottom: 0; }
+  .sheet .page:has(.field input:focus) > .act { position: static; }
 }
 /* a smaller easel. A piece's takes every finger, so the colours have to be in sight without scrolling */
 @media (max-width: 351px) { .draw { grid-template-columns: 177px minmax(0, 1fr); } .easel { width: 177px; height: 177px; } }

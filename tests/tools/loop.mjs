@@ -479,14 +479,37 @@ async function newcomer() {
     check('a code scanned while making it: a visit, and nothing drawn is lost', await q.until(`globalThis.kedi?.arrival.guests.length === 1 && kedi.arrival.owner && kedi.arrival.mine.coat === 30`, 5) && (await cats(q)) === 1); await done(q, 'scanned while making');
     const r = await alone(); await r.evaluate(`location.hash = '${pack(BONCUK)}'`);
     check('a code scanned at the welcome: the cats first, and a kitten that takes after the visitor', await r.until(`globalThis.kedi?.arrival.news === 'visit' && kedi.arrival.mine.parents?.[0] === ${BONCUK.id % 2 ** 24} && ${NO_SHEET}`, 5) && (await cats(r)) === 0); await done(r, 'scanned at the welcome');
-    const one = await alone(), two = await browser.page({ beside: one }); await two.go(next); await is(two, WELCOME); await make(one); await colour(one, 30); await make(two);
-    check('two tabs: one cat, as it was drawn', (await cats(two)) === 1 && (await stored(two)).coat === 30 && await two.until(`kedi.arrival.mine.coat === 30`, 2)); await done(one, 'two tabs');
+  }
+  /** The welcome in one tab, a friend's code in another, and the cat is made in one of them: a different kitten waits in the other. */
+  async function besideEachOther() {
+    const HOME = `globalThis.kedi?.arrival.owner && ${NO_SHEET} && ${PAGE}.hidden && ${WORDS}`, DEAF = `addEventListener('storage', (e) => e.stopImmediatePropagation(), true);`;   // a phone may put a tab to sleep, and it never hears of it
+    await Promise.all([['', 'welcome'], ['', 'visit'], [DEAF, 'welcome'], [DEAF, 'visit']].map(async ([before, first]) => {
+      const one = await alone({ before }), two = await browser.page({ beside: one, before }), at = `two tabs, made at the ${first} first${before && ', and the other one doesn\'t hear of it'}`;
+      await two.go(`${next}#${pack(BONCUK)}`); await two.until(READY); await ahead(two, 15); await two.until(`${BUTTON} === 'Make it your cat'`, 3);
+      const [here, there] = first === 'welcome' ? [one, two] : [two, one]; await make(here, first === 'welcome' ? 'Make your cat' : 'Make it your cat'); await colour(here, 30);
+      if (before) await tapOn(there, first === 'welcome' ? 'Make it your cat' : 'Make your cat');
+      check(`${at}: the other shows that cat, in its garden`, await there.until(HOME, 5) && (await word(there, 'Cat'), await there.until(`kedi.arrival.mine.coat === 30`, 2)) && (await cats(there)) === 1, `${await cats(there)} ${await there.evaluate(TITLE)}`);
+      await colour(here, 12); check(`${at}: and drawing goes on where it was`, (await here.evaluate(TITLE)) === ONE && (await stored(here)).coat === 12 && (await cats(here)) === 1, await here.evaluate(TITLE));
+      check(`${at}: no page error`, !two.errors.length, two.errors.join('\n')); await done(one, at);   // and the tab beside it
+    }));
+  }
+  /** The signal goes right after the first frame: nothing loads, and nothing fails. */
+  async function stalled() {
+    await Promise.all([['desk.js', false], ['pages.css', false], ['startpages.js', false], ['startpages.js', true]].map(async ([file, press]) => {
+      const p = await browser.page(); await p.s('Fetch.enable', { patterns: [{ urlPattern: `*/${file}*` }] }); await p.go(next); await p.until('globalThis.kedi');
+      const at = `${file} neither comes nor fails`; check(`${at}: after some seconds the paper is there, says so and has its buttons`, await p.until(`${NO_SHEET} && ${ANSWER} === 'Still loading' && ${BUTTONS} === '${THREE}'`, 7), `${await p.evaluate(ANSWER)} ${await p.evaluate(BUTTONS)} ${await p.evaluate(NO_SHEET)}`);
+      await sleep(3300); check(`${at}: and goes on saying so`, (await p.evaluate(ANSWER)) === 'Still loading', await p.evaluate(ANSWER)); if (file === 'desk.js') await p.shot('shots/newcomer-stalled.png');
+      if (press) { await tapOn(p, 'Make it your cat'); check(`${at}: the cat can be mine meanwhile`, await p.until(WORDS, 2) && (await cats(p)) === 1); }
+      await p.s('Fetch.disable'); check(`${at}: once it is there, ${press ? 'the first step' : 'the welcome'} opens`, await is(p, press ? ONE : WELCOME) && !await p.evaluate(ANSWER), await p.evaluate(TITLE)); await done(p, at);
+    }));
   }
   async function notLoaded() {
     await Promise.all(['startpages', 'desk'].map(async (file) => {
       const p = await browser.page(); await p.s('Network.setBlockedURLs', { urls: [`*/${file}.js*`] }); await p.go(next);
       check(`${file}.js does not load: the paper comes and says so, with its buttons`, await p.until(`${ANSWER} === 'Could not load this. Try again later' && ${NO_SHEET} && ${BUTTONS} === '${THREE}'`, 8), `${await p.evaluate(ANSWER)} ${await p.evaluate(BUTTONS)}`);
-      await sleep(200); await p.shot(`shots/newcomer-no-${file}.png`); await tapOn(p, 'Make it your cat');
+      const top = `document.querySelector('[data-act] button').getBoundingClientRect().top`, was = await p.evaluate(top); await sleep(3400);
+      check(`${file}.js does not load: nothing moves under a finger later on`, (await p.evaluate(top)) === was, `${was} ${await p.evaluate(top)}`);
+      await p.shot(`shots/newcomer-no-${file}.png`); await tapOn(p, 'Make it your cat');
       check(`${file}.js does not load: the cat is mine all the same, and the words are there`, await p.until(`${WORDS} && ${NO_SHEET} && ${ANSWER} === 'Could not load this. Try again later'`, 5) && (await cats(p)) === 1); await done(p, `without ${file}.js`);
     }));
   }
@@ -505,7 +528,7 @@ async function newcomer() {
     check('bring: a passport asks', await p.until(`${NO_SHEET} && ${BUTTON} === 'Yes, this is my cat'`, 5)); await tapOn(p, 'Yes, this is my cat');
     check('bring: and is there, with the words', await p.until(`globalThis.kedi?.arrival.owner && ${READY} === 'Duman' && ${WORDS}`, 5)); await done(p, 'already');
   }
-  await Promise.all([fromTheStart, afterAScan, byKeys, firstDay, firstDaySizes, brokenOff, notLoaded, noStorage, already].map((part) => part()));
+  await Promise.all([fromTheStart, afterAScan, byKeys, firstDay, firstDaySizes, brokenOff, besideEachOther, stalled, notLoaded, noStorage, already].map((part) => part()));
 }
 
 const cleared = `location.hash === '' && globalThis.kedi`;

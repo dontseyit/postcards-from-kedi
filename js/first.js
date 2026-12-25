@@ -64,14 +64,18 @@ const desk = new Promise((done) => { deskIsHere = done; });
 /** Run a word. What is tapped before the pages have loaded waits for them. */
 const run = (text) => desk.then(({ run: act }) => act(text), () => strip.answer(LATER));
 
+let begun = false;
+/** A newcomer's page is still open, and the cat was made in another tab: this one starts again as its owner's, or there would be two. */
+const madeElsewhere = () => !owner && !asked && !begun && keep.me().cats.length > 0;
 /** The words at the foot of the strip, and my cat's name at its head: from here on the page is mine. */
 function begin() {
-  strip.name(mine.name); strip.begin(['Feed', 'Play', 'Build', 'Cat', 'Draw', 'Send'], run);
+  begun = true; strip.name(mine.name); strip.begin(['Feed', 'Play', 'Build', 'Cat', 'Draw', 'Send'], run);
   zoom = 'home';
 }
 
 /** A newcomer's cat is theirs before they change anything, so nothing is lost when the page closes; and the words are there, whatever fails to load. */
 function make() {
+  if (madeElsewhere()) { location.reload(); return; }   // the other tab may have told this one while it slept
   if (!keepKitten(keep, mine)) { strip.show(null); strip.print(NOT_KEPT, true); return; }
   strip.actions([]); counted('made');
   begin(); fit(); desk.then(({ step }) => step('look'), () => strip.answer(LATER));
@@ -170,7 +174,7 @@ sim.on('gift', ({ kind, name }) => {
 sim.on('took', () => take(keep));
 sim.on('spots', (spots) => { garden.spots = spots; keep.saveBeside(garden.beside, { spots }); });
 let told = false;                                        // once: another tab may save every few seconds
-addEventListener('storage', () => { if (!told && keep.changedElsewhere(garden)) { told = true; strip.print(OTHER_TAB, true); } });
+addEventListener('storage', () => { if (madeElsewhere()) location.reload(); if (!told && keep.changedElsewhere(garden)) { told = true; strip.print(OTHER_TAB, true); } });
 
 /* ---------- fingers in the garden ---------- */
 

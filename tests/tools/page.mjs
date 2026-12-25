@@ -193,6 +193,24 @@ async function start() {
   }));
 }
 
+/** Nothing lies on the field that is typed in, nor on what the Tab key has reached: the red button stays where it is while the rest scrolls below it. */
+async function uncovered() {
+  const title = (p, step) => p.until(`document.querySelector('[data-clock]').textContent === '${step} of 2'`, 8), start = async (width, height, dpr) => { const p = await browser.page({ width, height, dpr }); await p.go(next); await p.until(`${PAGE}.querySelector('.ways')`, 8); await p.evaluate(`${PAGE}.querySelector('.act button').click()`); await title(p, 1); return p; };
+  await Promise.all([[667, 375, 200], [740, 360, 190], [844, 390, 200], [320, 568, 230], [390, 844, 336]].map(async ([width, height, keys]) => {
+    const p = await start(width, height, 2); await p.tap('.who input');
+    const seen = await p.evaluate(`(async () => { Object.defineProperty(visualViewport, 'height', { configurable: true, get: () => innerHeight - ${keys} }); visualViewport.dispatchEvent(new Event('resize')); await new Promise((r) => setTimeout(r, 100));
+      const name = document.querySelector('.who input'), r = name.getBoundingClientRect(); return [r.top, r.bottom, [r.top + 2, r.bottom - 2].every((y) => document.elementFromPoint(r.left + 20, y) === name)]; })()`);
+    check(`typing a name at ${width}×${height} over a keyboard of ${keys}px: all of the field is in sight`, seen[2] && seen[1] <= height - keys, seen.join()); await p.shot(`shots/typing-${width}.png`); await p.close();
+  }));
+  await Promise.all([[667, 375], [844, 390], [900, 500], [320, 568], [390, 844]].map(async ([width, height]) => {
+    const p = await start(width, height, 1), under = [], tabs = async (n = 24) => { for (let k = 0; k < n; k++) { await p.press('Tab'); const at = await p.evaluate(`(() => { const e = document.activeElement, red = ${PAGE}.querySelector('.act:has(> button:not(.quiet))'); if (!${PAGE}.contains(e) || e === ${PAGE} || red.contains(e)) return ''; const a = e.getBoundingClientRect(), b = red.getBoundingClientRect(); return a.bottom > b.top + 1 && a.top < b.bottom ? (e.name || e.textContent) + ' ' + Math.round(a.bottom - b.top) : ''; })()`); if (at) under.push(at); } };
+    await p.evaluate(`document.querySelector('.tabs label[title=Colours] input').click()`); for (let k = 0; k < 48; k += 8) { await p.evaluate(`document.querySelectorAll('.palette input')[${k}].click(); ${PAGE}.scrollTop = 0; document.querySelector('[name=field]').focus({ preventScroll: true })`); await tabs(1); }
+    await p.evaluate(`document.querySelector('[data-name]').focus()`); await tabs();
+    await p.evaluate(`${PAGE}.querySelector('.act button').click()`); await title(p, 2); await p.evaluate(`document.querySelector('[data-name]').focus()`); await tabs();
+    check(`the Tab key at ${width}×${height}: what has the focus never lies under the red button`, !under.length, under.join()); await p.close();
+  }));
+}
+
 /** Another garden like this one, at every size. */
 async function grow() {
   await Promise.all([[320, 568, 2], [340, 640, 2], [390, 844, 3], [844, 390, 3], [1280, 800, 1]].map(async ([width, height, dpr], n) => {
@@ -392,6 +410,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, start, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, broughtBack, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, start, uncovered, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, broughtBack, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

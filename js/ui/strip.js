@@ -3,7 +3,7 @@
 // A page can also be a sheet: then the paper has a title of its own and lies in the middle, where there is room for that.
 
 const WIDE = '(min-width: 900px), (min-width: 640px) and (max-height: 500px)', KEEP = { phone: 4, wide: 12 };
-const ANSWER_MS = 3000;
+const ANSWER_MS = 3000, STALLED_MS = 4000;
 const clock = (ms) => { const d = new Date(ms); return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':'); };
 
 /** @param {HTMLElement} root the element with data-strip, as written in index.html @param {() => number} now */
@@ -44,12 +44,17 @@ export function createStrip(root, now = Date.now) {
   const foot = () => { words.hidden = !begun || !!sheet; prompt.hidden = words.hidden && answer.hidden; };
   function hush() { clearTimeout(answerAt); waits = false; answer.hidden = true; foot(); }
   field.addEventListener('input', hush);
+  function reply(text, until = !begun && page.hidden) {
+    hush(); appear();
+    answer.textContent = text; answer.hidden = false; prompt.hidden = false; aloud(text);
+    waits = until; if (!until) answerAt = setTimeout(hush, ANSWER_MS);
+  }
 
   return {
     removing,
     name(text) { name = text; head(); },
-    /** Not to be seen before a page or an answer comes, and from the start where a sheet will lie. */
-    away() { away = true; root.classList.add('sheet', 'away'); },
+    /** Not to be seen before a page or an answer comes, and from the start where a sheet will lie. A connection may stall: then it comes without one. */
+    away() { away = true; root.classList.add('sheet', 'away'); setTimeout(() => { if (away) reply('Still loading'); }, STALLED_MS); },
     /** Add a line with the time. Only the last few stay. @param {boolean} [loud] whether a screen reader says it @param {number} [when] the time it is about */
     print(text, loud = false, when = now()) {
       const line = document.createElement('li'), at = document.createElement('time'), said = document.createElement('span');
@@ -87,12 +92,8 @@ export function createStrip(root, now = Date.now) {
       if (nodes && byKey) page.focus();
       if (as) aloud(as[0]);
     },
-    /** Answer in the prompt's line, for a moment. @param {string} text @param {boolean} [until] or until a page or another answer comes */
-    answer(text, until = false) {
-      hush(); appear();
-      answer.textContent = text; answer.hidden = false; prompt.hidden = false; aloud(text);
-      waits = until; if (!until) answerAt = setTimeout(hush, ANSWER_MS);
-    },
+    /** Answer in the prompt's line, for a moment. @type {(text: string, until?: boolean) => void} until: until a page or another answer comes. So it is before the words are there: with the line gone, the buttons would move under a finger */
+    answer: reply,
     /** Show the prompt and the words. @param {string[]} list the words that are buttons; the last is the main one @param {(text:string) => void} run */
     begin(list, run) {
       if (begun) return;
