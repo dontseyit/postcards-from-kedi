@@ -33,7 +33,7 @@ const SPOTS = 3, CLOSE = 2;             // favourite spots; two that are closer 
 const INVITED = 60;                    // seconds after Play in which playing with the yarn is playing with you
 /** "the other Kedi" may open a sentence. A name that opens one stays as its owner wrote it. */
 const opening = (text) => text.replace(/(^|[.!?] )the other /g, '$1The other ');
-const nothing = () => {}, STEPPING = new Set(['walk', 'tailup']);
+const STEPPING = new Set(['walk', 'tailup']);
 
 /**
  * @param {object} world from format.fromJSON
@@ -88,10 +88,9 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       cat, role, traits, body, things, px: body.x, py: body.y, moved: 0, walking: false, frightUntil: 0, heartUntil: 0, strokes: [],
       floor: 0, lift: 0, pLift: 0, leaping: false, holds: null, holdsFor: null,   // the height it stands on, how high it is just now; what it carries, and during which run
       em: createEmotion(), brain: createBrain(behaviours),
-      needs: { ...(role === 'mine' ? needs : NEEDS_DEFAULT) }, flags: {}, novel: [], items: {}, carry: null, wish: null,
+      needs: { ...(role === 'mine' ? needs : NEEDS_DEFAULT) }, flags: {},
       w: W, h: H, world, creatures, rnd,
       get t() { return t; }, get phase() { return phase; },
-      get life() { return { bowl: 100 }; },   // a new one each time: the bowl never empties
 
       cx: () => Math.floor(body.x), cy: () => Math.floor(body.y), cell: () => c.cy() * W + c.cx(),
       /** Where it stands, or where it is going. */
@@ -114,9 +113,8 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
       /** The nearest other cat, or null. */
       other() { const far = (o) => Math.hypot(o.body.x - body.x, o.body.y - body.y); return cats.filter((o) => o !== c).sort((a, b) => far(a) - far(b))[0] ?? null; },
       creatureName: (cr) => called(sprite(world, cr.sprite)) || 'creature',
-      pointerFresh: () => null, level: () => (role === 'mine' ? levelOf(bond()) : 1), maybeGift: () => false, likeSpot: nothing, bond: nothing, mark: nothing,
+      level: () => (role === 'mine' ? levelOf(bond()) : 1),
       heart() { c.heartUntil = t + MARK.heart; },
-      emit: nothing,
       feel: (p) => push(c.em, p),
       /** The story's scene is at its height in `sec` seconds; the first one counts. A third cat has no say. */
       moment(sec = 0) { if (story.part === 'scene' && (c === mine || c === visitor)) story.height ??= t + sec; },
@@ -426,7 +424,7 @@ export function createSim(world, residents, { now = Date.now, random: rnd = Math
     },
     /** Words for what mine may do next, the likeliest first: at most three, without what it is doing. */
     likely() {
-      const word = ({ id, label }) => (id === 'nap' ? 'Napping' : label[0].toUpperCase() + label.slice(1)), { current, memory } = mine.brain;
+      const word = ({ label }) => label[0].toUpperCase() + label.slice(1), { current, memory } = mine.brain;
       const lately = ({ id, need }) => !need && memory.some((m) => m.id === id && t - m.t < BRAIN.variety), told = ({ id }) => id !== 'nature' && id !== 'habit';
       const wanted = behaviours.filter((b) => told(b) && !lately(b)).map((b) => [b.score(mine), word(b)]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0]).map(([, w]) => w);
       return [...new Set(wanted)].filter((w) => !current || w !== word(current)).slice(0, 3);

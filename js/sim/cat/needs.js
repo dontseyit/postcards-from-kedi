@@ -1,7 +1,7 @@
 // The five needs (energy, hunger, thirst, fun, love; 0..100): drift while the sim runs, pins when the world
 // cannot meet a need, and the coarse catch-up for time spent away.
 
-import { RATE, AWAY, GAIN, NEED_KEYS } from './tuning.js';
+import { RATE, AWAY, NEED_KEYS } from './tuning.js';
 import { phaseAt } from '../clock.js';
 
 const clamp = (v) => Math.max(0, Math.min(100, v));
@@ -34,14 +34,13 @@ export function drift(n, dt, c) {
 }
 
 /**
- * Coarse time away: sleeps the share its energy needs (more at night), eats from the bowl when hungry,
- * drinks if there is water, fun and love fall slowly. Never sick, never gone.
+ * Coarse time away: sleeps the share its energy needs (more at night), eats and drinks when there is something,
+ * fun and love fall slowly. Never sick, never gone.
  * @param {object} n needs (mutated) @param {number} seconds already capped by the caller
- * @param {{traits:object, hasWater:boolean, hasFood:boolean, bowl:number, startMs:number}} c
- * @returns {number} the bowl level afterwards
+ * @param {{traits:object, hasWater:boolean, hasFood:boolean, startMs:number}} c
  */
 export function catchUp(n, seconds, c) {
-  let bowl = c.bowl, asleep = n.energy < AWAY.sleepBelow;
+  let asleep = n.energy < AWAY.sleepBelow;
   const T = c.traits;
   for (let s = 0; s < seconds; s += AWAY.chunk) {
     const dt = Math.min(AWAY.chunk, seconds - s), m = dt / 60;
@@ -56,14 +55,10 @@ export function catchUp(n, seconds, c) {
     n.thirst = c.hasWater ? n.thirst + RATE.thirst * m : 0;
     n.hunger = c.hasFood ? n.hunger + RATE.hunger * m : 0;
     if (c.hasWater && !asleep && n.thirst > AWAY.drinkAbove) n.thirst = 0;
-    if (c.hasFood && !asleep && n.hunger > AWAY.eatAbove && bowl > 0) {
-      const eat = Math.min(n.hunger, bowl / GAIN.bowlPerHunger);
-      n.hunger -= eat; bowl = Math.max(0, bowl - eat * GAIN.bowlPerHunger);
-    }
+    if (c.hasFood && !asleep && n.hunger > AWAY.eatAbove) n.hunger = 0;
     const slow = asleep ? 1 : AWAY.slow;
     n.fun -= (asleep ? RATE.funAsleep : RATE.fun * (0.7 + T.playful * 0.6)) * slow * m;
     n.love -= (asleep ? RATE.loveAsleep : RATE.love * (0.6 + T.affectionate * 0.8)) * slow * m;
     for (const k of NEED_KEYS) n[k] = clamp(n[k]);
   }
-  return bowl;
 }

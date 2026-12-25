@@ -7,7 +7,7 @@ import { BRAIN } from './tuning.js';
 /**
  * @typedef {object} Behaviour
  * @property {string} id
- * @property {string} label            activity words for the readout
+ * @property {string} label            the word for it on the cat's page
  * @property {(ctx:object)=>number} score
  * @property {(ctx:object, run:object)=>boolean|void} start   false = cannot start
  * @property {(ctx:object, run:object, dt:number)=>'running'|'done'|'failed'} step

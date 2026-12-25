@@ -1,5 +1,4 @@
-// The cat's body: a continuous position in tiles, gaits with easing, facing, the pose it holds,
-// and where on the body a touch lands (head, back, rear, belly).
+// The cat's body: a continuous position in tiles, gaits with easing, facing, and the pose it holds.
 
 import { GAIT, EASE, STRIDE } from './tuning.js';
 
@@ -54,19 +53,4 @@ export const stepOf = (body) => Math.floor(body.dist / STRIDE);
 /** Turn to face a point horizontally. */
 export function lookAt(body, x) {
   if (Math.abs(x - body.x) > 0.05) body.face = x > body.x ? 1 : -1;
-}
-
-/**
- * Where a touch at (x, y) lands on the cat's 1×1 tile box (centre at body.x, body.y), split by facing:
- * the front third is the head, the middle the back, the back third the rear (tail base). A rolled-over
- * cat shows its belly in the middle; otherwise the low middle strip is the belly.
- * @returns {'head'|'back'|'rear'|'belly'}
- */
-export function touchZone(body, x, y, rolled = false) {
-  const along = (x - (body.x - 0.5)) * body.face;           // 0..1 from the tail end when facing right
-  const u = body.face === 1 ? along : 1 + along;           // normalise for facing left
-  const low = y - (body.y - 0.5) > 0.72;
-  if (u > 2 / 3) return 'head';
-  if (u < 1 / 3) return 'rear';
-  return rolled || low ? 'belly' : 'back';
 }

@@ -1,7 +1,7 @@
 // A visit is one story in five parts: the visitor walks in, shows its nature, meets the cat of the house, something
 // happens between them, and it shows its habit. Each part has a latest end, so nothing can hold the story up. Below the
-// story is what a cat can do on its own: the live game's behaviours that need no player, its nature, its habit, and what
-// the things around it offer.
+// story is what a cat can do on its own: what every cat does (behaviours.js), its nature, its habit, and what the things
+// around it offer.
 
 import { BEHAVIOURS } from '../../../js/sim/cat/behaviours.js';
 import { nearest } from '../../../js/sim/nav.js';
@@ -12,7 +12,6 @@ import { MEETINGS, contact, go, walk, hold, show, then, play, best, xy, aside, b
 /** The parts of a visit, and when each is over at the latest, in seconds from the start. */
 export const PARTS = { enter: 4, nature: 11, contact: 14, scene: 24, habit: 30 };
 
-const USED = new Set('drink eat nap groom loaf sit sitBy fav toy fish watch chase zoomies wander flee scared'.split(' '));
 const NATURE_SCORE = 0.45, HABIT_SCORE = 0.35;           // a nature counts the more, the further it is from the middle
 const SOON = 4, LEAVES = 3;                              // seconds a way may take within a visit; leaves lying about at most
 
@@ -137,20 +136,20 @@ const visit = {
 
 /** The same acts, on its own: towards the nearest cat, and its habit. */
 const nature = {
-  id: 'nature', label: 'Its nature', interruptible: true,
+  id: 'nature', label: 'Its nature',
   score(ctx) { const { traits } = ctx.cat; return ctx.other() ? NATURE_SCORE * Math.abs(traits[natureOf(traits).trait] - 3.5) / 3.5 : 0; },
   start(ctx, run) { const { trait, high } = natureOf(ctx.cat.traits); run.other = ctx.other(); run.scenes = NATURE[trait][high ? 0 : 1](ctx, run.other, false); },
   step: (ctx, run, dt) => (play(ctx, run, dt, run.other) ? 'running' : 'done'),
 };
 const habit = {
-  id: 'habit', label: 'Its habit', interruptible: true,
+  id: 'habit', label: 'Its habit',
   score: (ctx) => (HABITS[ctx.cat.habit] && !(ctx.cat.habit === 6 && ctx.phase === 'day') ? HABIT_SCORE : 0),
   start(ctx, run) { run.other = ctx.other(); run.scenes = HABITS[ctx.cat.habit]?.(ctx, run.other); return !!run.scenes; },
   step: (ctx, run, dt) => (play(ctx, run, dt, run.other) ? 'running' : 'done'),
 };
 /** One for each use a thing can have. */
 const uses = Object.keys(USES).map((name) => ({
-  id: `use.${name}`, label: USES[name].word, interruptible: true, need: !!USES[name].need,
+  id: `use.${name}`, label: USES[name].word, need: !!USES[name].need,
   score: (ctx) => offer(ctx, name)?.score ?? 0,
   start(ctx, run) { run.other = ctx.other(); run.scenes = soon(ctx, name, Infinity, { gait: USES[name].need ? 'trot' : 'walk' }); return !!run.scenes; },
   step: (ctx, run, dt) => (play(ctx, run, dt, run.other) ? 'running' : 'done'),
@@ -175,6 +174,6 @@ const answers = [
 
 /** The list for createBrain. @param {number} awakeFor seconds without a nap, so nobody sleeps through a visit */
 export function behavioursFor(awakeFor = 0) {
-  const list = BEHAVIOURS.filter((b) => USED.has(b.id)).map((b) => (b.id === 'nap' ? { ...b, score: (ctx) => (ctx.t < awakeFor ? 0 : b.score(ctx)) } : b));
+  const list = BEHAVIOURS.map((b) => (b.id === 'nap' ? { ...b, score: (ctx) => (ctx.t < awakeFor ? 0 : b.score(ctx)) } : b));
   return [...list, visit, nature, habit, ...uses, ...answers];
 }

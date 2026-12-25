@@ -1,5 +1,5 @@
-// The recipe model: what a world is grown from. The generator that grows it is in generator.js, which exports all of
-// this again. It is a file of its own because opening a world needs the recipe but not the generator.
+// The recipe model: what a world is grown from. The generator that grows it is in generator.js: opening a world needs
+// the recipe but not the generator.
 
 import STARTERS from '../content/starters.js';
 import { hasTag } from './query.js';
@@ -21,17 +21,15 @@ export const GEN_ROLES = [
 ];
 /** Water + forest + groves never take more than this % of the map. */
 export const MAP_CAP = 90;
-export const CREATURES_DEFAULT = 3, CREATURES_MAX = 30, SCARY_MAX = 10;
+const CREATURES_DEFAULT = 3, CREATURES_MAX = 30;
+export const SCARY_MAX = 10;
 /** Sprites one recipe role can pick. */
 export const MAX_PICKS = 64;
 /** Meadow roles a "plant" may be picked for (specks are ground detail). */
 export const MEADOW_ROLES = ['flower', 'grass', 'rock'];
 
 export const AREA_ROLES = GEN_ROLES.filter((r) => r.area);
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-/** Words for a clustering value. */
-export const clusterWord = (v) => (v <= 15 ? 'Scattered' : v <= 40 ? 'Loose patches' : v <= 70 ? 'Patches' : v <= 90 ? 'Clumps' : 'Tight clumps');
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
  * A clean recipe from anything (file, storage, starter); missing or odd values fall back to the defaults.
@@ -71,5 +69,3 @@ export function roleIds(world, key) {
 }
 export const creatureIds = (world) => world.sprites.filter((s) => s.actor === 'creature' && !s.hidden && !hasTag(s, 'scary')).map((s) => s.id);
 export const scaryIds = (world) => world.sprites.filter((s) => s.actor === 'creature' && !s.hidden && hasTag(s, 'scary')).map((s) => s.id);
-/** True when no recipe role has anything picked (generation then only places the cat and creatures). */
-export const recipeEmpty = (world) => GEN_ROLES.every((r) => !roleIds(world, r.key).length);

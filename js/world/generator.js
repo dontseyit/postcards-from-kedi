@@ -1,38 +1,21 @@
 // The landscape generator: one seed and one recipe always grow the same world.
-// Ported from the old engine unchanged in algorithm (the starters' maps are exactly generate(recipe, seed)).
+// The starters' maps are exactly generate(recipe, seed).
 // Pure: reads a world, returns new map/actors or moves cat spots; never touches the DOM.
 
 import { mulberry32 } from '../core/rng.js';
 import { N4, N8, bfs } from '../core/grid.js';
 import { hasTag, habitatOf, moveOf, isBig } from './query.js';
-import { GEN_ROLES, AREA_ROLES, MAP_CAP, clamp, roleIds, creatureIds, scaryIds } from './recipe.js';
-
-export * from './recipe.js';
+import { GEN_ROLES, AREA_ROLES, MAP_CAP, roleIds, creatureIds, scaryIds } from './recipe.js';
 
 /**
- * Shares actually used: roles with nothing picked take no space; over-full groups are scaled down to fit.
- * @returns {{share:Object, sums:{map:number, meadow:number}, scaled:{map:boolean, meadow:boolean}}}
+ * Shares actually used, by role: roles with nothing picked take no space; over-full groups are scaled down to fit.
  */
-export function effectiveShares(world) {
+function effectiveShares(world) {
   const share = {}, sums = { map: 0, meadow: 0 };
   AREA_ROLES.forEach((r) => { share[r.key] = roleIds(world, r.key).length ? world.recipe.abundance[r.key] / 100 : 0; sums[r.area] += share[r.key]; });
-  const cap = { map: MAP_CAP / 100, meadow: 1 }, scaled = {};
-  ['map', 'meadow'].forEach((a) => {
-    scaled[a] = sums[a] > cap[a];
-    if (scaled[a]) AREA_ROLES.filter((r) => r.area === a).forEach((r) => { share[r.key] *= cap[a] / sums[a]; });
-  });
-  return { share, sums, scaled };
-}
-
-/**
- * The three plain knobs of the Change sheet. Each of water, trees, flowers is -1 (less), 0 (as is) or 1 (more).
- * @returns {Object} a new recipe
- */
-export function nudgeRecipe(recipe, { water = 0, trees = 0, flowers = 0 } = {}) {
-  const r = JSON.parse(JSON.stringify(recipe)), f = (k) => (k < 0 ? 0.5 : k > 0 ? 1.6 : 1);
-  const scale = (key, k) => { const role = GEN_ROLES.find((x) => x.key === key); r.abundance[key] = clamp(Math.round(r.abundance[key] * f(k)), 0, role.max); };
-  scale('water', water); scale('edge', trees); scale('grove', trees); scale('flower', flowers);
-  return r;
+  const cap = { map: MAP_CAP / 100, meadow: 1 };
+  AREA_ROLES.forEach((r) => { if (sums[r.area] > cap[r.area]) share[r.key] *= cap[r.area] / sums[r.area]; });
+  return share;
 }
 
 function valueNoise(rng, cell, W, H) {
@@ -54,7 +37,7 @@ function fbm(rng, cell, octaves, W, H) {
   return (x, y) => layers.reduce((s, [f, a]) => s + f(x, y) * a, 0) / total;
 }
 /** Distance in tiles (8 ways) from every cell to the nearest source; -1 where there are none. */
-export const distField = (W, H, sources) => bfs(W, H, sources, () => true, Infinity, N8).dist;
+const distField = (W, H, sources) => bfs(W, H, sources, () => true, Infinity, N8).dist;
 
 /* Tidy a shape (mask: 1 = in) and bring it back to `target` cells, growing or shrinking along its edge by score
    (higher score = more wanted). Lone bits smaller than minPart go; holes smaller than maxHole are filled. */
@@ -120,7 +103,7 @@ export function generate(world, seed) {
   const W = world.width, H = world.height, rng = mulberry32(seed);
   const get = (id) => world.byId.get(id), walkable = (id) => !id || !get(id) || !get(id).solid;
   const { clustering } = world.recipe;
-  const { share } = effectiveShares(world);
+  const share = effectiveShares(world);
   const R = Object.fromEntries(GEN_ROLES.map((r) => [r.key, roleIds(world, r.key)]));
   const N = W * H, m = new Array(N).fill(null), all = Array.from({ length: N }, (_, i) => i);
   const big = Math.max(W, H), lerp = (a, b, t) => a + (b - a) * t;
@@ -322,12 +305,11 @@ export function generate(world, seed) {
  * meadow a short walk from the cat, apart from the other spots. Mutates world.zoneMap.
  * @param {Object} world
  * @param {() => number} [random=Math.random]
- * @returns {string[]} names of the spots that moved (spots that had cells)
  */
 export function settleSpots(world, random = Math.random) {
-  const { width: W, height: H, map, zoneMap } = world, N = W * H, moved = [];
+  const { width: W, height: H, map, zoneMap } = world, N = W * H;
   const cat = world.actors.find((a) => a.type === 'cat');
-  if (!cat || !world.zones.length) return moved;
+  if (!cat || !world.zones.length) return;
   const get = (id) => world.byId.get(id), walkable = (id) => !id || !get(id) || !get(id).solid;
   const d = bfs(W, H, cat.y * W + cat.x, (j) => walkable(map[j])).dist;
   const wet = distField(W, H, Array.from({ length: N }, (_, i) => i).filter((i) => map[i] && !walkable(map[i]) && hasTag(get(map[i]), 'water')));
@@ -354,7 +336,5 @@ export function settleSpots(world, random = Math.random) {
       const i = y * W + x; if (ok(i)) near.push([i, (x + 0.5 - sx - 0.5) ** 2 + (y + 0.5 - sy - 0.5) ** 2 * 1.2]);
     }
     near.sort((p, q) => p[1] - q[1]).slice(0, n).forEach(([i]) => { zoneMap[i] = z.id; });
-    if (cells.length) moved.push(z.name);
   });
-  return moved;
 }

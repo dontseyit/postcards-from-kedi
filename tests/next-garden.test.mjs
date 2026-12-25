@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON, toJSON, FORMAT } from '../js/world/format.js';
 import { createStore } from '../js/world/store.js';
-import { cellsFor, isOpenIdx, sprite, spriteAt, hasTag, creatureSprites, moveOf } from '../js/world/query.js';
+import { cellsFor, isOpenIdx, sprite, spriteAt, hasTag, moveOf } from '../js/world/query.js';
 import { resize } from '../js/world/edit.js';
 import { mulberry32 } from '../js/core/rng.js';
 import { bfs } from '../js/core/grid.js';
@@ -228,9 +228,9 @@ export default [
       assert.equal(added.length, all ? 4 : 1); assert.match(message, /^Added /); assert.equal(there.list().length, before + added.length);
       there.go(added.at(-1));
       const back = to.keep.garden(0); assert.deepEqual([back.world.map, back.things, back.spots, back.world.sprites], [garden.world.map, garden.things, garden.spots, garden.world.sprites]);
-      const oldGame = createStore({ storage: memoryStorage() }); oldGame.boot(); assert.equal(oldGame.importFile(text, 'gardens.json').added.length, added.length, 'the old game reads it');
+      const { format, version } = JSON.parse(text); assert.deepEqual([format, version], ['garden-cat', 2], 'the first game reads it');
     }
-    const to = player(), there = openGardens(to.storage, to.keep, 0), plain = from.store.exportAll(), { added } = there.importText(plain, 'old.json');
+    const to = player(), there = openGardens(to.storage, to.keep, 0), plain = JSON.stringify({ format: FORMAT, version: 2, app: 'Postcards from Kedi 2.0', active: 0, worlds: from.store.list().map((w) => from.store.read(w.id)) }), { added } = there.importText(plain, 'old.json');
     there.go(added[1]); assert.deepEqual(to.keep.garden(0).things, thingsOf(1), 'an old export has no things: the usual ones');
     const empty = memoryStorage(), k = createKeep(empty), g = openGardens(empty, k, 2);
     assert.equal(JSON.parse(g.exportText()).meta.name, NAMES[2]); assert.equal(old(empty), '[]', 'exporting changes nothing');
@@ -340,7 +340,7 @@ export default [
   ['creatures make room', () => {
     let moved = 0;
     for (const style of [0, 1, 2]) {
-      const s = site(style), walks = new Set(creatureSprites(s.world).filter((c) => moveOf(c) !== 'fly').map((c) => c.id)), place_ = ({ x, y }) => Math.floor(y) * s.W + Math.floor(x); s.run(5);
+      const s = site(style), walks = new Set(s.world.sprites.filter((c) => c.actor === 'creature' && moveOf(c) !== 'fly').map((c) => c.id)), place_ = ({ x, y }) => Math.floor(y) * s.W + Math.floor(x); s.run(5);
       for (const c of s.sim.state.creatures.filter((c) => walks.has(c.sprite))) {
         const i = place_(c); if (s.put('pine', i) !== true) continue;
         s.run(1); moved++; assert.ok(s.sim.state.creatures.every((o) => !walks.has(o.sprite) || place_(o) !== i), 'nobody lives in a tree');

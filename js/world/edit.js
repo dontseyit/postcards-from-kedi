@@ -1,16 +1,13 @@
-// Every edit a player can make to a world: painting, cat spots, size, regrow, sprites, frames, poses, pixels.
-// Each function mutates the world in place (push a history snapshot first) and keeps world.byId in step.
+// Every edit a player can make to a world: placing and clearing, size, regrow, sprites, frames, pixels.
+// Each function mutates the world in place and keeps world.byId in step.
 // A big element (a 16×16 home) covers a 2×2 block of cells: painting places a whole block, and anything that covers
 // part of a block clears all of it, so the map only ever holds whole blocks (format.repairBlocks is the safety net).
 // Pure: no DOM.
 
 import STARTERS from '../content/starters.js';
-import { T, sideOf, ZONE_COLORS, MAX_SPRITES, MAX_FRAMES, MAX_WALK, MAX_ZONES, cleanTags, slug, rebuildIndex, fromJSON, repairBlocks } from './format.js';
-import { floodSame } from '../core/grid.js';
-import { generate, settleSpots, MAX_PICKS } from './generator.js';
+import { T, MAX_SPRITES, MAX_FRAMES, rebuildIndex, fromJSON, repairBlocks } from './format.js';
+import { generate, settleSpots } from './generator.js';
 import { hasTag, isBig, bigBlocks } from './query.js';
-
-export const SIZES = [20, 40];
 
 /* ---------- names and ids ---------- */
 
@@ -34,12 +31,6 @@ export function uniqueIn(taken, base, max, rnd = Math.random) {
   do { name = `${stem} ${nameTag(rnd)}`; } while (taken(name) && ++tries < 200);
   return name;
 }
-/** An id not used yet: base, base_2, base_3 … (or base + n when sep is ''). */
-export function uniqueId(taken, base, sep = '_') {
-  if (!taken(base)) return base;
-  let n = 2; while (taken(`${base}${sep}${n}`)) n++;
-  return `${base}${sep}${n}`;
-}
 const spriteNameTaken = (world, except) => (n) => world.sprites.some((s) => s !== except && s.name === n);
 
 /* ---------- the map: terrain and actors ---------- */
@@ -47,26 +38,13 @@ const spriteNameTaken = (world, except) => (n) => world.sprites.some((s) => s !=
 const sp = (world, id) => (id ? world.byId.get(id) : null);
 const actorAt = (world, x, y) => world.actors.findIndex((a) => a.x === x && a.y === y);
 
-/**
- * Place an actor sprite. There is one cat: placing it moves it (and evicts a creature there).
- * A stroke places at most one creature; a creature never replaces the cat.
- * @param {{actorPlaced?:boolean}} [stroke] shared across one press-drag
- * @returns {boolean} changed
- */
-export function placeActor(world, x, y, id, stroke = {}) {
-  const s = sp(world, id); if (!s || !s.actor) return false;
+/** Place an actor sprite. There is one cat: placing it moves it (and evicts a creature there); a creature never replaces it. */
+function placeActor(world, x, y, s) {
   const here = actorAt(world, x, y);
-  if (s.actor === 'cat') {
-    if (here >= 0 && world.actors[here].type !== 'cat') world.actors.splice(here, 1);
-    const cat = world.actors.find((a) => a.type === 'cat');
-    if (cat) { cat.x = x; cat.y = y; cat.sprite = id; } else world.actors.push({ type: 'cat', sprite: id, x, y });
-    return true;
-  }
-  if (stroke.actorPlaced) return false;
-  if (here >= 0 && world.actors[here].type === 'cat') return false;
-  if (here >= 0) world.actors.splice(here, 1);
-  world.actors.push({ type: 'creature', sprite: id, x, y });
-  stroke.actorPlaced = true;
+  if (s.actor !== 'cat' && world.actors[here]?.type === 'cat') return false;
+  if (here >= 0 && world.actors[here].type !== 'cat') world.actors.splice(here, 1);
+  const cat = s.actor === 'cat' && world.actors.find((a) => a.type === 'cat');
+  if (cat) Object.assign(cat, { x, y, sprite: s.id }); else world.actors.push({ type: s.actor, sprite: s.id, x, y });
   return true;
 }
 
@@ -79,40 +57,18 @@ function clearBlocks(world, cells) {
 }
 
 /**
- * Why a big element can't go with its top-left at (x, y): a sentence to show, '' when it would overlap a block
- * this stroke already placed (skip quietly), or null when it can (and for every other element).
- * @param {{blocks?:Set<number>}} [stroke] shared across one press-drag
+ * Put a sprite on one cell (actor sprites place an actor instead). A big element places its 2×2 block with (x, y) as
+ * the top-left, or nothing when that runs off the map or would cover someone. @returns {boolean} changed
  */
-export function blockProblem(world, x, y, id, stroke = {}) {
-  const s = sp(world, id);
-  if (!isBig(s)) return null;
-  if (x < 0 || y < 0 || x + 1 >= world.width || y + 1 >= world.height) return `${s.name} covers 2 × 2 tiles and runs off the map here. Paint it one tile further in.`;
-  const cells = blockAt(world, y * world.width + x);
-  if (stroke.blocks && cells.some((i) => stroke.blocks.has(i))) return '';
-  const a = world.actors.find((k) => cells.includes(k.y * world.width + k.x));
-  if (!a) return null;
-  const who = a.type === 'cat' ? world.meta.catName : `the ${(sp(world, a.sprite)?.name || 'creature').toLowerCase()}`;
-  return `${s.name} would cover ${who}. Paint it on clear ground.`;
-}
-
-/**
- * Paint one cell with a sprite (actor sprites place an actor instead). A big element places its 2×2 block with
- * (x, y) as the top-left, or nothing (blockProblem says why).
- */
-export function paintCell(world, x, y, id, stroke = {}) {
-  if (sp(world, id)?.actor) return placeActor(world, x, y, id, stroke);
-  const i = y * world.width + x;
-  if (isBig(sp(world, id))) {
-    if (blockProblem(world, x, y, id, stroke) !== null) return false;
-    if (bigBlocks(world).includes(i) && world.map[i] === id) return false;
-    const cells = blockAt(world, i);
-    clearBlocks(world, cells);
-    cells.forEach((j) => { world.map[j] = id; (stroke.blocks ||= new Set()).add(j); });
-  } else {
-    if (world.map[i] === id) return false;
-    clearBlocks(world, [i]);
-    world.map[i] = id;
-  }
+export function paintCell(world, x, y, id) {
+  const s = sp(world, id), i = y * world.width + x, big = isBig(s);
+  if (s?.actor) return placeActor(world, x, y, s);
+  if (big && (x + 1 >= world.width || y + 1 >= world.height)) return false;
+  const cells = big ? blockAt(world, i) : [i];
+  if (big && world.actors.some((a) => cells.includes(a.y * world.width + a.x))) return false;
+  if (world.map[i] === id && (!big || bigBlocks(world).includes(i))) return false;
+  clearBlocks(world, cells);
+  cells.forEach((j) => { world.map[j] = id; });
   repairBlocks(world);
   return true;
 }
@@ -127,26 +83,9 @@ export function eraseCell(world, x, y) {
   repairBlocks(world);
   return true;
 }
-/** 4-connected flood fill of same terrain with a sprite (an actor sprite just places one actor, a big one one block). */
-export function fillAt(world, x, y, id, stroke = {}) {
-  if (sp(world, id)?.actor || isBig(sp(world, id))) return paintCell(world, x, y, id, stroke);
-  const { width: W, height: H } = world, start = y * W + x;
-  if (world.map[start] === id) return false;
-  const cells = floodSame(W, H, world.map, start);
-  clearBlocks(world, cells);
-  cells.forEach((i) => { world.map[i] = id; });
-  repairBlocks(world);
-  return true;
-}
-/** Empty the terrain and actors; cat spots and sprites stay. */
-export function clearMap(world) {
-  world.map = new Array(world.width * world.height).fill(null);
-  world.actors = [];
-}
 
 /**
  * New ground and actors from the world's recipe. fresh: clear the cat spots first (a new world) so they settle anew.
- * @returns {{seed:number, moved:string[]}} moved: names of cat spots the new ground pushed elsewhere
  */
 export function regrow(world, { seed, fresh = false, random = Math.random } = {}) {
   seed = seed ?? Math.floor(random() * 1e9);
@@ -154,7 +93,7 @@ export function regrow(world, { seed, fresh = false, random = Math.random } = {}
   world.map = g.map; world.actors = g.actors; world.meta.seed = seed;
   repairBlocks(world);
   if (fresh) world.zoneMap = new Array(world.width * world.height).fill(null);
-  return { seed, moved: settleSpots(world, random) };
+  settleSpots(world, random);
 }
 
 /**
@@ -180,11 +119,10 @@ function nearestCell(n, tx, ty, ok) {
  * Make the world n × n. Growing centres the old map in open ground; shrinking keeps the middle and brings back
  * what the cat needs (a cat spot, food, water, home, bed) and anyone left outside, on the nearest free tile
  * (a big home on the nearest free 2×2; a block the edge cuts goes whole).
- * @returns {{moved:string[], shrink:boolean}|null} null when the size is already n × n
  */
 export function resize(world, n) {
   const { width: W, height: H, map, zoneMap } = world;
-  if (W === n && H === n) return null;
+  if (W === n && H === n) return;
   const walkable = (id) => !id || !sp(world, id)?.solid;
   const ox = Math.floor((n - W) / 2), oy = Math.floor((n - H) / 2);
   const inside = (x, y) => x >= 0 && y >= 0 && x < n && y < n, clampN = (v) => Math.max(0, Math.min(n - 1, v));
@@ -202,7 +140,6 @@ export function resize(world, n) {
     for (let i = 0; i < W * H; i++) if (has(i)) { sx += i % W; sy += (i / W) | 0; c++; }
     return c ? [clampN(Math.round(sx / c) + ox), clampN(Math.round(sy / c) + oy), c] : null;
   };
-  const moved = [];
   world.zones.forEach((zn) => {
     if (z.includes(zn.id)) return;
     const at = middleOf((i) => zoneMap[i] === zn.id); if (!at) return;
@@ -210,7 +147,6 @@ export function resize(world, n) {
       const i = nearestCell(n, at[0], at[1], (j) => !z[j] && walkable(m[j]));
       if (i >= 0) z[i] = zn.id;
     }
-    moved.push(zn.name);
   });
   ['food', 'water', 'home', 'nap'].forEach((tag) => {
     const has = (id) => hasTag(sp(world, id), tag);
@@ -219,9 +155,8 @@ export function resize(world, n) {
     for (let i = 0; i < W * H; i++) if (has(map[i])) { const d = (i % W - W / 2) ** 2 + (((i / W) | 0) - H / 2) ** 2; if (d < pd) { pd = d; pick = i; } }
     const id = map[pick], cellsOf = (j) => (!isBig(sp(world, id)) ? [j] : j % n + 1 < n && j + n < n * n ? [j, j + 1, j + n, j + n + 1] : null);
     const i = nearestCell(n, clampN(pick % W + ox), clampN(((pick / W) | 0) + oy), (j) => cellsOf(j)?.every((c) => !m[c] && !z[c]));
-    if (i >= 0) { cellsOf(i).forEach((c) => { m[c] = id; }); moved.push(sp(world, id)?.name || tag); }
+    if (i >= 0) cellsOf(i).forEach((c) => { m[c] = id; });
   });
-  const shrink = n < W || n < H;
   world.width = n; world.height = n; world.map = m; world.zoneMap = z;
   repairBlocks(world);
   const kept = [];
@@ -231,7 +166,6 @@ export function resize(world, n) {
     if (!inside(x, y) || !free(y * n + x)) {
       const i = nearestCell(n, clampN(x), clampN(y), free);
       if (i < 0) { if (a.type !== 'cat') return; x = clampN(x); y = clampN(y); } else { x = i % n; y = (i / n) | 0; }
-      if (a.type === 'cat') moved.push(world.meta.catName || 'the cat');
     }
     kept.push({ ...a, x, y });
   });
@@ -239,55 +173,6 @@ export function resize(world, n) {
   /* Kedi's favourite spots follow the map */
   const life = world.meta.life;
   if (life?.favs) life.favs = life.favs.map((f) => ({ ...f, x: f.x + ox, y: f.y + oy })).filter((f) => inside(f.x, f.y));
-  return { moved: [...new Set(moved)], shrink };
-}
-
-/* ---------- cat spots (zones) ---------- */
-
-export const zoneById = (world, id) => world.zones.find((z) => z.id === id) || null;
-export const zoneCells = (world, id) => world.zoneMap.reduce((n, v) => n + (v === id ? 1 : 0), 0);
-const uniqueZoneId = (world, name, except) => uniqueId((id) => world.zones.some((z) => z !== except && z.id === id), slug(name, 'zone'), '-');
-
-/** A new cat spot (name ≤ 32, unique; id = slug of the name; tint cycles ZONE_COLORS). @returns {Object|null} null at MAX_ZONES */
-export function addZone(world, name = 'New spot', rnd = Math.random) {
-  if (world.zones.length >= MAX_ZONES) return null;
-  const nm = uniqueIn((n) => world.zones.some((z) => z.name === n), name, 32, rnd);
-  const z = { id: uniqueZoneId(world, nm), name: nm, color: ZONE_COLORS[world.zones.length % ZONE_COLORS.length], tags: [] };
-  world.zones.push(z);
-  return z;
-}
-/** Rename a spot; its id follows the name and its painted cells move with it. @returns {string|null} the new id */
-export function renameZone(world, id, name, rnd = Math.random) {
-  const z = zoneById(world, id); if (!z) return null;
-  z.name = uniqueIn((n) => world.zones.some((o) => o !== z && o.name === n), String(name || '').trim().slice(0, 32) || 'Untitled', 32, rnd);
-  const nid = uniqueZoneId(world, z.name, z);
-  if (nid !== z.id) { world.zoneMap = world.zoneMap.map((v) => (v === z.id ? nid : v)); z.id = nid; }
-  return z.id;
-}
-export function setZoneColor(world, id, color) {
-  const z = zoneById(world, id);
-  if (z && /^#[0-9a-f]{6}$/i.test(color)) z.color = color.toLowerCase();
-}
-export function setZoneTags(world, id, tags) {
-  const z = zoneById(world, id); if (z) z.tags = cleanTags(tags);
-}
-export function clearZone(world, id) { world.zoneMap = world.zoneMap.map((v) => (v === id ? null : v)); }
-export function deleteZone(world, id) {
-  world.zones = world.zones.filter((z) => z.id !== id);
-  clearZone(world, id);
-}
-/** Paint (zoneId) or erase (null) one cell of the cat spot layer. */
-export function paintZone(world, x, y, zoneId) {
-  const i = y * world.width + x;
-  if (world.zoneMap[i] === zoneId) return false;
-  world.zoneMap[i] = zoneId;
-  return true;
-}
-export function fillZone(world, x, y, zoneId) {
-  const { width: W, height: H } = world, start = y * W + x;
-  if (world.zoneMap[start] === zoneId) return false;
-  floodSame(W, H, world.zoneMap, start).forEach((i) => { world.zoneMap[i] = zoneId; });
-  return true;
 }
 
 /* ---------- sprites ---------- */
@@ -297,7 +182,7 @@ export const catUses = (world, id) => Object.values(world.cat || {}).some((v) =>
 /* used as a frame by another sprite (a sprite listing itself as its first frame doesn't count) */
 const frameElsewhere = (world, id, except) => world.sprites.some((s) => s !== except && s.id !== id && (s.frames || []).includes(id));
 /** Locked sprites (a cat pose, a frame of another sprite) cannot be deleted. */
-export const isLocked = (world, s) => catUses(world, s.id) || frameElsewhere(world, s.id);
+const isLocked = (world, s) => catUses(world, s.id) || frameElsewhere(world, s.id);
 
 /** Room for `n` more sprites? (MAX_SPRITES, the most a file is read with) */
 export const roomFor = (world, n = 1) => world.sprites.length + n <= MAX_SPRITES;
@@ -312,15 +197,6 @@ export function newSprite(world, rnd = Math.random) {
   world.sprites.splice(at + 1, 0, s);
   rebuildIndex(world);
   return s;
-}
-/** A copy (id <base>_copyN): pixels, solid and tags; not its actor role or frames. @returns {Object|null} null when full */
-export function duplicateSprite(world, id, rnd = Math.random) {
-  const src = sp(world, id); if (!src || !roomFor(world)) return null;
-  let n = 2, nid; do { nid = `${src.id.replace(/_\d+$/, '')}_copy${n++}`; } while (world.byId.has(nid));
-  const copy = { ...blank(nid, uniqueIn(spriteNameTaken(world), src.name, 24, rnd)), px: src.px.slice(), solid: src.solid, tags: (src.tags || []).slice() };
-  world.sprites.splice(world.sprites.indexOf(src) + 1, 0, copy);
-  rebuildIndex(world);
-  return copy;
 }
 /** Rename: at most 24 characters, empty → "Untitled", a clash gets a short tag. @returns {string} the name given */
 export function renameSprite(world, id, name, rnd = Math.random) {
@@ -339,10 +215,10 @@ export function deleteSprite(world, id) {
   return true;
 }
 
-/* ---------- animation frames and cat poses ---------- */
+/* ---------- animation frames ---------- */
 
 /** The sprite that owns an animation (the sprite itself if it isn't a frame). */
-export function animOwner(world, s) {
+function animOwner(world, s) {
   if (!s) return null;
   if (s.frames && s.frames.length) return s;
   return world.sprites.find((o) => o.frames && o.frames.includes(s.id)) || s;
@@ -350,11 +226,10 @@ export function animOwner(world, s) {
 /** Frame ids of an owner, in order (just the owner when not animated). */
 export const framesOf = (world, owner) => (owner.frames && owner.frames.length ? owner.frames.filter((f) => world.byId.has(f)) : [owner.id]);
 
-/** Add a frame after the selected one, copying it. For a cat pose, adds a walk step. @returns {string|null} new id, null when full */
+/** Add a frame after the selected one, copying it. @returns {string|null} new id, null when full or for the cat */
 export function addFrame(world, selectedId) {
   const sel = sp(world, selectedId);
-  if (!sel || !roomFor(world)) return null;
-  if (sel.actor === 'cat' || catUses(world, sel.id)) return addWalkStep(world, selectedId);
+  if (!sel || !roomFor(world) || sel.actor === 'cat' || catUses(world, sel.id)) return null;
   const owner = animOwner(world, sel);
   if (!owner || owner.hidden || (owner.frames?.length || 1) >= MAX_FRAMES) return null;
   if (!owner.frames || !owner.frames.length) owner.frames = [owner.id];
@@ -368,10 +243,9 @@ export function addFrame(world, selectedId) {
   rebuildIndex(world);
   return id;
 }
-/** Delete a frame (never the owner's first). For a walk step, deletes the step. */
+/** Delete a frame (never the owner's first, never one of the cat's). */
 export function deleteFrame(world, id) {
   const s = sp(world, id); if (!s) return false;
-  if (Array.isArray(world.cat?.walk) && world.cat.walk.includes(id)) return deleteWalkStep(world, id);
   const owner = animOwner(world, s);
   if (!owner || s === owner || !owner.frames || !owner.frames.includes(s.id) || catUses(world, s.id)) return false;
   owner.frames = owner.frames.filter((f) => f !== s.id);
@@ -384,77 +258,11 @@ export function deleteFrame(world, id) {
   return true;
 }
 
-const POSE_LABEL = { sit: 'Sit', walk: 'Walk', sleep: 'Sleep', zzz: 'Bubble', groom: 'Groom', stretch: 'Stretch', loaf: 'Loaf', crouch: 'Crouch', pounce: 'Pounce', roll: 'Roll' };
-/**
- * Every cat pose sprite, for the pose strip: [{id, key, step, label}] ("Start" for an actor sprite no pose lists).
- * A held pose's idle frames follow it, each once ("Sit 2", "Sit 3").
- */
-export function catPoseList(world) {
-  const out = [], cat = world.sprites.find((s) => s.actor === 'cat'), cfg = world.cat || {};
-  const add = (o) => { if (world.byId.has(o.id) && !out.some((p) => p.id === o.id)) out.push(o); };
-  if (cat && !catUses(world, cat.id)) add({ id: cat.id, key: null, step: null, label: 'Start' });
-  Object.entries(cfg).forEach(([k, v]) => {
-    const arr = Array.isArray(v) ? v : [v], name = POSE_LABEL[k] || k;
-    arr.forEach((id, i) => {
-      add({ id, key: k, step: Array.isArray(v) ? i : null, label: name + (Array.isArray(v) ? ` ${i + 1}` : '') });
-      if (!Array.isArray(v)) [...new Set(world.byId.get(id)?.frames || [])].filter((f) => f !== id).forEach((f, j) => add({ id: f, key: k, step: null, label: `${name} ${j + 2}` }));
-    });
-  });
-  return out;
-}
-/** Add a walk step after the selected step (copy of it, or of the last step). @returns {string|null} new id, null when full */
-export function addWalkStep(world, selectedId) {
-  const cfg = world.cat || (world.cat = {});
-  if (!roomFor(world) || (Array.isArray(cfg.walk) ? cfg.walk.length : cfg.walk ? 1 : 0) >= MAX_WALK) return null;
-  if (!Array.isArray(cfg.walk)) cfg.walk = cfg.walk ? [cfg.walk] : [];
-  const walk = cfg.walk, cat = world.sprites.find((s) => s.actor === 'cat'), at = walk.indexOf(selectedId);
-  const src = sp(world, at >= 0 ? selectedId : (walk[walk.length - 1] || cat?.id || selectedId));
-  let n = walk.length + 1; while (world.byId.has(`cat_walk${n}`)) n++;
-  const id = `cat_walk${n}`;
-  const fr = { ...blank(id, uniqueIn(spriteNameTaken(world), `Cat walking ${walk.length + 1}`, 24), { hidden: true }), px: src ? src.px.slice() : new Array(T * T).fill(null) };
-  const lastIdx = Math.max(-1, ...world.sprites.map((s, i) => (catUses(world, s.id) ? i : -1)));
-  walk.splice(at >= 0 ? at + 1 : walk.length, 0, id);
-  if (!cfg.sit && cat) cfg.sit = cat.id;
-  world.sprites.splice(lastIdx + 1, 0, fr);
-  rebuildIndex(world);
-  return id;
-}
-/** Delete a walk step (at least one stays). */
-export function deleteWalkStep(world, id) {
-  const walk = Array.isArray(world.cat?.walk) ? world.cat.walk : null;
-  const at = walk ? walk.indexOf(id) : -1;
-  if (!walk || walk.length < 2 || at < 0) return false;
-  walk.splice(at, 1);
-  const s = sp(world, id);
-  if (s && !catUses(world, id) && !frameElsewhere(world, id) && !s.actor) {
-    world.sprites = world.sprites.filter((o) => o !== s);
-    world.map = world.map.map((v) => (v === id ? null : v));
-  }
-  rebuildIndex(world);
-  return true;
-}
-
 /* ---------- pixels ---------- */
 
 /** Set one pixel (i = y * n + x, n the sprite's side) to a palette key or null. @returns {boolean} changed */
 export function setPixel(s, i, key) {
   if (i < 0 || i >= s.px.length || s.px[i] === (key ?? null)) return false;
   s.px[i] = key ?? null;
-  return true;
-}
-const remap = (s, fn) => { const old = s.px.slice(), n = sideOf(old); s.px = old.map((_, i) => old[fn(i % n, (i / n) | 0, n)]); };
-export const flipH = (s) => remap(s, (x, y, n) => y * n + (n - 1 - x));
-export const flipV = (s) => remap(s, (x, y, n) => (n - 1 - y) * n + x);
-/** Shift by dx, dy pixels with wrap-around. */
-export const shiftPixels = (s, dx, dy) => remap(s, (x, y, n) => (((y - dy) % n + n) % n) * n + (((x - dx) % n + n) % n));
-export const clearPixels = (s) => { s.px.fill(null); };
-
-/* ---------- recipe picks ---------- */
-
-/** Add or remove a sprite from a recipe role's picks. @returns {boolean} false when unknown role or MAX_PICKS reached */
-export function toggleRecipePick(world, key, id) {
-  const list = world.recipe[key]; if (!Array.isArray(list)) return false;
-  const at = list.indexOf(id);
-  if (at >= 0) list.splice(at, 1); else if (list.length >= MAX_PICKS) return false; else list.push(id);
   return true;
 }

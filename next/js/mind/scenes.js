@@ -64,7 +64,7 @@ export function best(ctx, fits, worth) {
   return among.length ? among[Math.floor(ctx.rnd() * among.length)][1] : -1;
 }
 export const xy = (ctx, i) => [i % ctx.w, Math.floor(i / ctx.w)];
-export const apart = (ctx, i, cat) => { const [x, y] = xy(ctx, i); return Math.max(Math.abs(x - cat.cx()), Math.abs(y - cat.cy())); };
+const apart = (ctx, i, cat) => { const [x, y] = xy(ctx, i); return Math.max(Math.abs(x - cat.cx()), Math.abs(y - cat.cy())); };
 
 /** `steps` away from where it is, and as far from the other cat as that allows. */
 export const aside = (steps) => (ctx, other) => best(ctx, (_, d) => d === steps, (i) => (other ? apart(ctx, i, other) : 0));
@@ -169,7 +169,7 @@ export const climb = (ctx, within, sec) => soon(ctx, 'perch', within, { sec });
 const inPart = (ctx, other) => other.brain.run?.part === ctx.brain.run.part;
 export const rests = (ctx, other) => !!other.brain.run?.rests;
 /** Tell the other cat to go on: signed is what it waits for. Two that walk at once end up in one tile. */
-export const sign = then((ctx) => { ctx.brain.run.signed = ctx.brain.run.part; });
+const sign = then((ctx) => { ctx.brain.run.signed = ctx.brain.run.part; });
 const signed = (ctx, other) => other.brain.run?.signed === ctx.brain.run.part;
 const near = (steps) => (ctx, other) => Math.abs(ctx.cx() - other.cx()) + Math.abs(ctx.cy() - other.cy()) <= steps;
 /** Another cat stands before it, low, sitting or with its paw out, and won't go away. */

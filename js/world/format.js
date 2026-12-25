@@ -1,5 +1,4 @@
-// World files in and out: fromJSON (file → in-memory world) and toJSON (world → file), the "everything" file,
-// the legacy Cat Garden format, and the normalisers for tags, colours and the cat's life record.
+// World files in and out: fromJSON (file → in-memory world) and toJSON (world → file), the legacy Cat Garden format, and the normalisers for tags, colours and the cat's life record.
 // Pure: no DOM. Errors are thrown as plain sentences the UI can show as they are.
 //
 // A world in memory:
@@ -22,28 +21,30 @@ import { bigBlocks, isBig, hasTag } from './query.js';
 import STARTERS, { HOMES_8 } from '../content/starters.js';
 
 /** Pixels across a tile. A sprite is T across, or FINE across: drawn into the same tile at half the pixel size. */
-export const T = 8, FINE = 16;
-/** Version 2: a sprite may be 16×16 (16 rows). */
-export const FORMAT = 'garden-cat', FORMAT_VERSION = 2, FILE_VERSION = 2;
+export const T = 8;
+const FINE = 16;
+/** Version 2 of a garden: a sprite may be 16×16 (16 rows). A file of several gardens has a version of its own. */
+export const FORMAT = 'garden-cat', FILE_VERSION = 2;
+const FORMAT_VERSION = 2;
 export const APP_NAME = 'Postcards from Kedi', APP_VERSION = '2.0';
 export const MAX_SPRITES = 256, MAX_FILE = 8 * 1024 * 1024;
 /** Limits a file is read with; the editors refuse to go past them so nothing is cut off on the next load. */
-export const MAX_SLOTS = 64, MAX_PALETTES = 64, MAX_TAGS = 16, MAX_FRAMES = 64, MAX_ZONES = 64, MAX_WALK = 8;
+export const MAX_SLOTS = 64, MAX_PALETTES = 64, MAX_TAGS = 16, MAX_FRAMES = 64;
+const MAX_ZONES = 64, MAX_WALK = 8;
 export const GIFT_KINDS = ['leaf', 'feather', 'flower', 'pebble', 'stick', 'shell'];
-export const NEED_KEYS = ['energy', 'hunger', 'thirst', 'fun', 'love'];
 /** Needs of a cat that has no saved needs yet (the old engine's start values). */
 export const NEEDS_DEFAULT = { energy: 85, hunger: 20, thirst: 25, fun: 70, love: 65 };
 /** Cat spot tints, cycled for new spots. No violet. */
-export const ZONE_COLORS = ['#f0c040', '#5c7acc', '#e878ac', '#70c0a0', '#e27c28', '#8aa04a', '#9c362c', '#40b8d8'];
+const ZONE_COLORS = ['#f0c040', '#5c7acc', '#e878ac', '#70c0a0', '#e27c28', '#8aa04a', '#9c362c', '#40b8d8'];
 
 /** Tags are lowercase words: spaces become "-", only [a-z0-9_:-], at most 32 characters; at most MAX_TAGS of them. */
-export const normTag = (t) => String(t).trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_:-]/g, '').slice(0, 32);
-export const cleanTags = (list) => [...new Set((Array.isArray(list) ? list : []).map(normTag).filter(Boolean))].slice(0, MAX_TAGS);
+const normTag = (t) => String(t).trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_:-]/g, '').slice(0, 32);
+const cleanTags = (list) => [...new Set((Array.isArray(list) ? list : []).map(normTag).filter(Boolean))].slice(0, MAX_TAGS);
 /** "#abc" → "#aabbcc"; anything else that isn't "#rrggbb" → "#000000". */
 export const toHex6 = (h) => (/^#[0-9a-f]{6}$/i.test(h) ? h : /^#[0-9a-f]{3}$/i.test(h) ? '#' + h.slice(1).split('').map((c) => c + c).join('') : '#000000');
 const goodColors = (cs) => (Array.isArray(cs) ? cs : []).filter((c) => c && String(c.key).length === 1 && c.key !== '.' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(c.hex));
 /** "Kedi's garden" → "kedis-garden"; empty → fallback. */
-export const slug = (s, fallback) => String(s).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || fallback;
+const slug = (s, fallback) => String(s).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || fallback;
 
 /** Pixels across a sprite from its pixel list: 8, or 16 for a fine one. */
 export const sideOf = (px) => (px.length === FINE * FINE ? FINE : T);
@@ -69,7 +70,7 @@ export function pxToRows(px) {
  * are left alone.
  * @returns {boolean} false, and nothing changed, when the sprites it would make pass MAX_SPRITES
  */
-export function drawKedi(world) {
+function drawKedi(world) {
   const cfg = world.cat || (world.cat = {}), keys = new Set(world.slots.map((s) => s.key));
   const actor = world.sprites.find((s) => s.actor === 'cat');
   const steps = (pose) => (pose === 'walk' ? KEDI.poses.walk : [KEDI.poses[pose]]);
@@ -189,7 +190,7 @@ export function normLife(l) {
   return {
     traits: { ...KEDI.traits },
     bond: Math.round(num(l.bond, 12, 0, 100) * 10) / 10, bowl: num(l.bowl, 100, 0, 100), gifts, favs,
-    needs: Object.fromEntries(NEED_KEYS.map((k) => [k, num(n[k], NEEDS_DEFAULT[k], 0, 100)])),
+    needs: Object.fromEntries(Object.keys(NEEDS_DEFAULT).map((k) => [k, num(n[k], NEEDS_DEFAULT[k], 0, 100)])),
     at: Number.isFinite(Number(l.at)) && Number(l.at) > 0 ? Number(l.at) : 0,
   };
 }
@@ -343,43 +344,7 @@ export function toJSON(world) {
   };
 }
 
-/** A world file written in a stable, readable layout: one palette entry, sprite and map row per line. */
-export function layoutWorld(d, pad = '') {
-  const q = JSON.stringify, out = [];
-  const list = (name, items, line, last) => {
-    out.push(items.length ? `  ${q(name)}: [` : `  ${q(name)}: []${last ? '' : ','}`);
-    if (items.length) { out.push(items.map(line).join(',\n')); out.push(`  ]${last ? '' : ','}`); }
-  };
-  const extra = ['palettes', 'activePalette', 'recipe'].filter((k) => d[k] !== undefined);
-  out.push('{', `  "format": ${q(FORMAT)},`, `  "version": ${FORMAT_VERSION},`, `  "meta": ${q(d.meta || {})},`, `  "tileSize": ${T},`,
-    `  "width": ${d.width},`, `  "height": ${d.height},`, `  "background": ${q(d.background)},`);
-  list('palette', d.palette, (p) => `    {"key": ${q(p.key)}, "name": ${q(p.name)}, "hex": ${q(p.hex)}}`);
-  list('sprites', d.sprites, (sp) => {
-    const { rows, ...head } = sp;
-    return `    {${Object.entries(head).map(([k, v]) => `${q(k)}: ${q(v)}`).join(', ')}, "rows": [\n${rows.map((r) => '      ' + q(r)).join(',\n')}\n    ]}`;
-  });
-  out.push(`  "cat": ${q(d.cat || {})},`);
-  list('zones', d.zones || [], (z) => `    ${q(z)}`);
-  list('zoneMap', d.zoneMap || [], (r) => `    [${r.map(q).join(', ')}]`);
-  list('actors', d.actors || [], (a) => `    ${q(a)}`);
-  list('map', d.map, (r) => `    [${r.map(q).join(', ')}]`, !extra.length);
-  extra.forEach((k, i) => out.push(`  ${q(k)}: ${JSON.stringify(d[k], null, 2).replace(/\n/g, '\n  ')}${i < extra.length - 1 ? ',' : ''}`));
-  out.push('}');
-  return out.join('\n').split('\n').map((l) => pad + l).join('\n');
-}
-
-/**
- * The "everything" file (version 2) as text: every world, whole. Sets are no longer written.
- * @param {Object[]} files world file objects
- * @param {number} [active=0] index of the open world
- */
-export function everythingText(files, active = 0) {
-  const q = JSON.stringify;
-  return ['{', `  "format": ${q(FORMAT)},`, `  "version": ${FILE_VERSION},`, `  "app": ${q(`${APP_NAME} ${APP_VERSION}`)},`,
-    `  "active": ${Math.max(0, active)},`, '  "worlds": [', files.map((d) => layoutWorld(d, '    ')).join(',\n'), '  ]', '}'].join('\n') + '\n';
-}
-
-/** "garden" for world and everything files (new or legacy), else null. Set and palette files are not supported. */
+/** "garden" for world and everything files (new or legacy), else null. */
 export const fileKind = (d) => (d && typeof d === 'object' && (d.format === FORMAT || d.format === 'cat-garden') ? 'garden' : null);
 
 /** The world files inside a garden file: a v2 "everything" file holds several, a world file is one. Throws on a newer version. */

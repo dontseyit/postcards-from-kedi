@@ -1,17 +1,21 @@
 // Worlds: files, generator, cell rules, homes, roles, edits, palettes, storage, and the line bank. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import STARTERS from '../js/content/starters.js';
-import { fromJSON, toJSON, everythingText, normLife, NEEDS_DEFAULT, MAX_SPRITES } from '../js/world/format.js';
+import { fromJSON, toJSON, normLife, NEEDS_DEFAULT, MAX_SPRITES } from '../js/world/format.js';
 import { generate } from '../js/world/generator.js';
 import { cellsFor, isOpen, poseSprite, isBig, bigBlocks } from '../js/world/query.js';
-import { roleOf, applyRole, checkWorld } from '../js/world/roles.js';
-import { resize, paintCell, eraseCell, fillAt, deleteSprite, regrow, addFrame, deleteFrame, flipH, shiftPixels, newSprite, addWalkStep, blockProblem } from '../js/world/edit.js';
-import { addSlot, removeSlot, duplicatePalette, deletePalette } from '../js/world/palette.js';
+import { roleOf, applyRole } from '../js/world/roles.js';
+import { resize, paintCell, eraseCell, deleteSprite, regrow, addFrame, deleteFrame, newSprite } from '../js/world/edit.js';
+import { addSlot, setSlotColor, usePalette } from '../js/world/palette.js';
 import { createStore, KEYS, NO_ROOM } from '../js/world/store.js';
-import { line } from '../js/content/lines.js';
+import { line, LINES } from '../js/content/lines.js';
 import { KEDI, KEDI_8, COATS } from '../js/content/catlib.js';
 import { HOMES_8 } from '../js/content/starters.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /** A small world file for rule tests: W×H of ground, with the given sprites, map rows and zones. */
 function tiny({ w = 6, h = 6, sprites = [], map = null, zones = [], zoneMap = null, actors = [] }) {
@@ -51,7 +55,7 @@ export default {
     assert.equal(l.bond, 33.3);
   },
 
-  'generator: each starter regrows exactly from its seed (same as the old engine)'() {
+  'generator: each starter regrows exactly from its seed'() {
     STARTERS.forEach((st) => {
       const w = fromJSON(st), g = generate(w, st.meta.seed);
       assert.deepEqual(g.map, w.map, st.meta.name);
@@ -133,11 +137,6 @@ export default {
     assert.deepEqual(up.byId.get(up.cat.sleep).frames.map((id) => up.byId.get(id).px), w.byId.get(w.cat.sleep).frames.map((id) => w.byId.get(id).px), 'and the idle frames');
     put(old.cat.groom, ['w.......', ...KEDI_8.groom.slice(1)]);
     assert.equal(fromJSON(old).byId.get(old.cat.sit).px.length, 64, 'one pose drawn over: every pose stays as it was');
-    /* pixel edits follow the size */
-    const before = sit.px.slice();
-    flipH(sit); assert.notDeepEqual(sit.px, before); flipH(sit); assert.deepEqual(sit.px, before);
-    shiftPixels(sit, 1, 0);
-    assert.equal(sit.px[1], before[0]); assert.equal(sit.px[16], before[31], 'wraps at 16');
   },
 
   'homes: only a home is 2×2; it stays in whole blocks; the first 8×8 hut grows where there is room'() {
@@ -150,14 +149,13 @@ export default {
     const w = fromJSON(STARTERS[0]), W = w.width, id = 'house';
     assert.equal(applyRole(w, w.byId.get(id), 'tree'), false, 'the 2×2 home keeps its role');
     w.map.fill(null); w.actors = [{ type: 'cat', sprite: 'cat', x: 1, y: 1 }];
-    assert.match(blockProblem(w, W - 1, 3, id), /runs off the map/);
-    assert.match(blockProblem(w, 0, 0, id), /would cover Kedi/);
+    assert.equal(paintCell(w, W - 1, 3, id), false, 'it runs off the map here'); assert.equal(paintCell(w, 3, w.height - 1, id), false, 'and here');
+    assert.equal(paintCell(w, 0, 0, id), false, 'it would cover Kedi'); assert.ok(w.map.every((v) => v === null));
     assert.ok(paintCell(w, 4, 4, id));
     assert.deepEqual(bigBlocks(w), [4 * W + 4]);
     assert.ok(paintCell(w, 5, 5, 'rock'), 'a small tile over part of a block clears the block');
     assert.deepEqual(w.map.filter((v) => v === id).length, 0);
-    assert.ok(fillAt(w, 8, 8, id));
-    assert.equal(w.map.filter((v) => v === id).length, 4, 'fill with the home places one block');
+    assert.ok(paintCell(w, 8, 8, id));
     assert.ok(eraseCell(w, 9, 9));
     assert.equal(w.map.filter((v) => v === id).length, 0, 'erasing one cell takes the whole block');
     paintCell(w, 18, 18, id); resize(w, 20);
@@ -197,55 +195,41 @@ export default {
     assert.equal(applyRole(w, w.byId.get('cat'), 'ground'), false);
   },
 
-  'world check: starters are fine, an empty map says what is missing'() {
-    STARTERS.forEach((st) => assert.deepEqual(checkWorld(fromJSON(st)).filter((p) => p.level === 'warn'), [], st.meta.name));
-    const w = fromJSON(STARTERS[0]);
-    w.map.fill(null); w.actors = []; w.zoneMap.fill(null);
-    const ids = checkWorld(w).map((p) => p.id);
-    assert.ok(['no-cat', 'no-food', 'no-water', 'no-bed'].every((id) => ids.includes(id)));
-    assert.ok(checkWorld(w).every((p) => !/\b(it|its|he|she|her|his)\b/i.test(p.text)));
-  },
-
-  'edit: paint, fill, resize keeps the cat and what it needs, locked sprites stay'() {
+  'edit: paint, resize keeps the cat and what it needs, locked sprites stay'() {
     const w = fromJSON(STARTERS[0]);
     assert.ok(paintCell(w, 0, 0, 'cat'));
     assert.deepEqual(w.actors.filter((a) => a.type === 'cat').map((a) => [a.x, a.y]), [[0, 0]]);
-    fillAt(w, 0, 19, 'grass');
     assert.equal(deleteSprite(w, 'water_2'), false);
     resize(w, 40);
     assert.equal(w.map.length, 1600);
     const cat = w.actors.find((a) => a.type === 'cat');
     assert.ok(isOpen(w, cat.x, cat.y), 'the cat (painted on water) lands on open ground');
-    const r = resize(w, 20);
+    resize(w, 20);
     assert.equal(w.map.length, 400);
     const c2 = w.actors.find((a) => a.type === 'cat');
     assert.ok(c2 && isOpen(w, c2.x, c2.y));
-    assert.ok(r.shrink);
-    const g = regrow(w, { seed: 99, random: () => 0.5 });
-    assert.equal(g.seed, 99);
+    regrow(w, { seed: 99, random: () => 0.5 });
+    assert.equal(w.meta.seed, 99);
     const id = addFrame(w, 'rock');
     assert.deepEqual(w.byId.get('rock').frames, ['rock', id]);
     assert.ok(deleteFrame(w, id));
     assert.equal(w.byId.get('rock').frames, null);
-    const s = w.byId.get('rock'), px = s.px.slice();
-    flipH(s); flipH(s); assert.deepEqual(s.px, px);
-    shiftPixels(s, 1, 0); shiftPixels(s, -1, 0); assert.deepEqual(s.px, px);
+    const n = w.sprites.length;
+    assert.equal(addFrame(w, 'cat'), null, 'the cat gets no frames here'); assert.equal(addFrame(w, 'cat_walk1'), null);
+    assert.equal(deleteFrame(w, 'cat_walk1'), false); assert.equal(deleteFrame(w, w.byId.get(w.cat.sleep).frames.find((f) => f !== w.cat.sleep)), true, 'an idle frame is not a pose');
+    assert.equal(w.sprites.length, n - 1);
   },
 
-  'palette: slots and palettes keep their rules'() {
-    const w = fromJSON(STARTERS[0]);
-    assert.equal(removeSlot(w, 'w'), false, 'cat slot');
-    assert.equal(removeSlot(w, w.background), false, 'background');
-    const k = addSlot(w, 'g');
-    assert.equal(w.palettes[0].hex[k], w.palettes[0].hex.g);
-    assert.ok(removeSlot(w, k));
-    const p = duplicatePalette(w);
-    assert.equal(w.activePalette, p.id);
-    assert.ok(deletePalette(w, p.id));
-    assert.equal(deletePalette(w, w.palettes[0].id), false);
+  'palette: a new colour is in every palette; a change only in the open one'() {
+    const w = fromJSON(STARTERS[0]), k = addSlot(w, 'g'), [first] = w.palettes, second = { id: 'other', name: 'Other', hex: { ...first.hex } };
+    assert.equal(first.hex[k], first.hex.g);
+    w.palettes.push(second); delete second.hex.w;
+    setSlotColor(w, k, '#ABC'); assert.deepEqual([first.hex[k], second.hex[k]], ['#aabbcc', first.hex.g]);
+    setSlotColor(w, k, 'red'); assert.equal(first.hex[k], '#aabbcc');
+    assert.equal(usePalette(w, 'nope'), false); assert.ok(usePalette(w, 'other')); assert.equal(second.hex.w, '#ff00ff', 'a colour it lacks shows up');
   },
 
-  'store: first visit seeds the starters on the old keys; save, import, export, memory fallback'() {
+  'store: first visit seeds the starters on the old keys; save, memory fallback'() {
     const storage = memoryStorage(), s = createStore({ storage });
     const boot = s.boot();
     assert.equal(s.list().length, 3);
@@ -254,15 +238,10 @@ export default {
     const file = s.read(boot.active); file.meta.name = 'Renamed';
     assert.ok(s.save(boot.active, file));
     assert.equal(s.list()[0].name, 'Renamed');
-    const all = s.exportAll();
-    const { added } = s.importFile(all, 'backup.kedi.json');
-    assert.equal(added.length, 3);
-    assert.equal(s.list().length, 6);
+    s.add(file);
     assert.ok(s.list().some((e) => e.name === 'Renamed 2'));
-    assert.throws(() => s.importFile('x'.repeat(8 * 1024 * 1024 + 1), 'big.json'), /over 8 MB/);
-    assert.throws(() => s.importFile({ format: 'garden-cat-set', version: 1 }, 'set.json'), /isn't a world file/);
     const again = createStore({ storage }); again.boot();
-    assert.equal(again.list().length, 6);
+    assert.equal(again.list().length, 4);
     const dead = createStore({ storage: { setItem() { throw new Error('no'); }, getItem: () => null, removeItem() {} } });
     assert.equal(dead.ok, false);
     dead.boot();
@@ -279,7 +258,6 @@ export default {
     assert.equal(s.list().length, 3);
     assert.equal(s.read(boot.active).meta.catName, 'Kedi');
     assert.equal(storage.getItem(KEYS.draft), null);
-    assert.ok(everythingText([s.read(boot.active)]).includes('"worlds"'));
   },
 
   'store: two tabs keep each other\'s new worlds; removed stays removed'() {
@@ -299,7 +277,6 @@ export default {
     const n = s.list().length, keys = storage.length, set = storage.setItem;
     storage.setItem = (k, v) => { if (k === KEYS.worlds) throw new Error('full'); set(k, v); };
     assert.throws(() => s.add(STARTERS[0]), (e) => e.message === NO_ROOM);
-    assert.throws(() => s.copy(s.active), (e) => e.message === NO_ROOM);
     assert.equal(s.list().length, n);
     assert.equal(storage.length, keys, 'no world text left behind');
   },
@@ -324,15 +301,13 @@ export default {
     storage.setItem(KEYS.draft, '{oops');
     const s = createStore({ storage }), boot = s.boot();
     assert.equal(boot.note, 'lost');
-    assert.equal(s.recoverUnreadable(), '{oops');
+    assert.equal(storage.getItem(KEYS.broken), '{oops');
     assert.equal(storage.getItem(KEYS.draft), null);
     const full = memoryStorage(), set = full.setItem;
     full.setItem(KEYS.draft, '{oops');
     full.setItem = (k, v) => { if (k === KEYS.broken) throw new Error('full'); set(k, v); };
-    const f = createStore({ storage: full });
-    f.boot();
+    createStore({ storage: full }).boot();
     assert.equal(full.getItem(KEYS.draft), '{oops', 'kept when the backup could not be written');
-    assert.equal(f.recoverUnreadable(), '{oops');
   },
 
   'format: odd cat poses, prototype names and long lists are made safe'() {
@@ -356,9 +331,6 @@ export default {
 
   'edit: creators refuse past the limits a file is read with'() {
     const w = fromJSON(STARTERS[0]);
-    while (w.cat.walk.length < 8) assert.ok(addWalkStep(w, 'cat_walk1'));
-    assert.equal(w.cat.walk.length, 8);
-    assert.equal(addWalkStep(w, 'cat_walk1'), null, 'at most 8 walk steps');
     while (w.sprites.length < MAX_SPRITES) assert.ok(newSprite(w));
     assert.equal(newSprite(w), null);
     assert.equal(addFrame(w, 'rock'), null);
@@ -372,6 +344,16 @@ export default {
     w.meta.life.favs.push({ x: 39, y: 0, s: 1 });
     resize(w, 20);
     assert.deepEqual(w.meta.life.favs.map((f) => [f.x, f.y]), [[0, 0], [19, 19]], 'off the map is dropped');
+  },
+
+  'lines: every one can be said, and none is missing'() {
+    const files = fs.readdirSync(ROOT, { recursive: true }).filter((f) => /^(js|next)\/.*\.js$/.test(f) && f !== 'js/content/lines.js'), code = files.map((f) => fs.readFileSync(ROOT + f, 'utf8').replace(/^\s*(?:\/\/|\/?\*).*$/gm, '')).join('\n');
+    const told = code.split('\n').filter((row) => /\bsay|\btell\(|\bline\(|\bno = |\bkey = /.test(row)).join('\n'), quoted = new Set([...told.matchAll(/'([a-z]+(?:\.[a-zA-Z0-9]+)*)'/g)].map((m) => m[1]));
+    const near = [...told.matchAll(/sayAt\('([\w.]+)'/g)].flatMap(([, key]) => [`${key}In`, `${key}By`]), starts = [...told.matchAll(/`([a-z]+\.)\$\{/g)].map((m) => m[1]);
+    const can = (key) => quoted.has(key) || near.includes(key) || starts.some((start) => key.startsWith(start));
+    assert.deepEqual(Object.keys(LINES).filter((key) => !can(key)), [], 'nobody can say it');
+    // the scenes ask by a start for lines the owner may write one day; until then the strip says the plain word
+    assert.deepEqual([...new Set(starts)].sort(), ['meet.', 'use.']); assert.deepEqual([...quoted, ...near].filter((key) => key.includes('.') && !LINES[key]), []);
   },
 
   'lines: picks a variant and fills slots'() {

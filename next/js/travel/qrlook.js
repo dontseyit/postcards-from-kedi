@@ -30,7 +30,6 @@ export const QR_LOOKS = [
     light: ["hut", "maple", "ginkgo", "pine", "lantern", "iris", "spiderlily", "dunegrass", "pebble", "shell", "crab", "swallowtail", null],
     border: ["pine", "maple", "ginkgo", "iris", "spiderlily", "dunegrass", "rock", "lantern", "hut"] }
 ];
-export const qrScale = w => [8, 4, 2, 1].find(f => w * f <= 4096);  // 4096 px is as big as a phone's canvas goes
 /* The picture, one pixel to a sprite pixel: ponds and meadow in the pattern of the code, the cat (64 of [r, g, b] or null) in a plain square of ground in the middle, a planted border */
 export function qrPixels(segments, look, cat) {
   const d = STARTERS[look.world], hex = Object.fromEntries(d.palette.map(p => [p.key, p.hex]));

@@ -9,7 +9,7 @@ const LIGHT = {
 };
 
 /** @param {number} hour local hour, may be fractional @returns {'night'|'dawn'|'day'|'dusk'} */
-export function phaseOf(hour) {
+function phaseOf(hour) {
   if (hour >= 22 || hour < 6) return 'night';
   if (hour < 8) return 'dawn';
   if (hour >= 18) return 'dusk';

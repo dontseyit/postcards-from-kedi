@@ -4,9 +4,7 @@
 export const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-export const toIdx = (w, x, y) => y * w + x;
-export const toXY = (w, i) => [i % w, Math.floor(i / w)];
-export const inGrid = (w, h, x, y) => x >= 0 && y >= 0 && x < w && y < h;
+const inGrid = (w, h, x, y) => x >= 0 && y >= 0 && x < w && y < h;
 
 /**
  * Breadth-first search over 4-neighbours (or 8 with dirs = N8).
@@ -52,12 +50,6 @@ export function pathFrom(prev, from, to) {
     out.push(i);
   }
   return out.reverse();
-}
-
-/** 4-connected flood of cells whose value equals the start cell's value. */
-export function floodSame(w, h, values, start) {
-  const target = values[start];
-  return bfs(w, h, start, (j) => values[j] === target).order;
 }
 
 /** Cells on the Bresenham line from (x0,y0) to (x1,y1), both ends included. */

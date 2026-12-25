@@ -26,6 +26,19 @@ function asksFor(file) {
   return [...all(/(?:href|src)="([^"#:]+)"/g), ...all(/(?:from|import) '([^']+)'/g)].map(near);
 }
 
+/** The names a line of `const a = …, b = …` gives: those that stand at its own level. */
+function namesIn(rest) {
+  const names = []; let deep = 0, quote = '', fresh = true;
+  for (let i = 0; i < rest.length; i++) {
+    const c = rest[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; continue; }
+    if (`'"\``.includes(c)) quote = c; else if ('([{'.includes(c)) deep++; else if (')]}'.includes(c)) deep--;
+    else if (fresh && /\w/.test(c)) { const [name] = rest.slice(i).match(/^\w+/); if (/^\s*=[^=>]/.test(rest.slice(i + name.length))) names.push(name); i += name.length - 1; }
+    fresh = !deep && !quote && (c === ',' || (fresh && c === ' '));
+  }
+  return names;
+}
+
 export default [
   ['imports go down only', () => {
     const files = fs.readdirSync(path.join(ROOT, 'next/js'), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => `next/js/${f}`);
@@ -68,6 +81,23 @@ export default [
     const files = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => /\.(js|css|woff2|html)$/.test(f) && !f.startsWith('tests/') && fs.existsSync(path.join(ROOT, f)));
     assert.deepEqual(files.filter((f) => !found.has(f)), []);
     assert.deepEqual([...found].filter((f) => !fs.existsSync(path.join(ROOT, f))), [], 'and nothing is missing');
+  }],
+  ['every export is used', () => {   // by another module of the game; or by its own, and then a test looks at it from outside
+    const known = execFileSync('git', ['ls-files', '*.js', '*.mjs', 'next/codes.html'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && fs.existsSync(path.join(ROOT, f))), game = known.filter((f) => !f.startsWith('tests/'));
+    const wantedBy = (files) => new Set(files.flatMap((file) => {
+      const text = read(file), to = (at) => path.join(at.startsWith('/') ? '' : path.dirname(file), at.replace(/^\//, ''));
+      const now = [...text.matchAll(/^\s*(?:import|export)\s+(?:\w+,?\s*)?(?:\{([^}]*)\}|\* as \w+)?\s*from\s+['"]([^'"]+)['"]/gm)].flatMap(([, names, from]) => (names ?? '*').split(',').map((n) => `${to(from)} ${n.trim().split(' as ')[0]}`));
+      // what is loaded late is taken apart where it arrives: there its name is a word of the same file
+      const words = new Set(text.match(/\w+/g)), late = [...text.matchAll(/'([./][^'\s]*\.js)'/g)].filter(([, at]) => !text.includes(`from '${at}'`)).flatMap(([, at]) => [...words].map((word) => `${to(at)} ${word}`));
+      return [...now, ...late];
+    }));
+    const byGame = wantedBy(game), byChecks = wantedBy(known.filter((f) => f.startsWith('tests/')));
+    const own = (text) => [...[...text.matchAll(/^export (?:async )?(?:function|class) (\w+)/gm)].map((m) => m[1]), ...[...text.matchAll(/^export const (.+)$/gm)].flatMap(([, rest]) => namesIn(rest)), ...[...text.matchAll(/^export \{([^}]*)\};/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim()))];
+    const idle = game.filter((f) => f.endsWith('.js')).flatMap((file) => {
+      const text = read(file), code = text.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/\s\/\/ .*$/gm, ''), asks = (by, name) => by.has(`${file} ${name}`) || by.has(`${file} *`);
+      return own(text).filter((name) => !asks(byGame, name) && !(asks(byChecks, name) && code.match(new RegExp(`\\b${name}\\b`, 'g')).length > 1)).map((name) => `${file} ${name}`);
+    });
+    assert.deepEqual(idle, []);
   }],
   ['a link in a chat has a picture', () => {
     const page = read('index.html'), of = (name) => page.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)">`))?.[1], home = 'https://postcardsfromkedi.com/';

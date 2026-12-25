@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { png, fnv } from './png.mjs';
 import { open } from './browser.mjs';
-import { qrPixels, qrScale, QR_LOOKS } from '../../next/js/travel/qrlook.js';
+import { qrPixels, QR_LOOKS } from '../../next/js/travel/qrlook.js';
 import { codeFor, pack, SITE, PASSPORT } from '../../next/js/travel/record.js';
 import { catSmall } from '../../next/js/travel/look.js';
 import { PATTERNS, ACCESSORIES } from '../../next/js/travel/tables.js';
@@ -32,7 +32,7 @@ const drawing = (cat, options) => { const { w, data } = qrPixels(codeFor(cat, op
 
 SAMPLES.forEach((cat, i) => {
   const { w, data, at } = drawing(cat);
-  pictures(`code-${i}`, `${SITE.toUpperCase()}#${pack(cat)}`, w, w, at, qrScale(w));
+  pictures(`code-${i}`, `${SITE.toUpperCase()}#${pack(cat)}`, w, w, at, [8, 4, 2, 1].find((f) => w * f <= 4096));   // as big as a phone's canvas goes
   console.log(`${cat.name}: shots/code-${i}.png, picture hash ${fnv(data)}`);
 });
 

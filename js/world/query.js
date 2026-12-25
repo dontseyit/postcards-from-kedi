@@ -16,7 +16,7 @@ export function spriteAt(world, x, y) {
 }
 
 /** Out of bounds counts as solid. */
-export function isSolid(world, x, y) {
+function isSolid(world, x, y) {
   if (!inBounds(world, x, y)) return true;
   return !!spriteAt(world, x, y)?.solid;
 }
@@ -74,9 +74,8 @@ export function cellsFor(world, tag) {
   return [...out].sort((a, b) => a - b);
 }
 
-export const catSprite = (world) => world.sprites.find((s) => s.actor === 'cat') || null;
+const catSprite = (world) => world.sprites.find((s) => s.actor === 'cat') || null;
 export const catActor = (world) => world.actors.find((a) => a.type === 'cat') || null;
-export const creatureSprites = (world) => world.sprites.filter((s) => s.actor === 'creature');
 
 /** How a creature moves: 'fly' crosses anything, 'hop' jumps 2 tiles, otherwise 'walk'. */
 export const moveOf = (s) => (hasTag(s, 'fly') ? 'fly' : hasTag(s, 'hop') ? 'hop' : 'walk');

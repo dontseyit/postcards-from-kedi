@@ -11,7 +11,7 @@ const HOUR = 3600e3, LINES = 3;
 /** ms. Away for less than this, nothing is told. */
 export const MISSED = 30 * 60e3;
 /** Being with nobody and doing nothing never makes a cat unhappier than this. */
-export const FLOOR = 30;
+const FLOOR = 30;
 
 /** How awake cats are, by the hour: up at dawn and dusk. */
 const RHYTHM = [1, 1, 0, 0, 1, 3, 6, 7, 5, 4, 3, 2, 2, 1, 1, 2, 3, 5, 6, 7, 6, 4, 3, 2], ASLEEP = 1;
@@ -23,14 +23,14 @@ export const DOINGS = {
 };
 
 /** Two whole numbers, well mixed, as one from 0 to 1. */
-export function dice(a, b) {
+function dice(a, b) {
   let h = Math.imul(a ^ 0x9e3779b9, 2654435761) ^ Math.imul(b + 0x7f4a7c15, 1597334677);
   h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
   return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
 }
 
 /** One of these by their weights. @param {[string, number][]} list @param {number} chance 0 to 1 */
-export function pick(list, chance) {
+function pick(list, chance) {
   let rest = chance * list.reduce((sum, [, weight]) => sum + weight, 0);
   return (list.find(([, weight]) => (rest -= weight) < 0) ?? list.at(-1))[0];
 }
@@ -84,7 +84,7 @@ export function waiting({ cat, day, hours, friends }) {
 export function needsNow(cat, rest, now, { hasWater, hasFood }) {
   if (!rest) return { ...NEEDS_DEFAULT };
   const needs = { ...rest.needs }, seconds = Math.min(AWAY.cap, Math.max(0, (now - rest.at) / 1000));
-  catchUp(needs, seconds, { traits: oldTraits(cat), hasWater, hasFood, bowl: Infinity, startMs: now - seconds * 1000 });
+  catchUp(needs, seconds, { traits: oldTraits(cat), hasWater, hasFood, startMs: now - seconds * 1000 });
   return comfortable(needs);
 }
 
