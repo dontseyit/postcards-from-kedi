@@ -1,8 +1,8 @@
 // What this browser remembers: my cats, who is visiting today, whom they have met, and the garden they are in. Cats are stored as the same digits a
 // link carries, my own as passports, which also hold their life with me. The same decoder reads them, so storage gets the
 // same checks. Nothing here throws: a save says whether it worked.
-// A garden is a world of the old game, under that game's own keys, which are only read here; garden.js changes them. What
-// the old game doesn't know, the things and the favourite spots, lies beside.
+// A garden is a world as the first game stored it, under the same keys, so its players keep theirs; they are only read here,
+// garden.js changes them. The things in it and the favourite spots came later and lie beside.
 
 import { pack, unpack, PASSPORT } from '../travel/record.js';
 import { thingsOf, settle } from '../mind/things.js';
@@ -13,15 +13,6 @@ import { closestStarter } from '../../../js/world/recipe.js';
 /** This browser's storage, or null where it is switched off. */
 export function openStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
-}
-
-/** While the game was tried out at /next/ its keys began with "next:". What lies there moves, unless something is in its place already. */
-export function moveKeys(storage) {
-  for (const key of ['kedi:me', 'kedi:visits', 'kedi:friends', 'kedi:gardens']) try {
-    const text = storage.getItem(`next:${key}`);
-    if (text === null || storage.getItem(key) !== null) continue;
-    storage.setItem(key, text); storage.removeItem(`next:${key}`);   // in this order: without room it stays where it is
-  } catch { /* the next opening tries again */ }
 }
 
 /**
@@ -55,7 +46,7 @@ function readFriend(entry) {
   return cat && { cat, first: Number.isInteger(entry.first) ? entry.first : 0, met: Object.fromEntries(Object.entries(entry.met ?? {}).filter(sound)) };
 }
 
-/** Where the old game keeps its worlds; and the name of a garden of the game that nobody has changed yet, with its kind. */
+/** Where the gardens are, since the first game; and the name of a garden of the game that nobody has changed yet, with its kind. */
 const SPOTS = 3;
 export const WORLDS = 'garden-cat:worlds', WORLD = 'garden-cat:world:', STARTER = 'starter-';
 /** What lies in a garden, from storage or a file. Without a list, the usual things. @returns {{things: import('../mind/things.js').Thing[], spots: number[]}} */

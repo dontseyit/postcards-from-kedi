@@ -130,7 +130,7 @@
 .rows span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .pair { display: flex; gap: 14px; }
 .page .tag { justify-self: start; white-space: nowrap; height: 36px; text-decoration: underline; text-underline-offset: 4px; }
-.page :is(.note + .tag, .long) { height: auto; min-height: 36px; white-space: normal; text-align: left; }   /* a whole line of words */
+.page .long { height: auto; min-height: 36px; white-space: normal; text-align: left; }   /* a whole line of words */
 .bring { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .bring input { height: 36px; padding: 0 10px; background: none; box-shadow: inset 0 0 0 1px var(--ink); }
 .bring input::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }

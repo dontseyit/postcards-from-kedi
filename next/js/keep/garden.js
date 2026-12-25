@@ -1,5 +1,5 @@
 // The gardens of this browser, to change: what stands in the open one, and another one, a new one, a name, away, out as a
-// file and in again. They are the worlds of the old game, kept by its own store; the things in them are kept beside. Each
+// file and in again. js/world/store.js keeps them as the first game did; the things in them are kept beside. Each
 // change opens the store anew, with what is stored now. Loaded only with the pages that need it.
 
 import STARTERS from '../../../js/content/starters.js';
@@ -128,7 +128,7 @@ export function openGardens(storage, keep, style) {
   const starterId = (store, n) => store.list().find((w) => { const world = w.at === 0 && readable(store.read(w.id)); return world && closestStarter(world) === n; })?.id;
   const stored = (store, id) => (id.startsWith(STARTER) ? starterId(store, Number(id.slice(STARTER.length))) : id);
 
-  /** The old game's store. Before the first change nothing is in it: then the three gardens move in. Throws a plain sentence when there is no room. */
+  /** The store of the worlds. Before the first change nothing is in it: then the three gardens move in. Throws a plain sentence when there is no room. */
   function openStore() {
     const store = createStore({ storage }), before = store.ok ? keys() : [];
     if (!store.ok) throw new Error(NO_ROOM);
@@ -220,7 +220,7 @@ export function openGardens(storage, keep, style) {
         return done ? 'saved' : 'full';
       } catch { return 'full'; }
     },
-    /** One garden as a file, or all of them. The old game reads both, and leaves out what lies beside the world. @returns {string} */
+    /** One garden as a file, or all of them. The first game reads both too, and leaves out what lies beside the world. @returns {string} */
     exportText(id) {
       const open = keep.garden(style), file = (from) => { const { things, spots } = keep.beside(from); return { ...JSON.parse(storage.getItem(WORLD + from)), ...things && { things }, ...spots && { spots } }; };
       if (open.id === null) return JSON.stringify(toJSON(open.world));

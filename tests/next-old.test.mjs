@@ -5,11 +5,12 @@ import fs from 'node:fs';
 import STARTERS from '../js/content/starters.js';
 import { mulberry32 } from '../js/core/rng.js';
 import { fromJSON, toJSON, activePalette, rowsToPx, GIFT_KINDS } from '../js/world/format.js';
-import { poseSprite } from '../js/world/query.js';
+import { poseSprite, isOpenIdx, cellsFor } from '../js/world/query.js';
 import { COATS } from '../js/content/catlib.js';
 import { createStore } from '../js/world/store.js';
 import { createKeep } from '../next/js/keep/store.js';
-import { openGardens } from '../next/js/keep/garden.js';
+import { openGardens, goods, place } from '../next/js/keep/garden.js';
+import { piecesOf, useOf } from '../next/js/keep/pieces.js';
 import { bringOver, nearestLook } from '../next/js/keep/old.js';
 import { arrive } from '../next/js/keep/arrive.js';
 import { change } from '../next/js/keep/mine.js';
@@ -18,7 +19,7 @@ import { catKeys, catHex, isKitten } from '../next/js/travel/look.js';
 import { dayOf, pack, unpack } from '../next/js/travel/record.js';
 import { SAMPLES } from '../next/js/travel/samples.js';
 import { memoryStorage } from './tools/storage.mjs';
-import { NOON } from './tools/garden.mjs';
+import { garden, NOON, NIGHT } from './tools/garden.mjs';
 
 /** A browser of the old game. `play` changes the worlds it has stored: (file, number, store, id). More files are added after its own three. */
 function player(play = () => {}, files = [], active = 0) {
@@ -43,7 +44,31 @@ function redrawn(cat, style = 0) {
   return toJSON(world);
 }
 
+/** The places where two files differ, as paths. */
+const apart = (a, b, at = '') => (a && b && typeof a === 'object' && typeof b === 'object' ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => apart(a[k], b[k], `${at}/${k}`)) : a === b ? [] : [at]);
+
 export default [
+  ['someone who really played it', () => {
+    const storage = memoryStorage(LEFT), keep = createKeep(storage), before = old(storage), OWN = { "Kedi's garden": ['Lantern', 'Sunny corner', 20], 'Our moor': ['Moon stone', 'Quiet place', 40] };
+    assert.deepEqual(bringOver(keep, storage, NOON), { redrawn: true }); assert.equal(bringOver(keep, storage, NOON), null, 'once'); assert.deepEqual([keep.me().cats.length, mine(keep).cat.name], [1, 'Kedi']);
+    const gardens = openGardens(storage, keep, 0), all = gardens.list(); assert.deepEqual(all.map((g) => g.name).sort(), [...Object.keys(OWN), 'Misty bog', 'Ukiyo-e shore'].sort()); assert.equal(old(storage), before);
+    for (const { id, name } of all) {
+      gardens.go(id); const open = keep.garden(0), { world, text } = open, W = world.width; assert.equal(open.id, id);
+      garden([], { world, things: open.things }).run(60);
+      assert.equal(JSON.stringify(toJSON(world)), text, `${name}: only lived in, it is the same to the letter`); assert.equal(storage.getItem(`garden-cat:world:${id}`), LEFT[`garden-cat:world:${id}`]);
+      if (OWN[name]) {
+        const [piece, spot, side] = OWN[name], tile = piecesOf(world).find((p) => p.name === piece), zone = world.zones.find((z) => z.name === spot), tiles = world.zoneMap.flatMap((z, i) => (z === zone.id ? [i] : []));
+        assert.equal(W, side); assert.equal(world.map.filter((t) => t === tile.id).length, 3, `${name}: its own piece`); assert.ok(useOf(world, tile.id)); assert.equal(tiles.length, 6, `${name}: its spot`);
+        const only = fromJSON(JSON.parse(text)); for (const z of only.zones) if (z.id !== zone.id) z.tags = []; for (const s of only.sprites) s.tags = s.tags.filter((t) => t !== 'nap');
+        assert.deepEqual(cellsFor(only, 'nap').sort(), tiles.filter((i) => isOpenIdx(only, i)).sort()); let slept = 0;
+        for (let seed = 1; seed < 6 && !slept; seed++) garden([], { world: only, seed, things: [], now: NIGHT }).run(600, ({ cats: [c] }) => { if (c.pose === 'sleep' && tiles.includes(Math.floor(c.y) * W + Math.floor(c.x))) slept++; });
+        assert.ok(slept > 100, `${name}: the cat naps on the spot, ${slept / 10} s`);
+      }
+      const tree = goods(world).find((g) => g.word === 'tree'), i = world.map.findIndex((t, k) => t === null && place(open, tree, k % W, Math.floor(k / W), []) === true);
+      assert.equal(gardens.saveOpen(open), 'saved'); const now = storage.getItem(`garden-cat:world:${id}`);
+      assert.deepEqual(apart(JSON.parse(text), JSON.parse(now)), [`/map/${Math.floor(i / W)}/${i % W}`], `${name}: one tree, one tile`);
+    }
+  }],
   ['the Kedi of each starter garden', () => STARTERS.forEach((file, n) => {
     const { storage, keep } = player(loved(40), [], n), before = old(storage), hex = activePalette(fromJSON(file)).hex;
     assert.deepEqual(bringOver(keep, storage, NOON), { redrawn: false });

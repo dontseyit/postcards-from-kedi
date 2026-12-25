@@ -31,7 +31,6 @@ export async function serve({ https = true, host = '127.0.0.1', port = 0, cache 
   const answer = (req, res) => {
     let file = req.url;
     try { file = decodeURIComponent(file.split('?')[0]).replace(/^\//, ''); } catch { /* not an address: no file has that name */ }
-    if (files.has(`${file}/index.html`)) { res.writeHead(301, { location: `/${file}/` }); res.end(); return; }
     if (!file || file.endsWith('/')) file += 'index.html';
     if (!files.has(file) || !fs.existsSync(ROOT + file)) { res.writeHead(404); res.end(); return; }
     const type = path.extname(file).slice(1), text = /html|js|css|svg/.test(type), body = fs.readFileSync(ROOT + file);

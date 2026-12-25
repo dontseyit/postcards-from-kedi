@@ -321,38 +321,12 @@ async function others() {
   await p.close();
 }
 
-/** Where the game was tried out, and where the old one is now. */
-async function addresses() {
-  const [cat, plain] = await Promise.all([browser.page(), browser.page()]);
-  await cat.go(`${browser.url}next/?debug#${pack(SAMPLES[1])}`);
-  check('a cat link at /next/ ends at the root, with its visit', await cat.until(`location.pathname === '/' && ${READY} === '${SAMPLES[1].name}'`), await cat.evaluate('location.href'));
-  await plain.go(`${browser.url}next/`);
-  check('/next/ alone: the game', await plain.until(`location.pathname === '/' && ${BUTTON} === 'Keep this kitten'`), await plain.evaluate('location.href'));
-  check('the addresses: no page error', !cat.errors.length && !plain.errors.length, [...cat.errors, ...plain.errors].join('\n'));
-  await cat.close(); await plain.close();
-}
-
-/** From About to the old game, a tile painted there, and back: the garden is the same one, with the tile. The cat lives in the second of the three gardens, and nothing was built. */
-async function oldGame() {
-  const p = await browser.page({ width: 1440, height: 900, dpr: 1, before: owning(SAMPLES[2]) }), name = 'kedi.garden.world.meta.name', ME = `localStorage.getItem('kedi:me')`;
-  await p.go(next); await p.until(READY); await p.until(`document.querySelector('link[href$="css/pages.css"]')`); const was = await p.evaluate(name);
-  await p.evaluate(`document.querySelector('#word').focus()`); await p.type('about'); await p.press('Enter'); await p.until(`!${PAGE}.hidden`, 3); await sleep(200); await p.shot('shots/next-about-wide.png');
-  check('About: the way to the old game is whole', await p.evaluate(`document.querySelector('.page .tag').getBoundingClientRect().right <= ${PAGE}.getBoundingClientRect().right + 0.5`));
-  await p.tap('.page .tag');
-  check('About leads to the old game', await p.until(`location.pathname === '/old/' && document.body.dataset.mode === 'play'`, 5), await p.evaluate('location.href'));
-  await p.go(`${browser.url}old/?debug`); await p.until(`globalThis.kedi?.app && document.body.dataset.mode === 'play'`);
-  check('the old game: the same garden is open', (await p.evaluate('kedi.app.world.meta.name')) === was, `${was}, now ${await p.evaluate('kedi.app.world.meta.name')}`);
-  await p.evaluate(`document.querySelector('[data-build]').click()`); await p.until(`document.body.dataset.mode === 'build'`); await sleep(300);
-  const [tile, at] = await p.evaluate(`(() => { const { world } = kedi.app, i = world.map.findIndex((id, k) => id === null && k > world.width * 9 && k % world.width > 8); return [i, [(i % world.width + 0.5) / world.width, (Math.floor(i / world.width) + 0.5) / world.height]]; })()`);
-  await p.tap('canvas[data-world]', at); await sleep(1500);
-  const painted = await p.evaluate(`kedi.app.world.map[${tile}]`);
-  check('the old game: a tile is painted', !!painted, `${tile} ${painted}`); await p.shot('shots/old-game.png');
-  await p.go(next); await p.until(READY);
-  check('back in the new game: the same garden, with that tile', (await p.evaluate(name)) === was && (await p.evaluate(`kedi.garden.world.map[${tile}]`)) === painted, await p.evaluate(name));
-  check('and the cat is still mine', (await p.evaluate('kedi.arrival.mine.name')) === SAMPLES[2].name && !!(await p.evaluate(ME)));
-  await p.evaluate(`globalThis.before = true; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
+/** Forward and back in the browser: a page it kept as it was would show an old garden. */
+async function broughtBack() {
+  const p = await browser.page({ before: owning(SAMPLES[2]) });
+  await p.go(next); await p.until(READY); await p.evaluate(`globalThis.before = true; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
   check('brought back by the browser as it was: it starts anew', await p.until(`!globalThis.before && ${READY}`, 5));
-  check('the old game: no page error', !p.errors.length, p.errors.join('\n'));
+  check('brought back: no page error', !p.errors.length, p.errors.join('\n'));
   await p.close();
 }
 
@@ -369,6 +343,6 @@ async function codes() {
 
 try {
   const visits = () => Promise.all([[0, 0], [1, 0], [2, 1], [3, 2], [4, 2], [1, 3]].map(([cat, size]) => visit(SAMPLES[cat], SIZES[size]))), badFrames = () => Promise.all([badFrame(1), badFrame(200)]), only = process.argv[2];
-  await Promise.all([visits, longName, blocked, fullLater, words, today, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, addresses, oldGame, codes].filter((part) => !only || part.name === only).map((part) => part()));
+  await Promise.all([visits, longName, blocked, fullLater, words, today, build, piece, grow, ownerVisited, passports, keyboard, badFrames, still, others, broughtBack, codes].filter((part) => !only || part.name === only).map((part) => part()));
 } finally { await browser.close(); }
 end();

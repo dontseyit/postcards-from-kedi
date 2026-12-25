@@ -1,4 +1,4 @@
-// Read-only questions about a world (the in-memory shape in docs/product.md section 10).
+// Read-only questions about a world (its shape in memory is in the head of format.js).
 // Pure functions: no DOM, no mutation.
 
 export const CAT_TAGS = ['food', 'water', 'nap', 'hide', 'toy'];

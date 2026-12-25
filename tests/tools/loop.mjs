@@ -663,18 +663,18 @@ async function building() {
   await calm.close();
 }
 
-/** Someone who played the old game: the old page itself fills the storage, and in the new one they find their Kedi. */
+/** Someone who played the old game: their browser holds what it left, and in the new one they find their Kedi. */
 async function oldPlayers() {
+  const LEFT = JSON.parse(fs.readFileSync('tests/old-player.json', 'utf8')), INDEX = 'garden-cat:worlds', { active, list } = JSON.parse(LEFT[INDEX]), first = list.find((w) => w.id !== active);
   await Promise.all([['', false], ['', true], [`#${pack(BONCUK)}`, false]].map(async ([hash, redrawn], n) => {
-    const p = await browser.page(), old = `JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('garden-cat:')).sort())`, kedis = `kedi.sim.state.cats.map((c) => c.cat.name + ':' + c.role).join()`, at = `old player ${n + 1}`;
-    await p.go(`${browser.url}old/`); check(`${at}: the old game opens`, await p.until(`document.body.dataset.mode === 'play' && localStorage.getItem('garden-cat:worlds')`));
-    await p.go(`${browser.url}next/codes.html`); await p.until(`document.querySelector('[data-code]')`);        // the same storage, and no game running
-    await p.evaluate(`(() => { const { active } = JSON.parse(localStorage.getItem('garden-cat:worlds')), key = 'garden-cat:world:' + active, w = JSON.parse(localStorage.getItem(key)); w.meta.life = { ...w.meta.life, bond: 64, gifts: { leaf: 2 } }; w.meta.name = 'Our balcony';
-      if (${redrawn}) { const s = w.sprites.find((o) => o.id === w.cat.sit); s.rows = s.rows.map((r, y) => (y > 7 ? r.replaceAll('w', 'm') : r)); } localStorage.setItem(key, JSON.stringify(w)); })()`);
-    const before = await p.evaluate(old);
+    // Kedi is drawn anew in the garden they had open; the other one is their first
+    const left = { ...LEFT, [INDEX]: JSON.stringify({ ...JSON.parse(LEFT[INDEX]), active: redrawn ? active : first.id }) }, key = `garden-cat:world:${redrawn ? active : first.id}`, world = JSON.parse(left[key]);
+    world.meta.life = { ...world.meta.life, bond: 64, gifts: { leaf: 2 } }; left[key] = JSON.stringify(world);
+    const p = await browser.page({ before: `if (!localStorage.length) for (const [k, v] of Object.entries(${JSON.stringify(left)})) localStorage.setItem(k, v);` }), old = `JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('garden-cat:')).sort())`, kedis = `kedi.sim.state.cats.map((c) => c.cat.name + ':' + c.role).join()`, at = `old player ${n + 1}`;
+    const before = JSON.stringify(Object.entries(left).sort());
     await p.go(next + hash); await p.until(READY); await sleep(700); const log = await p.evaluate(LOG);
     check(`${at}: Kedi moved here, and it is said${redrawn ? ', with its new look' : ''}`, log.includes('Your Kedi moved here with you') && log.includes('It looks a little different now. Your drawing is still in its garden') === redrawn, log);
-    check(`${at}: their Kedi, their garden, no kitten`, (await p.evaluate(`kedi.garden.world.meta.name`)) === 'Our balcony' && (await p.evaluate(`kedi.arrival.owner`)) && (await p.evaluate(kedis)) === (hash ? 'Kedi:mine,Boncuk:guest' : 'Kedi:mine'), await p.evaluate(kedis));
+    check(`${at}: their Kedi, their garden, no kitten`, (await p.evaluate(`kedi.garden.world.meta.name`)) === world.meta.name && (await p.evaluate(`kedi.arrival.owner`)) && (await p.evaluate(kedis)) === (hash ? 'Kedi:mine,Boncuk:guest' : 'Kedi:mine'), await p.evaluate(kedis));
     check(`${at}: the bond and the gifts came along`, await p.evaluate(`(({ life }) => life.bond >= 64 && life.gifts[0] === 2)(kedi.keep.me().cats[0])`));
     check(`${at}: the old game's things are as they were`, (await p.evaluate(old)) === before);
     await p.shot(`shots/old-${n + 1}.png`);
@@ -686,37 +686,24 @@ async function oldPlayers() {
   }));
 }
 
-/** The same garden in several tabs, one of them the old game: what is built in one is never lost in another without a word. */
+/** The same garden in two tabs: what is built in one is never lost in the other without a word. */
 async function twoTabs() {
-  const one = await browser.page({ before: owning(KEDI) }), two = await browser.page({ beside: one }), before = await browser.page({ beside: one, width: 1440, height: 900, dpr: 1 }), OTHER = 'This garden was changed in another tab';
+  const one = await browser.page({ before: owning(KEDI) }), two = await browser.page({ beside: one }), OTHER = 'This garden was changed in another tab';
   const build = (p, word) => p.evaluate(`import('/next/js/keep/garden.js').then(({ openGardens, goods, place }) => {
     const { garden, keep, sim } = kedi, { world } = garden, good = goods(world).find((g) => g.word === '${word}'), i = world.map.findIndex((id, k) => id === null && place(garden, good, k % world.width, Math.floor(k / world.width), sim.taken()) === true);
     return [i < 0 ? 'nothing built' : openGardens(localStorage, keep, 0).saveOpen(garden), i]; })`);
   const wet = (i) => two.evaluate(`import('/next/js/keep/store.js').then(({ createKeep }) => !!createKeep(localStorage).garden(0).world.map[${i}])`);
   await one.go(next); await one.until(READY); check('the first change is saved', (await build(one, 'water'))[0] === 'saved');
   await two.go(next); await two.until(READY);
-  await before.go(`${browser.url}old/?debug`); await before.until(`globalThis.kedi?.app?.world && document.body.dataset.mode === 'play'`); await sleep(500);
-
-  await before.evaluate('globalThis.same = true');
-  await one.evaluate(`(() => { const { active } = JSON.parse(localStorage.getItem('garden-cat:worlds')), key = 'garden-cat:world:' + active, file = JSON.parse(localStorage.getItem(key)); file.meta.life.bowl = 41; localStorage.setItem(key, JSON.stringify(file)); })()`);
-  await sleep(700); check("the old game: another cat's day is no reason to start anew", await before.evaluate('!!globalThis.same'));
-  await one.reload(); await one.until(READY); await two.reload(); await two.until(READY);
-
-  await before.evaluate(`kedi.app.world.meta.note = 'not saved yet'`);
   const [done, pond] = await build(one, 'water'); check('a pond in one tab', done === 'saved' && await wet(pond), done);
   check('the other tab says so at once', await two.until(`${LOG}.includes('${OTHER}')`, 3), await two.evaluate(LOG));
-  check('the old game starts anew with it', await before.until(`!globalThis.same && globalThis.kedi?.app?.world.map[${pond}]`, 5), await before.evaluate('!!globalThis.same'));
-  await before.evaluate(`dispatchEvent(new PageTransitionEvent('pagehide'))`);
-  check('and keeps the pond when it is closed', await wet(pond));
-  await before.evaluate(`globalThis.same = true; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`);
-  check('the old game, brought back by the browser as it was: it starts anew', await before.until(`!globalThis.same && globalThis.kedi?.app?.world`, 5));
 
   // a tab nobody looks at draws nothing; what it knows of the cat is old
   const rest = `${STORED}[0].rest.at`, leave = `dispatchEvent(new PageTransitionEvent('pagehide'))`;
   await one.evaluate('globalThis.requestAnimationFrame = () => 0'); await sleep(300); await one.evaluate(leave); const old = await one.evaluate(rest);
   await sleep(300); await two.evaluate(leave); const late = await two.evaluate(rest); await one.evaluate(leave);
   check('a hidden tab leaves alone what a later one has saved', late > old && (await one.evaluate(rest)) === late, `${old}, ${late}, ${await one.evaluate(rest)}`);
-  for (const p of [one, two, before]) check('tabs: no page error', !p.errors.length, p.errors.join('\n'));
+  for (const p of [one, two]) check('tabs: no page error', !p.errors.length, p.errors.join('\n'));
   await one.close();
 }
 

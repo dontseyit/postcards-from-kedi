@@ -1,26 +1,17 @@
-// Engine tests: world files, generator, cell rules, history, cats, roles, edits, storage, QR, line bank.
+// Worlds: files, generator, cell rules, homes, roles, edits, palettes, storage, and the line bank. Run with node tests/run.mjs.
 
 import assert from 'node:assert/strict';
 import STARTERS from '../js/content/starters.js';
 import { fromJSON, toJSON, everythingText, normLife, NEEDS_DEFAULT, MAX_SPRITES } from '../js/world/format.js';
 import { generate } from '../js/world/generator.js';
 import { cellsFor, isOpen, poseSprite, isBig, bigBlocks } from '../js/world/query.js';
-import { createHistory } from '../js/world/history.js';
-import { applyCoat, coatOf, redrawKedi, KEDI, COATS } from '../js/world/cats.js';
 import { roleOf, applyRole, checkWorld } from '../js/world/roles.js';
 import { resize, paintCell, eraseCell, fillAt, deleteSprite, regrow, addFrame, deleteFrame, flipH, shiftPixels, newSprite, addWalkStep, blockProblem } from '../js/world/edit.js';
 import { addSlot, removeSlot, duplicatePalette, deletePalette } from '../js/world/palette.js';
 import { createStore, KEYS, NO_ROOM } from '../js/world/store.js';
-import { qrMatrix, qrBytes } from '../js/share/qr.js';
-import { QR_LOOKS, qrPixels, closestLook } from '../js/share/qrlook.js';
 import { line } from '../js/content/lines.js';
-import { KEDI_8 } from '../js/content/catlib.js';
+import { KEDI, KEDI_8, COATS } from '../js/content/catlib.js';
 import { HOMES_8 } from '../js/content/starters.js';
-import { QR_EXPECTED, LOOK_EXPECTED } from './qr-expected.mjs';
-
-/** Hashes of the three looks as they ship (Kedi in every look), from the code at the time Kedi became the one cat. */
-const KEDI_LOOK_HASH = ["446bfef8","89c7c886","54d74f30"];
-const fnv = (data) => { let h = 0x811c9dc5; for (const b of data) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
 
 /** A small world file for rule tests: W×H of ground, with the given sprites, map rows and zones. */
 function tiny({ w = 6, h = 6, sprites = [], map = null, zones = [], zoneMap = null, actors = [] }) {
@@ -97,25 +88,6 @@ export default {
     assert.deepEqual(cellsFor(w, 'nap'), []);
   },
 
-  'history: undo restores edits but never the cat\'s life'() {
-    const w = fromJSON(STARTERS[0]), h = createHistory();
-    const before = w.map.slice();
-    h.push(w);
-    w.map[0] = 'rock'; w.meta.name = 'Edited';
-    w.meta.life.bond = 50; w.meta.life.gifts.leaf = 3; w.meta.life.needs.fun = 10; w.meta.life.bowl = 20;
-    assert.ok(h.undo(w));
-    assert.deepEqual(w.map, before);
-    assert.equal(w.meta.name, "Kedi's garden");
-    assert.equal(w.meta.life.bond, 50);
-    assert.equal(w.meta.life.gifts.leaf, 3);
-    assert.equal(w.meta.life.needs.fun, 10);
-    assert.equal(w.meta.life.bowl, 20);
-    assert.ok(w.byId.get('rock'));
-    assert.ok(h.redo(w));
-    assert.equal(w.map[0], 'rock');
-    assert.equal(w.meta.life.bond, 50);
-  },
-
   'kedi: every world loads as Kedi; another cat keeps its drawing and bond, other cats\' records go'() {
     const old = JSON.parse(JSON.stringify(STARTERS[0]));
     old.meta.catId = 'milo'; old.meta.catName = 'Biscuit';
@@ -131,25 +103,10 @@ export default {
     assert.equal(toJSON(w).meta.cats, undefined);
   },
 
-  'kedi: coats recolour every palette and are recognised; redrawing Kedi restores the poses'() {
-    const w = fromJSON(STARTERS[0]);
-    assert.equal(coatOf(w), 'white');
-    assert.ok(applyCoat(w, 'ginger'));
-    assert.ok(w.palettes.every((p) => p.hex.w === COATS[2].coat.w));
-    assert.equal(coatOf(w), 'ginger');
-    assert.equal(applyCoat(w, 'tabby'), false);
-    w.palettes.forEach((p) => { p.hex.w = '#123456'; });
-    assert.equal(coatOf(w), null, 'colours of the player\'s own');
-    w.byId.get(w.cat.sit).px[0] = 'g';
-    assert.ok(redrawKedi(w));
-    assert.equal(w.byId.get(w.cat.sit).px[0], null);
-    assert.equal(w.palettes[0].hex.w, '#123456', 'redrawing keeps the colours');
-  },
-
   'kedi: every starter is Kedi in the white coat'() {
     STARTERS.forEach((d) => {
       const w = fromJSON(d);
-      assert.equal(coatOf(w), 'white', d.meta.name);
+      for (const p of w.palettes) for (const [key, hex] of Object.entries(COATS[0].coat)) assert.equal(p.hex[key].toLowerCase(), hex, d.meta.name);
       assert.deepEqual(w.byId.get(w.cat.sit).px, fromJSON(STARTERS[0]).byId.get(fromJSON(STARTERS[0]).cat.sit).px, d.meta.name);
     });
   },
@@ -405,11 +362,6 @@ export default {
     while (w.sprites.length < MAX_SPRITES) assert.ok(newSprite(w));
     assert.equal(newSprite(w), null);
     assert.equal(addFrame(w, 'rock'), null);
-    assert.equal(redrawKedi(w), true, 'redrawing over the poses it has needs no new sprites');
-    const v = fromJSON(STARTERS[0]);
-    v.cat.groom = null;
-    while (v.sprites.length < MAX_SPRITES) newSprite(v);
-    assert.equal(redrawKedi(v), false, 'no room for a missing pose sprite');
   },
 
   'edit: resize moves favourite spots with the map'() {
@@ -422,39 +374,9 @@ export default {
     assert.deepEqual(w.meta.life.favs.map((f) => [f.x, f.y]), [[0, 0], [19, 19]], 'off the map is dropped');
   },
 
-  'qr: the matrix equals the old encoder\'s'() {
-    QR_EXPECTED.forEach(({ text, size, rows }) => {
-      const m = qrMatrix(qrBytes(text));
-      assert.equal(m.length, size);
-      assert.deepEqual(m.map((r) => r.join('')), rows);
-    });
-    assert.throws(() => qrBytes('x'.repeat(251)), /250/);
-  },
-
-  'qr: each garden look keeps the old engine\'s size and cat square, and draws today\'s art'() {
-    const bytes = qrBytes('https://dontseyit.github.io/cat-in-a-garden/');
-    /* the pixels differ from the old engine since the art changed (16×16 Kedi, 2×2 huts read as 8×8); the code's
-       layout does not: the same width and the same cat square, checked with Apple Vision at 424, 212 and 130 px */
-    QR_LOOKS.forEach((look, i) => {
-      const q = qrPixels(bytes, look), { name, w, cat } = LOOK_EXPECTED[i];
-      assert.deepEqual({ name: look.name, w: q.w, cat: q.cat }, { name, w, cat });
-      assert.equal(fnv(q.data), KEDI_LOOK_HASH[i], look.name);
-    });
-    assert.equal(closestLook(fromJSON(STARTERS[2])).name, 'Shore');
-    assert.equal(closestLook(fromJSON(STARTERS[1])).name, 'Bog');
-  },
-
   'lines: picks a variant and fills slots'() {
     assert.equal(line('chase.start', { name: 'Kedi', creature: 'frog' }), 'Kedi is stalking the frog.');
     assert.equal(line('go.sit', { name: 'Tama' }), 'Tama wanders over to the shade.');
     assert.equal(line('nope'), '');
-  },
-
-  async 'render modules import without a DOM'() {
-    await import('../js/render/renderer.js');
-    await import('../js/render/closeup.js');
-    await import('../js/core/download.js');
-    const { pixelTextSize } = await import('../js/share/pixelfont.js');
-    assert.deepEqual(pixelTextSize('POSTCARDS FROM KEDI'), { w: 107, h: 7 });
   },
 };

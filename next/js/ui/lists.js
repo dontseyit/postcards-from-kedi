@@ -75,10 +75,7 @@ export const aboutText = (code = CODE) => [
   'Palettes from Lospec: “Lost Century” by SurrealEmber, “EPHEMERA” by K C and “Japanese Woodblock” by Polyducks.',
   'Typefaces: DM Mono and Doto, both under the SIL Open Font License.',
 ];
-export const aboutPage = ({ storage, keep, mine, garden }) => [...aboutText().map(note), button('The old game, with its drawing tools', () => {
-  // a browser without stored gardens would get the old game's first one, there and here: store this one as the open one
-  import('../keep/garden.js').then(({ openGardens }) => openGardens(storage, keep, mine.style).go(garden.beside)).catch(() => {}).then(() => location.assign('old/'));
-}, 'tag')];
+export const aboutPage = () => aboutText().map(note);
 
 /** Every word, to tap. */
 export const helpPage = (words) => (app, desk) => [el('div', { className: 'tags' }, ...helpWords(words).map((word) => button(word, () => desk.run(word))))];

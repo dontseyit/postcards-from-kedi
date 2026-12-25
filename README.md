@@ -10,8 +10,6 @@ Play it at https://postcardsfromkedi.com
 
 There are no accounts and no server. A cat's look, name and nature fit into its link, about 60 digits long. Cats and gardens are kept in your browser; a passport, a picture with a code, brings a cat back.
 
-The old game, with its drawing tools for worlds, is still at https://postcardsfromkedi.com/old/ and uses the same gardens.
-
 ## Run it locally
 
 Plain HTML, CSS and JavaScript modules, with no build step and no dependencies. Browsers only load modules over http, so serve the folder:
@@ -42,7 +40,7 @@ The first needs only Node. The others need a Chrome: Playwright's, or the one `$
 - `next/js/mind/`: how a cat spends its day, visits, meets others and uses things.
 - `next/js/sim/`: the garden running. `next/js/render/`: drawing it. `next/js/keep/`: what the browser remembers.
 - `next/js/ui/`: the strip of paper with its words and pages.
-- `js/`, `css/`, `old/`: the old game. The new one uses its world format, starter gardens and some of the cat's behaviour.
+- `js/`: what the first game left, and this one stands on: the world format, the generator, the starter gardens and some of the cat's behaviour.
 
 Imports go down only, in this order: `first.js`, `ui`, then `sim`, `render` and `keep`, then `mind` and `travel`, then `js/`. A test checks it.
 
@@ -55,7 +53,7 @@ GPL-3.0. See [LICENSE](LICENSE).
 ## Credits
 
 - Palettes from [Lospec](https://lospec.com/palette-list): "Lost Century" by SurrealEmber, "EPHEMERA" by K C and "Japanese Woodblock" by Polyducks.
-- Fonts: [DM Mono](https://github.com/googlefonts/dm-mono) and [Doto](https://fonts.google.com/specimen/Doto), and in the old game [Urbanist](https://github.com/coreyhu/Urbanist), all under the SIL Open Font License (`fonts/OFL-*.txt`).
+- Fonts: [DM Mono](https://github.com/googlefonts/dm-mono) and [Doto](https://fonts.google.com/specimen/Doto) are both under the SIL Open Font License (`fonts/OFL-*.txt`).
 
 <!-- Ko-fi badge -->
 <a href="https://ko-fi.com/dontseyit">

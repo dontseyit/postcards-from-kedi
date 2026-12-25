@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { newborn } from '../next/js/travel/newborn.js';
-import { createKeep, moveKeys, newOwn } from '../next/js/keep/store.js';
+import { createKeep, newOwn } from '../next/js/keep/store.js';
 import { arrive, keepKitten } from '../next/js/keep/arrive.js';
 import { adopt, befriend, leave, take, story } from '../next/js/keep/mine.js';
 import { pack, PASSPORT, LINK } from '../next/js/travel/record.js';
@@ -231,13 +231,5 @@ export default [
     const { open, keep, storage } = browser();
     keepKitten(keep, open(link(SAMPLES[1])).mine); open('', 1);
     assert.deepEqual(storage.keys(), ['kedi:me', 'kedi:visits']);
-  }],
-  ['cats of the preview move to their final place', () => {
-    const cat = SAMPLES[0], me = JSON.stringify({ v: 1, out: cat.id, cats: [{ code: pack(cat) }] }), storage = memoryStorage({ 'next:kedi:me': me, 'next:kedi:friends': '{"v":1,"list":[]}', 'garden-cat:worlds': '{}', 'next:other': '1' });
-    moveKeys(storage); assert.deepEqual(storage.keys().sort(), ['garden-cat:worlds', 'kedi:friends', 'kedi:me', 'next:other']); assert.equal(storage.getItem('kedi:me'), me);
-    assert.equal(createKeep(storage).me().cats[0].cat.name, cat.name); const after = storage.text(); moveKeys(storage); assert.equal(storage.text(), after, 'twice is as good as once');
-    storage.setItem('next:kedi:me', '{}'); moveKeys(storage); assert.deepEqual([storage.getItem('kedi:me'), storage.getItem('next:kedi:me')], [me, '{}'], 'nothing is written over');
-    const full = memoryStorage({ 'next:kedi:me': me }), was = full.text(); full.full(); moveKeys(full); assert.equal(full.text(), was, 'no room: nothing is lost');
-    full.full(false); moveKeys(full); assert.deepEqual(full.keys(), ['kedi:me']); moveKeys(null);
   }],
 ];

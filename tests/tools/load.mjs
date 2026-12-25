@@ -7,7 +7,7 @@ import { SAMPLES } from '../../next/js/travel/samples.js';
 import { owning } from './strip.mjs';
 
 const RUNS = Number(process.argv[2]) || 5, SLOW_4G = { rtt: 150, down: 1.6, up: 0.75 }, CPU = 4;
-const LIMIT = { cat: 1600, preview: 3000, files: 40, kb: 120, frame: 5, step: 0.5, code: 200 };   // preview: opens two pages
+const LIMIT = { cat: 1600, files: 40, kb: 120, frame: 5, step: 0.5, code: 200 };
 /** Notes when the frame that first holds the drawn garden is on screen, in ms since this page's own start. */
 const HOOK = `(() => {
   const draw = CanvasRenderingContext2D.prototype.drawImage;
@@ -22,14 +22,14 @@ const browser = await open(), digits = pack(SAMPLES[1]);
 let bad = 0;
 const row = (name, value, limit, unit) => { if (!(value <= limit)) bad++; console.log(`${value <= limit ? 'ok  ' : 'FAIL'} ${name}: ${value.toFixed(value < 10 ? 2 : 0)} ${unit} (limit ${limit})`); };
 
-async function load(address) {
+async function load() {
   const runs = [];
   for (let k = 0; k < RUNS; k++) {                    // one after the other: side by side they would slow each other down
     const p = await browser.page({ cpu: CPU, net: SLOW_4G, before: HOOK });
     const start = Date.now();
-    await p.go(browser.url + address);
+    await p.go(`${browser.url}#${digits}`);
     const shown = await p.until('window.shown', 20);
-    if (!shown) throw new Error(`No cat at ${address}: ${p.errors.join('\n')}`);
+    if (!shown) throw new Error(`No cat: ${p.errors.join('\n')}`);
     await sleep(300);
     const all = [...p.requests.values()], first = all[0].from, before = all.filter((r) => r.to && (r.to - first) * 1000 <= shown - start);
     runs.push({ ms: shown - start, files: before.length, kb: before.reduce((sum, r) => sum + r.bytes, 0) / 1024 });
@@ -76,10 +76,9 @@ async function send() {
 }
 
 try {
-  const now = await load(`#${digits}`), preview = await load(`next/#${digits}`), c = await cost(), code = await send();
-  console.log(`cat on screen, each run: ${now.all.join(' ')} ms; by way of /next/: ${preview.all.join(' ')} ms`);
+  const now = await load(), c = await cost(), code = await send();
+  console.log(`cat on screen, each run: ${now.all.join(' ')} ms`);
   row('cat on screen, slow 4G', now.ms, LIMIT.cat, 'ms');
-  row('cat on screen by way of /next/', preview.ms, LIMIT.preview, 'ms');
   row('files before the cat', now.files, LIMIT.files, 'files');
   row('size before the cat', now.kb, LIMIT.kb, 'KB');
   row(`one step with ${c.cats} cats`, c.step, LIMIT.step, 'ms');

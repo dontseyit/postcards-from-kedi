@@ -1,6 +1,20 @@
 // World files in and out: fromJSON (file → in-memory world) and toJSON (world → file), the "everything" file,
 // the legacy Cat Garden format, and the normalisers for tags, colours and the cat's life record.
 // Pure: no DOM. Errors are thrown as plain sentences the UI can show as they are.
+//
+// A world in memory:
+//   { meta: { name, note, seed, catName, catId, life: { traits, bond, bowl, gifts, favs, needs, at } },
+//     width, height, background,                                              background: a slot's key
+//     slots: [{ key, name }],
+//     palettes: [{ id, name, hex: { [key]: '#rrggbb' } }], activePalette: id,  every palette fills every slot
+//     sprites: [{ id, name, px, solid, hidden, actor, frames, tags }],         px: 64 or 256 keys or null
+//     byId: Map(id → sprite),                                                  derived, see rebuildIndex
+//     cat: { sit, walk: [], sleep, zzz, groom, stretch, loaf, crouch, pounce, roll },   sprite ids
+//     zones: [{ id, name, color, tags }], zoneMap: [zone id or null],
+//     map: [sprite id or null],                                                at y * width + x
+//     actors: [{ type: 'cat' | 'creature', sprite, x, y }],                    where each begins
+//     recipe }                                                                 what it was grown from, see recipe.js
+// The first game's cat and its life stay in the file as they are: the cats of today are in next/js/keep/store.js.
 
 import { KEDI, KEDI_8, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
 import { normRecipe, starterRecipe } from './recipe.js';

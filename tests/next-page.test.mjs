@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const importsOf = (file) => [...read(file).matchAll(/^(?:import|export)\b(?:[^'";]*?\bfrom)?\s*['"]([^'"]+)['"]/gm)].map((m) => path.join(path.dirname(file), m[1]));
@@ -16,6 +17,14 @@ function reach(file, seen = new Set()) {
   return seen;
 }
 const linked = (rel) => [...read('index.html').matchAll(/<link\b[^>]*>/g)].map(([tag]) => tag).filter((tag) => tag.includes(`rel="${rel}"`)).map((tag) => path.normalize(tag.match(/href="([^"]+)"/)[1]));
+
+/** Every file a file asks for: modules, pages, style sheets, fonts and pictures, by name or by a late import. */
+function asksFor(file) {
+  const text = read(file), near = (to) => path.join(path.dirname(file), to), all = (re) => [...text.matchAll(re)].map((m) => m[1]);
+  if (file.endsWith('.js')) return [...importsOf(file), ...all(/import\('([^']+)'\)/g).map(near), ...all(/\bstyles\('(\w+)'\)/g).map((name) => near(`../css/${name}.css`))];
+  if (file.endsWith('.css')) return all(/url\(["']?([^"')]+)["']?\)/g).map(near);
+  return [...all(/(?:href|src)="([^"#:]+)"/g), ...all(/(?:from|import) '([^']+)'/g)].map(near);
+}
 
 export default [
   ['imports go down only', () => {
@@ -54,18 +63,11 @@ export default [
     assert.match(page, /<script type="module" src="next\/js\/first\.js"><\/script>/); assert.doesNotMatch(page, /noindex/);
     assert.match(page, /<link rel="canonical" href="https:\/\/postcardsfromkedi\.com\/">/);
   }],
-  ['the old game is at /old/, with everything it needs', () => {
-    const page = read('old/index.html'), files = [...page.matchAll(/(?:href|src)="([^"#]+)"/g)].map((m) => m[1]);
-    assert.match(page, /<meta name="robots" content="noindex">/); assert.doesNotMatch(page, /canonical|onhashchange/);
-    assert.ok(files.length >= 6); for (const file of files) assert.ok(fs.existsSync(path.join(ROOT, 'old', file)), file);
-  }],
-  ['/next/ sends everyone on, with the cat in the link', () => {
-    const page = read('next/index.html'), [, script] = page.match(/<script>(.+?)<\/script>/), digits = '103000264918269229312352213361583999748112020243517603337368';
-    for (const more of ['', `#${digits}`, '?debug', `?debug#${digits}`]) {
-      const at = new URL(`https://postcardsfromkedi.com/next/${more}`), went = []; new Function('location', script)({ search: at.search, hash: at.hash, replace: (to) => went.push(new URL(to, at).href) });
-      assert.deepEqual(went, [`https://postcardsfromkedi.com/${more}`]);
-    }
-    assert.match(page, /noindex/); assert.match(page, /<a href="\.\.\/">/, 'a way on without scripts');
+  ['nothing is left over', () => {
+    const found = new Set(['index.html', 'next/codes.html']); for (const file of found) if (/\.(js|css|html)$/.test(file)) asksFor(file).forEach((f) => found.add(f));
+    const files = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => /\.(js|css|woff2|html)$/.test(f) && !f.startsWith('tests/') && fs.existsSync(path.join(ROOT, f)));
+    assert.deepEqual(files.filter((f) => !found.has(f)), []);
+    assert.deepEqual([...found].filter((f) => !fs.existsSync(path.join(ROOT, f))), [], 'and nothing is missing');
   }],
   ['a link in a chat has a picture', () => {
     const page = read('index.html'), of = (name) => page.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)">`))?.[1], home = 'https://postcardsfromkedi.com/';

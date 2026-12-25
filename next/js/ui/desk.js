@@ -11,7 +11,7 @@ import { quoted } from './kit.js';
 import { catsPage, visitorsPage, bringPage, forgetPage, aboutPage, helpPage } from './lists.js';
 
 const NO_ROOM = 'There is no room for it', NOT_LOADED = 'Could not load this. Try again later';
-/** The pages about the garden, with the old game's editor: most visits don't need them. */
+/** The pages about the garden, with all that can change a world: most visits don't need them. */
 const late = (page) => (...all) => import('./gardenpages.js').then((pages) => pages[page](...all));
 const piecePage = (...all) => import('./piecepage.js').then((page) => page.piecePage(...all));
 
