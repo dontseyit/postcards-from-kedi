@@ -7,13 +7,13 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { open, sleep } from './browser.mjs';
 import { tellings, READY, BUTTON, LOG, PAGE, OPEN, ANSWER, STATUS, WORDS, NO_STORAGE, owning, checks } from './strip.mjs';
-import { pack, unpack, linkFor, PASSPORT } from '../../next/js/travel/record.js';
-import { SAMPLES } from '../../next/js/travel/samples.js';
-import { catKeys, catHex } from '../../next/js/travel/look.js';
-import { meet } from '../../next/js/mind/meeting.js';
-import { MEETINGS } from '../../next/js/mind/scenes.js';
-import { waiting, whileAway, DOINGS } from '../../next/js/mind/day.js';
-import { dayOf } from '../../next/js/travel/record.js';
+import { pack, unpack, linkFor, PASSPORT } from '../../js/travel/record.js';
+import { SAMPLES } from '../samples.js';
+import { catKeys, catHex } from '../../js/travel/look.js';
+import { meet } from '../../js/mind/meeting.js';
+import { MEETINGS } from '../../js/mind/scenes.js';
+import { waiting, whileAway, DOINGS } from '../../js/mind/day.js';
+import { dayOf } from '../../js/travel/record.js';
 import { lineCells } from '../../js/core/grid.js';
 
 const [KEDI, BONCUK, DUMAN] = SAMPLES;
@@ -229,7 +229,7 @@ async function otherTab() {
 const FILES = `globalThis.canDownload = []; HTMLAnchorElement.prototype.click = function () { if (this.download) globalThis.canDownload.push(this.download); };`;
 /** Whether the garden in the shared file is, pixel by pixel, the one of the moment that the page noted. */
 const SAME_GARDEN = `(async () => {
-  const [{ picture }, { codeCanvas }, { default: STARTERS }, { fromJSON }, { dayOf }] = await Promise.all(['/next/js/render/picture.js', '/next/js/ui/kit.js', '/js/content/starters.js', '/js/world/format.js', '/next/js/travel/record.js'].map((f) => import(f)));
+  const [{ picture }, { codeCanvas }, { default: STARTERS }, { fromJSON }, { dayOf }] = await Promise.all(['/js/render/picture.js', '/js/ui/kit.js', '/js/content/starters.js', '/js/world/format.js', '/js/travel/record.js'].map((f) => import(f)));
   const { mine, guests } = kedi.arrival, site = location.origin + '/', code = codeCanvas({ cat: mine }, { site });
   const garden = async (blob) => { const c = new OffscreenCanvas(1080, 600), g = c.getContext('2d'); g.drawImage(await createImageBitmap(blob), 0, 0); return g.getImageData(0, 0, 1080, 600).data; };
   const [a, b] = await Promise.all([await picture({ world: fromJSON(STARTERS[mine.style]), state: noted, cat: mine, other: guests.at(-1), day: dayOf(), date: new Date(), code, site }), sharedFile].map(garden));
@@ -426,7 +426,7 @@ async function comeBack() {
     }
     if (kind === 'fallen') check('fallen: the pot is down, and the log knows', (await p.evaluate(`kedi.sim.state.things.some((t) => t.kind === 'fallen')`)) && log.includes('Pushing the flowerpot off'), log);
     if (kind === 'fallen') {
-      await p.evaluate(`import('/next/js/keep/garden.js').then(({ openGardens }) => { const { garden, keep } = kedi; garden.things = garden.things.filter((t) => t.kind !== 'pot'); return openGardens(localStorage, keep, 0).saveOpen(garden); })`);
+      await p.evaluate(`import('/js/keep/garden.js').then(({ openGardens }) => { const { garden, keep } = kedi; garden.things = garden.things.filter((t) => t.kind !== 'pot'); return openGardens(localStorage, keep, 0).saveOpen(garden); })`);
       await p.go(later); await p.until(READY); await sleep(400);
       check('fallen: no pot in the garden, and none in the log', !(await p.evaluate(`kedi.garden.things.some((t) => t.kind === 'pot')`)) && !(await p.evaluate(LOG)).includes('flowerpot'), await p.evaluate(LOG));
     }
@@ -689,10 +689,10 @@ async function oldPlayers() {
 /** The same garden in two tabs: what is built in one is never lost in the other without a word. */
 async function twoTabs() {
   const one = await browser.page({ before: owning(KEDI) }), two = await browser.page({ beside: one }), OTHER = 'This garden was changed in another tab';
-  const build = (p, word) => p.evaluate(`import('/next/js/keep/garden.js').then(({ openGardens, goods, place }) => {
+  const build = (p, word) => p.evaluate(`import('/js/keep/garden.js').then(({ openGardens, goods, place }) => {
     const { garden, keep, sim } = kedi, { world } = garden, good = goods(world).find((g) => g.word === '${word}'), i = world.map.findIndex((id, k) => id === null && place(garden, good, k % world.width, Math.floor(k / world.width), sim.taken()) === true);
     return [i < 0 ? 'nothing built' : openGardens(localStorage, keep, 0).saveOpen(garden), i]; })`);
-  const wet = (i) => two.evaluate(`import('/next/js/keep/store.js').then(({ createKeep }) => !!createKeep(localStorage).garden(0).world.map[${i}])`);
+  const wet = (i) => two.evaluate(`import('/js/keep/store.js').then(({ createKeep }) => !!createKeep(localStorage).garden(0).world.map[${i}])`);
   await one.go(next); await one.until(READY); check('the first change is saved', (await build(one, 'water'))[0] === 'saved');
   await two.go(next); await two.until(READY);
   const [done, pond] = await build(one, 'water'); check('a pond in one tab', done === 'saved' && await wet(pond), done);

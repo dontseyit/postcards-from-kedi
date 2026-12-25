@@ -2,8 +2,8 @@
 // a limit of the design (section 11, Budgets) is broken.
 
 import { open, sleep } from './browser.mjs';
-import { pack } from '../../next/js/travel/record.js';
-import { SAMPLES } from '../../next/js/travel/samples.js';
+import { pack } from '../../js/travel/record.js';
+import { SAMPLES } from '../samples.js';
 import { owning } from './strip.mjs';
 
 const RUNS = Number(process.argv[2]) || 5, SLOW_4G = { rtt: 150, down: 1.6, up: 0.75 }, CPU = 4;

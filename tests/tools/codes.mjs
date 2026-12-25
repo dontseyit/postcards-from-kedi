@@ -1,17 +1,17 @@
 // Draws every test cat's code, and ten cats with any look and a long name, as a visit and as a passport on its black card,
 // large and at 250 px wide, and has the Mac's own QR reader read them back: node tests/tools/codes.mjs. The same ten cats
 // also send the picture of a meeting, at 1080 px, and as messengers make it: at 540 px as a bad JPEG and at 360 px. Prints
-// the hash of each test cat's code too, which tests/next-qr.test.mjs pins.
+// the hash of each test cat's code too, which tests/qr.test.mjs pins.
 
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { png, fnv } from './png.mjs';
 import { open } from './browser.mjs';
-import { qrPixels, QR_LOOKS } from '../../next/js/travel/qrlook.js';
-import { codeFor, pack, SITE, PASSPORT } from '../../next/js/travel/record.js';
-import { catSmall } from '../../next/js/travel/look.js';
-import { PATTERNS, ACCESSORIES } from '../../next/js/travel/tables.js';
-import { SAMPLES } from '../../next/js/travel/samples.js';
+import { qrPixels, QR_LOOKS } from '../../js/travel/qrlook.js';
+import { codeFor, pack, SITE, PASSPORT } from '../../js/travel/record.js';
+import { catSmall } from '../../js/travel/look.js';
+import { PATTERNS, ACCESSORIES } from '../../js/travel/tables.js';
+import { SAMPLES } from '../samples.js';
 import { mulberry32 } from '../../js/core/rng.js';
 
 const SMALL = 250, EDGE = 72, INK = [29, 29, 27];
@@ -50,9 +50,9 @@ for (let i = 0; i < 10; i++) {
 const browser = await open();
 try {
   const page = await browser.page({ width: 400, height: 300, dpr: 1 });
-  await page.go(`${browser.url}next/codes.html`); await page.until(`document.readyState === 'complete'`);
+  await page.go(`${browser.url}tests/codes.html`); await page.until(`document.readyState === 'complete'`);
   const made = await page.evaluate(`(async () => {
-    const [{ picture }, { codeCanvas }, { createSim }, { thingsOf }, { default: STARTERS }, { fromJSON }] = await Promise.all(['/next/js/render/picture.js', '/next/js/ui/kit.js', '/next/js/sim/sim.js', '/next/js/mind/things.js', '/js/content/starters.js', '/js/world/format.js'].map((f) => import(f)));
+    const [{ picture }, { codeCanvas }, { createSim }, { thingsOf }, { default: STARTERS }, { fromJSON }] = await Promise.all(['/js/render/picture.js', '/js/ui/kit.js', '/js/sim/sim.js', '/js/mind/things.js', '/js/content/starters.js', '/js/world/format.js'].map((f) => import(f)));
     const text = async (blob) => (await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(blob); })).split(',')[1];
     return Promise.all(${JSON.stringify(any)}.map(async (cat, i, all) => {
       const world = fromJSON(STARTERS[i % 3]), other = all[(i + 1) % all.length], sim = createSim(world, [{ cat, role: 'mine' }, { cat: other, role: 'guest' }], { things: thingsOf(i % 3), now: () => new Date(2026, 11, 24, i < 5 ? 13 : 23).getTime() });

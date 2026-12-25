@@ -52,6 +52,16 @@ export function pathFrom(prev, from, to) {
   return out.reverse();
 }
 
+/**
+ * One of the `among` nearest reachable cells of a set, within `within` steps.
+ * @param {Int32Array} dist walking distances (see bfs) @param {Iterable<number>} cells
+ * @param {()=>number} rnd @returns {number} cell index or -1
+ */
+export function nearest(dist, cells, rnd, within = Infinity, among = 3) {
+  const found = [...cells].filter((i) => dist[i] >= 0 && dist[i] <= within).sort((a, b) => dist[a] - dist[b] || a - b);
+  return found.length ? found[Math.floor(rnd() * Math.min(among, found.length))] : -1;
+}
+
 /** Cells on the Bresenham line from (x0,y0) to (x1,y1), both ends included. */
 export function lineCells(x0, y0, x1, y1) {
   const out = [];

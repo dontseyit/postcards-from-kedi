@@ -1,12 +1,12 @@
 // A garden with cats in it, for the simulation tests.
 
 import assert from 'node:assert/strict';
-import { createSim } from '../../next/js/sim/sim.js';
-import { createKeep } from '../../next/js/keep/store.js';
-import { goods, place, takeAway } from '../../next/js/keep/garden.js';
-import { thingsOf, suits } from '../../next/js/mind/things.js';
-import { newborn } from '../../next/js/travel/newborn.js';
-import { SAMPLES } from '../../next/js/travel/samples.js';
+import { createSim } from '../../js/sim/sim.js';
+import { createKeep } from '../../js/keep/store.js';
+import { goods, place, takeAway } from '../../js/keep/garden.js';
+import { thingsOf, suits } from '../../js/mind/things.js';
+import { newborn } from '../../js/travel/newborn.js';
+import { SAMPLES } from '../samples.js';
 import STARTERS from '../../js/content/starters.js';
 import { fromJSON, toJSON } from '../../js/world/format.js';
 import { isOpen, catActor } from '../../js/world/query.js';

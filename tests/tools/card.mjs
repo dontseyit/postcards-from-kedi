@@ -3,14 +3,14 @@
 
 import fs from 'node:fs';
 import { open } from './browser.mjs';
-import { SAMPLES } from '../../next/js/travel/samples.js';
+import { SAMPLES } from '../samples.js';
 
 const FILE = 'card.png';
 
 /** Runs in the page. */
 const DRAW = async (cats) => {
   const [{ createSim }, { createScene }, { thingsOf }, { dayOf }, { default: STARTERS }, { fromJSON }, { mulberry32 }] = await Promise.all([
-    '/next/js/sim/sim.js', '/next/js/render/scene.js', '/next/js/mind/things.js', '/next/js/travel/record.js', '/js/content/starters.js', '/js/world/format.js', '/js/core/rng.js'].map((path) => import(path)));
+    '/js/sim/sim.js', '/js/render/scene.js', '/js/mind/things.js', '/js/travel/record.js', '/js/content/starters.js', '/js/world/format.js', '/js/core/rng.js'].map((path) => import(path)));
   const W = 1200, H = 630, TOP = 430, TOOTH = 12, EDGE = 72, dpr = 2, noon = new Date(2026, 11, 24, 13).getTime(), world = fromJSON(STARTERS[0]);
   const sim = createSim(world, cats.map((cat, i) => ({ cat, role: i ? 'guest' : 'mine' })), { now: () => noon, random: mulberry32(1), things: thingsOf(0), meeting: 3 });
   let met = false; sim.on('met', () => { met = true; });
@@ -21,7 +21,7 @@ const DRAW = async (cats) => {
   scene.look({ x: (a.x + b.x) / 2, y: a.y - 1 });   // a little up, so that the hut is in it
   scene.draw(sim.state, 0);     // 96 pixels a tile: at 48 the cats are specks in a chat, at 144 there is no garden
 
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/next/css/fonts.css' }));
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/css/fonts.css' }));
   const NAME = '900 84px Doto', TEXT = '400 32px "DM Mono"';
   while (![...document.fonts].length) await new Promise((r) => { setTimeout(r, 20); });
   await Promise.all([document.fonts.load(NAME), document.fonts.load(TEXT)]);
@@ -40,7 +40,7 @@ const DRAW = async (cats) => {
 const browser = await open();
 try {
   const p = await browser.page({ width: 1200, height: 630, dpr: 1 });
-  await p.go(`${browser.url}next/codes.html`); await p.until(`document.querySelector('[data-code]')`);   // any light page of the site
+  await p.go(`${browser.url}tests/codes.html`); await p.until(`document.querySelector('[data-code]')`);   // any light page of the site
   fs.writeFileSync(FILE, Buffer.from(await p.evaluate(`(${DRAW})(${JSON.stringify([SAMPLES[0], SAMPLES[2]])})`), 'base64'));
   if (p.errors.length) throw new Error(p.errors.join('\n'));
 } finally { await browser.close(); }

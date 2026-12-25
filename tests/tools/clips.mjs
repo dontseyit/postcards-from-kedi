@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { open } from './browser.mjs';
-import { SAMPLES } from '../../next/js/travel/samples.js';
-import { natureOf } from '../../next/js/mind/visit.js';
+import { SAMPLES } from '../samples.js';
+import { natureOf } from '../../js/mind/visit.js';
 
 const SECONDS = 30, FPS = 30, BATCH = 60, DIR = 'shots/clips';
 
@@ -25,7 +25,7 @@ if (spawnSync('ffmpeg', ['-version']).error) { console.error('This needs ffmpeg:
 /** Runs in the page: sets up one visit and gives `film(n)`, the next n frames as PNG. Drawn as the game draws it, on a phone's scale. */
 const STAGE = async ({ visitor, kitten: fixed, bare, seed }, fps) => {
   const [{ createSim }, { createScene }, { newborn }, { thingsOf }, { dayOf }, { default: STARTERS }, { fromJSON }, { mulberry32 }] = await Promise.all([
-    '/next/js/sim/sim.js', '/next/js/render/scene.js', '/next/js/travel/newborn.js', '/next/js/mind/things.js', '/next/js/travel/record.js',
+    '/js/sim/sim.js', '/js/render/scene.js', '/js/travel/newborn.js', '/js/mind/things.js', '/js/travel/record.js',
     '/js/content/starters.js', '/js/world/format.js', '/js/core/rng.js'].map((file) => import(file)));
   const noon = new Date(2026, 11, 24, 13).getTime(), day = dayOf(noon), random = mulberry32(seed), world = fromJSON(STARTERS[0]);
   const kitten = { ...newborn(mulberry32(seed), day), ...fixed };
@@ -50,7 +50,7 @@ fs.mkdirSync(DIR, { recursive: true });
 try {
   await Promise.all(Object.entries(CLIPS).map(async ([name, clip]) => {
     const p = await browser.page({ width: 720, height: 960, dpr: 1 }), file = `${DIR}/${name}.mp4`;
-    await p.go(`${browser.url}next/codes.html`); await p.until(`document.querySelectorAll('[data-code]').length`);   // any light page of the site
+    await p.go(`${browser.url}tests/codes.html`); await p.until(`document.querySelectorAll('[data-code]').length`);   // any light page of the site
     await p.evaluate(`(${STAGE})(${JSON.stringify(clip)}, ${FPS})`);
     const film = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'png', '-i', '-',
       '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });

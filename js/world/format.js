@@ -13,7 +13,7 @@
 //     map: [sprite id or null],                                                at y * width + x
 //     actors: [{ type: 'cat' | 'creature', sprite, x, y }],                    where each begins
 //     recipe }                                                                 what it was grown from, see recipe.js
-// The first game's cat and its life stay in the file as they are: the cats of today are in next/js/keep/store.js.
+// The first game's cat and its life stay in the file as they are: the cats of today are in js/keep/store.js.
 
 import { KEDI, KEDI_8, COATS, CAT_KEYS, CAT_POSES, CAT_SLOT_NAMES } from '../content/catlib.js';
 import { normRecipe, starterRecipe } from './recipe.js';
@@ -32,7 +32,7 @@ export const MAX_SPRITES = 256, MAX_FILE = 8 * 1024 * 1024;
 export const MAX_SLOTS = 64, MAX_PALETTES = 64, MAX_TAGS = 16, MAX_FRAMES = 64;
 const MAX_ZONES = 64, MAX_WALK = 8;
 export const GIFT_KINDS = ['leaf', 'feather', 'flower', 'pebble', 'stick', 'shell'];
-/** Needs of a cat that has no saved needs yet (the old engine's start values). */
+/** Needs of a cat that has no saved needs yet (the start values). */
 export const NEEDS_DEFAULT = { energy: 85, hunger: 20, thirst: 25, fun: 70, love: 65 };
 /** Cat spot tints, cycled for new spots. No violet. */
 const ZONE_COLORS = ['#f0c040', '#5c7acc', '#e878ac', '#70c0a0', '#e27c28', '#8aa04a', '#9c362c', '#40b8d8'];

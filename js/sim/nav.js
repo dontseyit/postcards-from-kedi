@@ -1,12 +1,18 @@
-// Two questions a cat asks before it goes anywhere: is the straight way clear, and which of these places is near?
+// Ways through the garden for a cat, which knows heights and tiles that a cat would rather not walk on. A cat steps up or
+// down only straight ahead, never across a corner.
 
-import { BODY_R } from './cat/tuning.js';
+import { BODY_R } from '../mind/tuning.js';
+
+/** @typedef {{w:number, h:number, open:(i:number) => boolean, level:(i:number) => 0|1, cost:(i:number) => number}} Ground cost is 1 or more */
+
+const SQRT2 = Math.SQRT2;
+const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, SQRT2], [1, -1, SQRT2], [-1, 1, SQRT2], [-1, -1, SQRT2]];
 
 /**
  * Is the straight line from (ax,ay) to (bx,by) clear for a body of half-width BODY_R? Points are in tile units
  * (a cell's centre is x + 0.5). Samples the segment densely and checks the body's four corners.
  */
-export function clearLine(w, h, open, ax, ay, bx, by, r = BODY_R) {
+function clearLine(w, h, open, ax, ay, bx, by, r = BODY_R) {
   const len = Math.hypot(bx - ax, by - ay), steps = Math.max(1, Math.ceil(len / 0.1));
   for (let s = 0; s <= steps; s++) {
     const t = s / steps, px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
@@ -18,12 +24,81 @@ export function clearLine(w, h, open, ax, ay, bx, by, r = BODY_R) {
   return true;
 }
 
+/** A* from one tile to another. @returns {number[]|null} the tiles after the start */
+function astar({ w, h, open, level, cost }, from, to) {
+  if (from === to) return [];
+  if (!open(to)) return null;
+  const n = w * h, g = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), closed = new Uint8Array(n);
+  const tx = to % w, ty = Math.floor(to / w);
+  const left = (i) => { const dx = Math.abs(i % w - tx), dy = Math.abs(Math.floor(i / w) - ty); return Math.max(dx, dy) + (SQRT2 - 1) * Math.min(dx, dy); };
+  const heap = [];                                       // [estimate, tile], the smallest first
+  const push = (f, i) => {
+    heap.push([f, i]);
+    for (let k = heap.length - 1; k > 0;) {
+      const p = (k - 1) >> 1;
+      if (heap[p][0] <= heap[k][0]) break;
+      [heap[p], heap[k]] = [heap[k], heap[p]]; k = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      for (let k = 0; ;) {
+        const l = 2 * k + 1, r = l + 1;
+        let m = k;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === k) break;
+        [heap[m], heap[k]] = [heap[k], heap[m]]; k = m;
+      }
+    }
+    return top;
+  };
+  g[from] = 0; push(left(from), from);
+  while (heap.length) {
+    const [, i] = pop();
+    if (closed[i]) continue;
+    if (i === to) break;
+    closed[i] = 1;
+    const x = i % w, y = Math.floor(i / w), here = level(i);
+    for (const [dx, dy, length] of DIRS) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const j = ny * w + nx;
+      if (closed[j] || !open(j)) continue;
+      if (dx && dy && [j, y * w + nx, ny * w + x].some((k) => !open(k) || level(k) !== here)) continue;   // no corner is cut
+      const ng = g[i] + length * cost(j);
+      if (ng < g[j]) { g[j] = ng; prev[j] = i; push(ng + left(j), j); }
+    }
+  }
+  if (prev[to] === -1) return null;
+  const out = [];
+  for (let i = to; i !== from; i = prev[i]) out.push(i);
+  return out.reverse();
+}
+
 /**
- * One of the `among` nearest reachable cells of a set, within `within` steps.
- * @param {Int32Array} dist walking distances (bfs from grid.js) @param {Iterable<number>} cells
- * @param {()=>number} rnd @returns {number} cell index or -1
+ * A way for a body at (x, y), in tiles, to the centre of the tile `to`. Straight lines wherever the ground is clear, level
+ * and no worse than the tiles they replace; every point where the level changes stays.
+ * @param {Ground} ground @returns {[number, number][]|null} points, the last is the goal; [] when already there
  */
-export function nearest(dist, cells, rnd, within = Infinity, among = 3) {
-  const found = [...cells].filter((i) => dist[i] >= 0 && dist[i] <= within).sort((a, b) => dist[a] - dist[b] || a - b);
-  return found.length ? found[Math.floor(rnd() * Math.min(among, found.length))] : -1;
+export function route(ground, x, y, to) {
+  const { w, h, open, level, cost } = ground, from = Math.floor(y) * w + Math.floor(x), way = astar(ground, from, to);
+  if (!way) return null;
+  const centre = (i) => [i % w + 0.5, Math.floor(i / w) + 0.5];
+  if (!way.length) { const goal = centre(to); return Math.hypot(goal[0] - x, goal[1] - y) > 0.01 ? [goal] : []; }
+  const tiles = [from, ...way], points = [[x, y], ...way.map(centre)], out = [];
+  for (let a = 0, b; a < points.length - 1; a = b) {
+    const here = level(tiles[a]);
+    let worst = Math.max(cost(tiles[a]), cost(tiles[a + 1]));
+    b = a + 1;
+    while (b + 1 < points.length && level(tiles[b]) === here && level(tiles[b + 1]) === here) {
+      const most = Math.max(worst, cost(tiles[b + 1]));
+      if (!clearLine(w, h, (i) => open(i) && level(i) === here && cost(i) <= most, ...points[a], ...points[b + 1])) break;
+      worst = most; b++;
+    }
+    out.push(points[b]);
+  }
+  return out;
 }

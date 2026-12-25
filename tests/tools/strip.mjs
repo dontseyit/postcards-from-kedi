@@ -1,6 +1,6 @@
 // What the browser checks look at on the strip, as script to evaluate in the page, and how they report.
 
-import { pack } from '../../next/js/travel/record.js';
+import { pack } from '../../js/travel/record.js';
 import { LINES, line } from '../../js/content/lines.js';
 
 /** What may be printed for an event: one of the owner's lines, or the plain words while there are none. */

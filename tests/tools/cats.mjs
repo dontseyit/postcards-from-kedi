@@ -4,9 +4,9 @@
 
 import fs from 'node:fs';
 import { png, rgb } from './png.mjs';
-import { FRAMES, catKeys, catHex } from '../../next/js/travel/look.js';
-import { COATS, PATTERNS, ACCESSORIES } from '../../next/js/travel/tables.js';
-import { SAMPLES } from '../../next/js/travel/samples.js';
+import { FRAMES, catKeys, catHex } from '../../js/travel/look.js';
+import { COATS, PATTERNS, ACCESSORIES } from '../../js/travel/tables.js';
+import { SAMPLES } from '../samples.js';
 
 const SCALE = 4, CELL = 18, GROUND = rgb('#d1b187');
 function sheet(file, cols, cells) {

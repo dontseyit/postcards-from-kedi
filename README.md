@@ -35,14 +35,14 @@ The first needs only Node. The others need a Chrome: Playwright's, or the one `$
 ## Code map
 
 - `index.html`: the page, with the list of modules it loads first.
-- `next/js/first.js`: reads the link, puts the cats in the garden, draws the first frame, then loads the rest.
-- `next/js/travel/`: a cat as digits, links and QR codes, and what a cat looks like. **Version 1 of these digits is frozen:** codes are printed and sent.
-- `next/js/mind/`: how a cat spends its day, visits, meets others and uses things.
-- `next/js/sim/`: the garden running. `next/js/render/`: drawing it. `next/js/keep/`: what the browser remembers.
-- `next/js/ui/`: the strip of paper with its words and pages.
-- `js/`: what the first game left, and this one stands on: the world format, the generator, the starter gardens and some of the cat's behaviour.
+- `js/first.js`: reads the link, puts the cats in the garden, draws the first frame, then loads the rest.
+- `js/travel/`: a cat as digits, links and QR codes, and what a cat looks like. **Version 1 of these digits is frozen:** codes are printed and sent.
+- `js/mind/`: how a cat spends its day, visits, meets others and uses things.
+- `js/sim/`: the garden running. `js/render/`: drawing it. `js/keep/`: what the browser remembers.
+- `js/ui/`: the strip of paper with its words and pages.
+- `js/world/`: the garden as a file and as a map, the generator, and every change you can make to it. `js/content/`: the starter gardens, Kedi and the lines. `js/core/`: small helpers.
 
-Imports go down only, in this order: `first.js`, `ui`, then `sim`, `render` and `keep`, then `mind` and `travel`, then `js/`. A test checks it.
+Imports go down only, in this order: `first.js`, `ui`, then `sim`, `render` and `keep`, then `mind` and `travel`, then `world`, then `content` and `core`. A test checks it.
 
 The design is in [docs/superpowers/specs/2026-12-23-travelling-cats-design.md](docs/superpowers/specs/2026-12-23-travelling-cats-design.md).
 
